@@ -1,8 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { CheckCircle2, Download, ExternalLink, Loader2, Lock, MoreVertical, Share, SquarePlus, WifiOff } from 'lucide-react';
+import { CheckCircle2, Download, ExternalLink, Loader2, Lock, LogOut, MonitorSmartphone, MoreVertical, Share, SquarePlus, WifiOff } from 'lucide-react';
 import { KioskRequestError, KioskService, type KioskPublicProfile } from '../../utils/kioskService';
-import { installPlatform, isInstalledApp, rememberKioskToken, rememberedKioskToken } from '../../utils/kioskApp';
+import {
+  installPlatform, isInstalledApp, kioskDeviceToken, leaveKioskDevice, rememberKioskToken, rememberedKioskToken, setKioskDevice,
+} from '../../utils/kioskApp';
 import { DEFAULT_KIOSK_ACCENT, isHexColor, readableTextOn } from '../../utils/kioskColors';
 
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> };
@@ -20,6 +22,8 @@ export default function KioskInstallPage() {
   const [prompt, setPrompt] = useState<InstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(false);
   const [installing, setInstalling] = useState(false);
+  // Set by staff from Demandes kiosque ("Installer sur cet appareil"), never by this page on its own.
+  const [deviceToken, setDeviceToken] = useState(kioskDeviceToken);
   const platform = installPlatform();
   const kioskPath = `/kiosk/${token}`;
 
@@ -91,6 +95,24 @@ export default function KioskInstallPage() {
         {state === 'invalid' && <Notice tone="error">Ce lien de kiosque n’existe plus ou a été renouvelé. Demandez le nouveau lien d’installation depuis Stocky (Demandes Kiosque → Liens & réglages).</Notice>}
         {state === 'offline' && <Notice tone="warning"><WifiOff className="me-2 inline h-4 w-4" />Impossible de vérifier le kiosque pour le moment. Vous pouvez quand même l’installer ; il se connectera dès que le réseau sera disponible.</Notice>}
 
+        {deviceToken === token && state !== 'invalid' && (
+          <p className="mt-8 flex items-start gap-3 rounded-2xl bg-emerald-500/15 p-4 text-sm font-semibold text-emerald-100 ring-1 ring-emerald-400/30">
+            <MonitorSmartphone className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />Cette tablette est configurée comme kiosque : elle ouvre directement ce kiosque, sans connexion.
+          </p>
+        )}
+        {deviceToken && deviceToken !== token && (
+          <section className="mt-8 rounded-2xl bg-white/5 p-4 text-sm ring-1 ring-white/10">
+            <p className="font-semibold text-white/80">Cette tablette est configurée comme kiosque, sur un autre kiosque : c’est celui-là qu’elle ouvre.</p>
+            {/* Only a kiosk that answered: a renewed link must not replace the working one. */}
+            {state === 'ready' && (
+              <button onClick={() => { if (setKioskDevice(token)) setDeviceToken(token); }}
+                className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl px-4 font-bold" style={{ backgroundColor: accent, color: onAccent }}>
+                <MonitorSmartphone className="h-4 w-4" />Utiliser ce kiosque sur cet appareil
+              </button>
+            )}
+          </section>
+        )}
+
         {state !== 'invalid' && (
           <>
             {installed ? (
@@ -124,6 +146,12 @@ export default function KioskInstallPage() {
               </section>
             )}
 
+            {!deviceToken && (
+              <p className="mt-4 text-sm text-white/60">
+                Si l’application installée s’ouvre un jour sur la connexion Stocky au lieu du kiosque : connectez-vous une fois, puis Demandes kiosque → Liens & réglages → « Installer sur cet appareil ».
+              </p>
+            )}
+
             <section className="mt-6 rounded-3xl bg-white/5 p-6 ring-1 ring-white/10">
               <h2 className="flex items-center gap-2 text-lg font-bold"><Lock className="h-5 w-5" />Verrouiller la tablette (conseillé)</h2>
               <p className="mt-2 text-white/75">
@@ -138,15 +166,27 @@ export default function KioskInstallPage() {
             </a>
           </>
         )}
+
+        {deviceToken && (
+          <div className="mt-8 border-t border-white/10 pt-4">
+            <button onClick={leaveKioskDevice} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-white/50 underline-offset-4 hover:underline">
+              <LogOut className="h-4 w-4" />Quitter le mode kiosque
+            </button>
+          </div>
+        )}
       </div>
     </main>
   );
 }
 
-/** Where the installed app starts (/kiosk/app): the kiosk this tablet was set up with. */
+/**
+ * Where the installed app starts (/kiosk/app): the kiosk staff set this device
+ * up with, else the last kiosk opened here (tablets installed before device
+ * mode existed).
+ */
 export function KioskAppLauncher() {
   const navigate = useNavigate();
-  const token = rememberedKioskToken();
+  const token = kioskDeviceToken() || rememberedKioskToken();
   useEffect(() => { if (token) navigate(`/kiosk/${token}`, { replace: true }); }, [navigate, token]);
   if (token) return <main className="flex min-h-dvh items-center justify-center bg-slate-950"><Loader2 className="h-8 w-8 animate-spin text-white/50" /></main>;
   return (
@@ -154,7 +194,7 @@ export function KioskAppLauncher() {
       <div className="max-w-md">
         <img src="/kiosk-icon-192.png" alt="" className="mx-auto h-20 w-20 rounded-3xl" />
         <h1 className="mt-6 text-2xl font-black">Kiosque à configurer</h1>
-        <p className="mt-3 text-white/70">Ouvrez sur cette tablette le lien d’installation du kiosque (Stocky → Demandes Kiosque → Liens & réglages → Installer).</p>
+        <p className="mt-3 text-white/70">Sur cette tablette, connectez-vous à Stocky, puis Demandes kiosque → Liens & réglages → « Installer sur cet appareil ».</p>
       </div>
     </main>
   );

@@ -35,6 +35,8 @@ export const copy = {
     how1: 'Choisissez vos produits', how2: 'Vérifiez votre demande', how3: 'Un conseiller vous recontacte',
     resetIn: 'Nouvelle demande dans {n} s', reference: 'Réf.', selection: 'Votre sélection', items: 'articles',
     featured: 'Sélection', remove: 'Retirer', seconds: 's', language: 'Langue',
+    exitTitle: 'Mode kiosque', exitText: 'Quitter le mode kiosque sur cet appareil ? Stocky demandera de se connecter.',
+    exitStay: 'Rester', exitLeave: 'Quitter', exitKiosk: 'Quitter le mode kiosque',
   },
   en: {
     start: 'Start', home: 'Home', details: 'Your details', name: 'Full name', phone: 'Phone', email: 'Email',
@@ -67,6 +69,8 @@ export const copy = {
     how1: 'Choose your products', how2: 'Check your request', how3: 'An advisor gets back to you',
     resetIn: 'New request in {n} s', reference: 'Ref.', selection: 'Your selection', items: 'items',
     featured: 'Featured', remove: 'Remove', seconds: 's', language: 'Language',
+    exitTitle: 'Kiosk mode', exitText: 'Leave kiosk mode on this device? Stocky will ask you to sign in.',
+    exitStay: 'Stay', exitLeave: 'Leave', exitKiosk: 'Leave kiosk mode',
   },
   ar: {
     start: 'ابدأ', home: 'الرئيسية', details: 'معلوماتك', name: 'الاسم الكامل', phone: 'الهاتف', email: 'البريد الإلكتروني',
@@ -99,6 +103,8 @@ export const copy = {
     how1: 'اختر منتجاتك', how2: 'راجع طلبك', how3: 'يتواصل معك مستشار',
     resetIn: 'طلب جديد خلال {n} ث', reference: 'المرجع', selection: 'اختيارك', items: 'منتجات',
     featured: 'مختارات', remove: 'حذف', seconds: 'ث', language: 'اللغة',
+    exitTitle: 'وضع الكشك', exitText: 'هل تريد إيقاف وضع الكشك على هذا الجهاز؟ سيطلب Stocky تسجيل الدخول.',
+    exitStay: 'البقاء', exitLeave: 'خروج', exitKiosk: 'إيقاف وضع الكشك',
   },
 } as const;
 

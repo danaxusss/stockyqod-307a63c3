@@ -16,6 +16,7 @@ import {
 } from '../../utils/kioskService';
 import { DEFAULT_KIOSK_ACCENT, isHexColor, readableTextOn } from '../../utils/kioskColors';
 import { useQrCode } from '../../hooks/useQrCode';
+import { KioskDeviceSetupDialog } from './KioskDeviceSetupDialog';
 
 type Tab = 'requests' | 'settings';
 
@@ -398,6 +399,7 @@ function ProfilesPanel({ profiles, companies, canManage, onEdit, onCopy, onShowQ
   onEdit: (profile?: KioskAdminProfile) => void; onCopy: (profile: KioskAdminProfile, install?: boolean) => void;
   onShowQr: (profile: KioskAdminProfile) => void; onRotate: (profile: KioskAdminProfile) => void;
 }) {
+  const [deviceProfile, setDeviceProfile] = useState<{ name: string; public_token: string } | null>(null);
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between"><div><h2 className="text-lg font-semibold">Liens kiosque</h2><p className="text-sm text-muted-foreground">Créez un lien distinct par tablette, magasin ou point d’accueil.</p></div>{canManage && <button onClick={() => onEdit()} disabled={!companies.length} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"><Plus className="h-4 w-4" />Nouveau kiosque</button>}</div>
@@ -411,12 +413,14 @@ function ProfilesPanel({ profiles, companies, canManage, onEdit, onCopy, onShowQ
               {profile.public_token && <a href={KioskService.publicUrl(profile.public_token)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-accent"><ExternalLink className="h-3.5 w-3.5" />Ouvrir</a>}
               {profile.public_token && <button onClick={() => onShowQr(profile)} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-accent"><QrCode className="h-3.5 w-3.5" />QR code</button>}
               {profile.public_token && <button onClick={() => onCopy(profile, true)} title="Copier le lien qui installe le kiosque comme une application sur la tablette" className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-accent"><Download className="h-3.5 w-3.5" />Lien d’installation</button>}
+              {profile.public_token && <button onClick={() => setDeviceProfile({ name: profile.name, public_token: profile.public_token as string })} title="Faire de cet appareil la tablette de ce kiosque" className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-accent"><MonitorSmartphone className="h-3.5 w-3.5" />Installer sur cet appareil</button>}
               {canManage && <><button onClick={() => onEdit(profile)} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-accent"><Settings2 className="h-3.5 w-3.5" />Régler</button><button onClick={() => onRotate(profile)} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium text-amber-700 hover:bg-amber-50"><RotateCw className="h-3.5 w-3.5" />Renouveler</button></>}
             </div>
           </article>
         ))}
       </div>
       {!profiles.length && <div className="rounded-xl border-2 border-dashed py-20 text-center text-muted-foreground"><Link2 className="mx-auto mb-3 h-10 w-10 opacity-40" /><p>Aucun kiosque configuré.</p></div>}
+      {deviceProfile && <KioskDeviceSetupDialog profile={deviceProfile} onClose={() => setDeviceProfile(null)} />}
     </section>
   );
 }
