@@ -19,3 +19,8 @@ verify_jwt = false
 
 [functions.public-tracking]
 verify_jwt = false
+
+# Called by the n8n image automation server, not the browser: it checks the
+# IMAGE_AUTOMATION_KEY secret (x-automation-key header) itself.
+[functions.image-automation]
+verify_jwt = false
