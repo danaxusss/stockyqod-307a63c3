@@ -1,4 +1,4 @@
-import React, { Suspense } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AppProvider, useAppContext } from './context/AppContext';
 import { ToastProvider } from './context/ToastContext';
@@ -11,6 +11,8 @@ import { STOCK_VALUATION_PATH } from './lib/navigation';
 import { useUserAuth } from './hooks/useUserAuth';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Toaster as SonnerToaster } from './components/ui/sonner';
+import { kioskDeviceRedirect } from './utils/kioskApp';
+import { hardNavigate, hardNavigationPending } from './utils/hardNavigate';
 
 // Lazy-loaded pages
 const Home = React.lazy(() => import('./pages/Home').then(m => ({ default: m.Home })));
@@ -116,6 +118,18 @@ function PageLoader() {
   );
 }
 
+/**
+ * Shown instead of the Stocky pages on a kiosk device. main.tsx normally
+ * redirects before rendering anything; this covers the device becoming a
+ * kiosk while the app is open (in this tab: the setup dialog is already
+ * loading the install page, so it only hides the login; in another tab of
+ * the same browser: it sends that tab to the kiosk too).
+ */
+function KioskDeviceRedirect({ to }: { to: string }) {
+  useEffect(() => { if (!hardNavigationPending()) hardNavigate(to); }, [to]);
+  return <div className="min-h-screen flex items-center justify-center bg-slate-950"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white/40" /></div>;
+}
+
 function AppContent() {
   const { activeLoginModalRole, openLoginModal } = useAppContext();
   const { isTasksOnly } = useAuth();
@@ -142,6 +156,9 @@ function AppContent() {
       </Suspense>
     );
   }
+
+  const kioskDeviceTarget = kioskDeviceRedirect(window.location.pathname);
+  if (kioskDeviceTarget) return <KioskDeviceRedirect to={kioskDeviceTarget} />;
 
   if (!isUserAuthenticated) {
     // Allow public pages without auth (shared quotes + delivery tracking)

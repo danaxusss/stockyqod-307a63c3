@@ -32,9 +32,13 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(request)
       .then(response => {
-        // Cache the fresh HTML shell on success
-        const clone = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(SHELL_URL, clone));
+        // Cache the fresh HTML shell on success. Only a real page: an error
+        // page (a 502 during a deploy, a 404) or a redirect stored here would
+        // be what an unattended kiosk tablet shows at its next offline start.
+        if (response.ok && response.type === 'basic') {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(SHELL_URL, clone));
+        }
         return response;
       })
       .catch(() =>

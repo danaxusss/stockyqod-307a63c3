@@ -11,7 +11,8 @@ import { DEFAULT_KIOSK_ACCENT, isHexColor, readableTextOn } from '../../utils/ki
 import { sectorLabel } from '../../utils/sectorLabel';
 import { SHOWCASE_COPY } from '../../utils/kioskShowcase';
 import { KioskReviewPage, KioskShowcase, ReviewInvite } from './KioskShowcase';
-import { rememberKioskToken } from '../../utils/kioskApp';
+import { isKioskDevice, rememberKioskToken } from '../../utils/kioskApp';
+import { KioskExitDialog, KioskExitLink, KioskExitTapZone } from './KioskExit';
 import { KIOSK_CATEGORY_VALUES } from '../../utils/kioskCategories';
 import { KIOSK_SORTS, sortSeries, type KioskSort } from '../../utils/kioskSort';
 import { copy, fmt, LANGUAGE_NAMES, withCount, type KioskCopy } from './kioskCopy';
@@ -159,6 +160,11 @@ export default function KioskPage() {
   // Showcase ("vitrine"): the attract loop shown over an idle welcome screen.
   const [showcase, setShowcase] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
+  // Only a device set up as a kiosk by staff offers a way out of kiosk mode.
+  const [kioskDevice] = useState(isKioskDevice);
+  const [exitOpen, setExitOpen] = useState(false);
+  const openExit = useCallback(() => setExitOpen(true), []);
+  const closeExit = useCallback(() => setExitOpen(false), []);
   const showcaseStarted = useRef(false);
   const showcaseEnabled = useRef(false);
   const idleWarningTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -521,6 +527,8 @@ export default function KioskPage() {
         <button onClick={() => loadProfile(false)} className="mt-2 min-h-14 rounded-2xl border-2 border-slate-300 bg-white px-8 text-lg font-bold">
           <RotateCcw className="inline h-5 w-5 me-2" />{t.retry}
         </button>
+        {/* A renewed or disabled link would otherwise trap the tablet on this screen. */}
+        {kioskDevice && <KioskExitLink t={t} />}
       </KioskCentered>
     );
   }
@@ -543,6 +551,13 @@ export default function KioskPage() {
   const seriesOf = (value: string) => sortSeries((filteredBrands?.brand_series ?? brandSeries)[value] || []);
   const brandSeriesList = brand ? seriesOf(brand) : [];
   const sectorName = (id: string) => { const item = sectors.find(s => s.id === id); return item ? sectorLabel(item, language) : ''; };
+
+  const brandBlock = (
+    <>
+      {profile.logo_url ? <img src={profile.logo_url} alt={profile.company_name} className="mb-8 h-28 w-56 object-contain" /> : <div className="mb-8 h-24 w-24 rounded-3xl flex items-center justify-center shadow-xl" style={{ backgroundColor: accent, color: onAccent }}><Package className="h-12 w-12" /></div>}
+      <p className="mb-3 text-lg font-semibold tracking-wide text-slate-500">{profile.company_name}</p>
+    </>
+  );
 
   return (
     <div dir={dir} className="min-h-dvh bg-slate-50 text-slate-900 select-none" style={{ '--kiosk-accent': accent, '--kiosk-on-accent': onAccent } as CSSProperties}>
@@ -573,8 +588,7 @@ export default function KioskPage() {
               {customerLanguages.map(code => <button key={code} lang={code} onClick={() => setChosenLanguage(code)} aria-pressed={language === code} className={`min-h-11 rounded-xl px-3 text-base font-bold ${language === code ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>{LANGUAGE_NAMES[code]}</button>)}
             </div>
           )}
-          {profile.logo_url ? <img src={profile.logo_url} alt={profile.company_name} className="mb-8 h-28 w-56 object-contain" /> : <div className="mb-8 h-24 w-24 rounded-3xl flex items-center justify-center shadow-xl" style={{ backgroundColor: accent, color: onAccent }}><Package className="h-12 w-12" /></div>}
-          <p className="mb-3 text-lg font-semibold tracking-wide text-slate-500">{profile.company_name}</p>
+          {kioskDevice ? <KioskExitTapZone onTrigger={openExit}>{brandBlock}</KioskExitTapZone> : brandBlock}
           <h1 className="max-w-3xl text-4xl md:text-6xl font-black tracking-tight">{profile.greeting_title}</h1>
           <p className="mt-5 max-w-2xl text-xl md:text-2xl leading-relaxed text-slate-600">{profile.greeting_message}</p>
           <ol className="mt-10 grid w-full max-w-3xl gap-3 text-start sm:grid-cols-3">
@@ -828,6 +842,8 @@ export default function KioskPage() {
       {zoomProduct && <KioskImageViewer product={zoomProduct} t={t} onClose={() => setZoomProduct(null)} />}
 
       {reviewOpen && reviewUrl && <KioskReviewPage url={reviewUrl} language={language} accent={accent} onAccent={onAccent} onClose={() => setReviewOpen(false)} />}
+
+      {exitOpen && <KioskExitDialog t={t} onClose={closeExit} />}
 
       {idleWarning && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/65 p-5 backdrop-blur-sm">
