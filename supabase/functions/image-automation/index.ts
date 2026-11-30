@@ -35,6 +35,7 @@ import {
   sharpnessScore, SHARPNESS_MIN,
 } from "../_shared/imageAnalysis.ts";
 import { posterCopy, rankCandidates, searchQuery } from "../_shared/productCopy.ts";
+import { fileStem, matchFileName } from "../_shared/fileMatch.ts";
 import { placeCutout, POSTER_HEIGHT, POSTER_WIDTH, PRODUCT_ZONE } from "../_shared/posterLayout.ts";
 import { decodeImage, encodeJpeg, encodePng, PosterFont, renderOverlay } from "./codec.ts";
 
@@ -379,6 +380,54 @@ async function actionOverlay(db: SupabaseClient, body: Record<string, unknown>) 
   };
 }
 
+/** Every product code, read page by page (the API returns at most 1,000 rows at a time). */
+async function allBarcodes(db: SupabaseClient): Promise<string[]> {
+  const codes: string[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db.from("products").select("barcode").order("barcode").range(from, from + 999);
+    if (error) throw error;
+    codes.push(...(data || []).map(row => String(row.barcode)));
+    if (!data || data.length < 1000) return codes;
+  }
+}
+
+/**
+ * Which product an image file belongs to, from its name (the Drive folder
+ * watcher). Returns the product's current image so the caller can pass it to
+ * attach as expect_prev_image.
+ */
+async function actionMatchFile(db: SupabaseClient, body: Record<string, unknown>) {
+  const fileName = text(body.file_name, 250);
+  if (!fileName) throw new Failure("missing_file_name", "file_name is required");
+  // A Drive file already journaled (attached, or skipped as identical) is not
+  // imported again, so the watcher can be restarted or re-seeded safely.
+  const driveFileId = text(body.drive_file_id, 200);
+  if (driveFileId) {
+    const { data: seen, error: seenError } = await db.from("product_image_jobs")
+      .select("barcode, status, created_at").eq("details->>drive_file_id", driveFileId)
+      .in("status", ["done", "skipped"]).order("created_at", { ascending: false }).limit(1);
+    if (seenError) throw seenError;
+    if (seen && seen.length) {
+      return { ok: true, matched: true, already_imported: true, file_name: fileName, barcode: seen[0].barcode, status: seen[0].status };
+    }
+  }
+  // The exact code first: one cheap query covers nearly every file.
+  const stem = fileStem(fileName);
+  const { data: exact, error } = await db.from("products").select("barcode").eq("barcode", stem).maybeSingle();
+  if (error) throw error;
+  const match = exact ? { matched: true as const, barcode: String(exact.barcode), how: "exact" as const } : matchFileName(fileName, await allBarcodes(db));
+  if (!match.matched) return { ok: true, matched: false, file_name: fileName, reason: match.reason, candidates: match.candidates };
+  const { data: product, error: productError } = await db.from("products")
+    .select("barcode, name, image, kiosk_category").eq("barcode", match.barcode).maybeSingle();
+  if (productError) throw productError;
+  const image = typeof product?.image === "string" && product.image.trim() ? product.image.trim() : null;
+  return {
+    ok: true, matched: true, already_imported: false, file_name: fileName, how: match.how,
+    barcode: match.barcode, name: product?.name ?? null, kiosk_category: product?.kiosk_category ?? null,
+    image, image_url: publicImageUrl(image),
+  };
+}
+
 async function actionAttach(db: SupabaseClient, body: Record<string, unknown>) {
   const lane = text(body.lane, 20);
   if (!LANES.has(lane)) throw new Failure("invalid_lane", "lane must be 'poster' or 'search'");
@@ -546,6 +595,7 @@ serve(async (req) => {
       case "cutout": result = await actionCutout(db, body); break;
       case "overlay": result = await actionOverlay(db, body); break;
       case "attach": result = await actionAttach(db, body); break;
+      case "match_file": result = await actionMatchFile(db, body); break;
       case "skip": result = await actionJob(db, body, "skipped"); break;
       case "fail": result = await actionJob(db, body, "failed"); break;
       case "search": result = await actionSearch(req, db, body); break;
