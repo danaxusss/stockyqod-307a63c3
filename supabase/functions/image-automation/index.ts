@@ -69,6 +69,15 @@ function toBase64(bytes: Uint8Array): string {
   return encodeBase64(bytes.slice().buffer as ArrayBuffer);
 }
 
+/**
+ * A positive whole number from a function secret, or the fallback. Lets the
+ * paid-search and download caps be raised or lowered without a new deploy.
+ */
+function envLimit(name: string, fallback: number): number {
+  const number = Math.floor(Number(Deno.env.get(name)));
+  return Number.isFinite(number) && number > 0 ? number : fallback;
+}
+
 function intIn(value: unknown, min: number, max: number, fallback: number): number {
   const number = Math.floor(Number(value));
   return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
@@ -431,8 +440,8 @@ async function actionSearch(req: Request, db: SupabaseClient, body: Record<strin
   const product = await loadProduct(db, text(body.barcode, 120));
   // Each search is a paid API call: global caps for the automation as a whole.
   const blocked = await guard(req, [
-    { bucket: "image-automation:search:hour", id: "n8n", max: 120, window: 60 * 60, message: "Hourly image search quota reached" },
-    { bucket: "image-automation:search:day", id: "n8n", max: 600, window: 24 * 60 * 60, message: "Daily image search quota reached" },
+    { bucket: "image-automation:search:hour", id: "n8n", max: envLimit("IMAGE_AUTOMATION_SEARCH_PER_HOUR", 150), window: 60 * 60, message: "Hourly image search quota reached" },
+    { bucket: "image-automation:search:day", id: "n8n", max: envLimit("IMAGE_AUTOMATION_SEARCH_PER_DAY", 2500), window: 24 * 60 * 60, message: "Daily image search quota reached" },
   ]);
   if (blocked) return blocked;
   const query = text(body.query, 200) || searchQuery(product);
@@ -456,7 +465,7 @@ async function actionIngest(req: Request, db: SupabaseClient, body: Record<strin
     throw new Failure("image_changed", "The product image changed since it was read; nothing was replaced", 409);
   }
   const blocked = await guard(req, [
-    { bucket: "image-automation:fetch:hour", id: "n8n", max: 600, window: 60 * 60, message: "Hourly download quota reached" },
+    { bucket: "image-automation:fetch:hour", id: "n8n", max: envLimit("IMAGE_AUTOMATION_FETCH_PER_HOUR", 1000), window: 60 * 60, message: "Hourly download quota reached" },
   ]);
   if (blocked) return blocked;
 
