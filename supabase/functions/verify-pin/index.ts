@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { corsHeaders, json, clientIp, guard, timingSafeEqual } from "../_shared/security.ts";
-import { issueSession, verifySessionLive } from "../_shared/session.ts";
+import { issueSession, verifySessionLive, SESSION_TTL } from "../_shared/session.ts";
 import { issueAuthSession } from "../_shared/authSession.ts";
 
 // PBKDF2-based hashing using Web Crypto API (no Worker needed)
@@ -227,6 +227,14 @@ serve(async (req) => {
           { bucket: "verify-pin:auth-upgrade", id: ip, max: 30, window: 15 * 60 },
         ]);
         if (!limited) auth_session = await issueAuthSession(supabase, live.user);
+      }
+      // "Remember me" slides: once a remembered session is past the first
+      // third of its life it gets a new token with a full lifetime, so a
+      // device in regular use is never sent back to the login screen. A
+      // session without "remember me" is never extended.
+      if (live.claims.rem === true && live.claims.exp - Math.floor(Date.now() / 1000) < (SESSION_TTL.remember * 2) / 3) {
+        const renewed = await issueSession(live.user, true);
+        return json(req, { valid: true, user: live.user, expires_at: renewed.expires_at, session_token: renewed.token, auth_session });
       }
       return json(req, { valid: true, user: live.user, expires_at: live.claims.exp, auth_session });
     }
