@@ -27,6 +27,16 @@ export class KioskRequestError extends Error {
   }
 }
 
+/**
+ * Whether the kiosk shows a photo for this product: products.image holds at
+ * least one non-whitespace character (no other photo source is used). Same
+ * rule as kiosk_has_image in the database, which hides products without a
+ * photo on kiosks set to "only products with a photo".
+ */
+export function kioskHasImage(image: string | null | undefined): boolean {
+  return typeof image === 'string' && /\S/.test(image);
+}
+
 export type KioskLanguage = 'fr' | 'en' | 'ar';
 export type KioskPriceMode = 'retail' | 'reseller';
 export type { KioskCategory } from './kioskCategories';
@@ -124,6 +134,11 @@ export interface KioskAdminProfile extends KioskShowcaseSettings {
   visible_family_ids: string[];
   visible_brands: string[];
   featured_barcodes: string[];
+  /**
+   * Hide products without a photo from this kiosk. Absent from profiles
+   * served before migration 20261130120000; the page then treats it as off.
+   */
+  only_with_images: boolean;
   company?: { name: string };
 }
 
@@ -217,7 +232,8 @@ async function invoke<T>(body: Record<string, unknown>, staff = false): Promise<
 
 export class KioskService {
   static imageUrl(image: string | null): string | null {
-    if (!image) return null;
+    // A blank name ('', '  ') is no photo: the placeholder is shown.
+    if (!image || !kioskHasImage(image)) return null;
     if (!image.includes('/')) return `${import.meta.env.BASE_URL || '/'}catalogue-images/${image}`;
     return supabase.storage.from('product-photos').getPublicUrl(image).data.publicUrl;
   }
@@ -309,7 +325,31 @@ export class KioskService {
         ? 'Les autres réglages sont enregistrés, mais pas la vitrine : la base de données n’a pas encore ses colonnes. Exécutez la migration 20261028120000_kiosk_showcase.sql dans Supabase, puis déployez la fonction kiosk (GitHub → Actions → Deploy Supabase functions → kiosk).'
         : 'Les autres réglages sont enregistrés, mais pas la vitrine : la fonction kiosk déployée sur Supabase est une ancienne version. Déployez-la (GitHub → Actions → Deploy Supabase functions → kiosk), puis enregistrez à nouveau.');
     }
+    // Same for "only products with a photo".
+    if (profile.only_with_images && saved && saved.only_with_images !== true) {
+      throw new Error(!('only_with_images' in saved)
+        ? 'Les autres réglages sont enregistrés, mais pas « produits avec photo » : la base de données n’a pas encore ce réglage. Exécutez la migration 20261130120000_kiosk_only_with_images.sql dans Supabase, puis déployez la fonction kiosk.'
+        : 'Les autres réglages sont enregistrés, mais pas « produits avec photo » : la fonction kiosk déployée sur Supabase est une ancienne version. Déployez-la, puis enregistrez à nouveau.');
+    }
     return saved;
+  }
+
+  /**
+   * Products without a photo in the catalogue of the kiosk being edited
+   * (its brands and out-of-stock rule as set in the form). null when it
+   * cannot be counted yet (kiosk function or database not updated), so the
+   * settings page simply shows no count.
+   */
+  static async missingImageCount(companyId: string, visibleBrands: string[], showOutOfStock: boolean): Promise<number | null> {
+    try {
+      const result = await invoke<{ missing: number | null }>({
+        action: 'admin_missing_images', company_id: companyId,
+        visible_brands: visibleBrands, show_out_of_stock: showOutOfStock,
+      }, true);
+      return typeof result?.missing === 'number' ? result.missing : null;
+    } catch {
+      return null;
+    }
   }
 
   static async featuredProducts(barcodes: string[]): Promise<Array<Pick<KioskAdminProduct, 'barcode' | 'name' | 'brand' | 'image'>>> {
