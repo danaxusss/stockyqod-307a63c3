@@ -1,3 +1,6 @@
+// Must stay the first import: it sends a kiosk tablet to its kiosk before
+// anything else runs (see kioskBoot.ts).
+import { kioskDeviceRedirected } from "./kioskBoot";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "@fontsource-variable/inter";
@@ -24,4 +27,6 @@ window.addEventListener("vite:preloadError", (event) => {
   hardReloadApp();
 });
 
-createRoot(document.getElementById("root")!).render(<App />);
+// A kiosk tablet is already on its way to the kiosk: rendering would only
+// flash the Stocky login and ask the server about a session.
+if (!kioskDeviceRedirected) createRoot(document.getElementById("root")!).render(<App />);

@@ -411,6 +411,23 @@ describe('KioskPage', () => {
     expect(screen.getByTestId('kiosk-grid')).not.toHaveClass('xl:grid-cols-5');
   });
 
+  it('needs nothing from the photo setting: older and newer profiles load the same', async () => {
+    // The profile from any kiosk function has no only_with_images field (the
+    // server applies the rule itself), and the tablet never asks for it.
+    for (const profile of [{}, { only_with_images: true }]) {
+      mockKiosk(profile);
+      const view = renderKiosk();
+      fireEvent.click(await screen.findByRole('button', { name: /Commencer/i }));
+      expect(await screen.findByText('Perceuse de test')).toBeInTheDocument();
+      for (const [, options] of service.listPublicProducts.mock.calls) {
+        expect(Object.keys(options || {}).some(key => /image|photo/i.test(key))).toBe(false);
+      }
+      view.unmount();
+      vi.clearAllMocks();
+      sessionStorage.clear();
+    }
+  });
+
   it('keeps the selection through an accidental reload', async () => {
     mockKiosk();
     const first = renderKiosk();

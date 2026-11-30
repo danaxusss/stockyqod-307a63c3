@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
 import {
   ArrowDown, ArrowLeft, ArrowUp, Check, ChevronLeft, ChevronRight, Clipboard, Download, ExternalLink, History, ImageOff,
@@ -10,12 +10,13 @@ import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
 import { useIsMobile } from '../../hooks/use-mobile';
 import {
-  KioskService, type KioskAdminProduct, type KioskAdminProfile, type KioskCompanyOption,
+  KioskService, kioskHasImage, type KioskAdminProduct, type KioskAdminProfile, type KioskCompanyOption,
   type KioskLanguage, type KioskShowcaseSlide, type KioskRequestDetail, type KioskRequestItem, type KioskRequestStatus,
   type KioskRequestSummary, type KioskUserOption,
 } from '../../utils/kioskService';
 import { DEFAULT_KIOSK_ACCENT, isHexColor, readableTextOn } from '../../utils/kioskColors';
 import { useQrCode } from '../../hooks/useQrCode';
+import { KioskDeviceSetupDialog } from './KioskDeviceSetupDialog';
 
 type Tab = 'requests' | 'settings';
 
@@ -58,6 +59,7 @@ const EMPTY_PROFILE = (companyId = ''): KioskAdminProfile => ({
   visible_family_ids: [],
   visible_brands: [],
   featured_barcodes: [],
+  only_with_images: false,
   showcase_enabled: false,
   showcase_idle_seconds: 45,
   showcase_slide_seconds: 8,
@@ -78,6 +80,13 @@ const LANGUAGE_OPTIONS: Array<{ value: KioskLanguage; label: string }> = [
 const FEATURED_LIMIT = 24;
 
 type FeaturedProduct = Pick<KioskAdminProduct, 'barcode' | 'name' | 'brand' | 'image'>;
+
+/** "42 produits sans photo sont masqués" / "42 produits n’ont pas de photo". */
+function missingPhotosLabel(count: number, hidden: boolean): string {
+  if (count === 0) return 'Tous les produits de ce kiosque ont une photo.';
+  if (count === 1) return hidden ? '1 produit sans photo est masqué' : '1 produit n’a pas de photo';
+  return hidden ? `${count} produits sans photo sont masqués` : `${count} produits n’ont pas de photo`;
+}
 
 const money = (value: number) => new Intl.NumberFormat('fr-MA', {
   minimumFractionDigits: 2, maximumFractionDigits: 2,
@@ -398,6 +407,7 @@ function ProfilesPanel({ profiles, companies, canManage, onEdit, onCopy, onShowQ
   onEdit: (profile?: KioskAdminProfile) => void; onCopy: (profile: KioskAdminProfile, install?: boolean) => void;
   onShowQr: (profile: KioskAdminProfile) => void; onRotate: (profile: KioskAdminProfile) => void;
 }) {
+  const [deviceProfile, setDeviceProfile] = useState<{ name: string; public_token: string } | null>(null);
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between"><div><h2 className="text-lg font-semibold">Liens kiosque</h2><p className="text-sm text-muted-foreground">Créez un lien distinct par tablette, magasin ou point d’accueil.</p></div>{canManage && <button onClick={() => onEdit()} disabled={!companies.length} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"><Plus className="h-4 w-4" />Nouveau kiosque</button>}</div>
@@ -411,12 +421,14 @@ function ProfilesPanel({ profiles, companies, canManage, onEdit, onCopy, onShowQ
               {profile.public_token && <a href={KioskService.publicUrl(profile.public_token)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-accent"><ExternalLink className="h-3.5 w-3.5" />Ouvrir</a>}
               {profile.public_token && <button onClick={() => onShowQr(profile)} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-accent"><QrCode className="h-3.5 w-3.5" />QR code</button>}
               {profile.public_token && <button onClick={() => onCopy(profile, true)} title="Copier le lien qui installe le kiosque comme une application sur la tablette" className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-accent"><Download className="h-3.5 w-3.5" />Lien d’installation</button>}
+              {profile.public_token && <button onClick={() => setDeviceProfile({ name: profile.name, public_token: profile.public_token as string })} title="Faire de cet appareil la tablette de ce kiosque" className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-accent"><MonitorSmartphone className="h-3.5 w-3.5" />Installer sur cet appareil</button>}
               {canManage && <><button onClick={() => onEdit(profile)} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-accent"><Settings2 className="h-3.5 w-3.5" />Régler</button><button onClick={() => onRotate(profile)} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium text-amber-700 hover:bg-amber-50"><RotateCw className="h-3.5 w-3.5" />Renouveler</button></>}
             </div>
           </article>
         ))}
       </div>
       {!profiles.length && <div className="rounded-xl border-2 border-dashed py-20 text-center text-muted-foreground"><Link2 className="mx-auto mb-3 h-10 w-10 opacity-40" /><p>Aucun kiosque configuré.</p></div>}
+      {deviceProfile && <KioskDeviceSetupDialog profile={deviceProfile} onClose={() => setDeviceProfile(null)} />}
     </section>
   );
 }
@@ -523,6 +535,9 @@ function ProfileEditor({ profile: initial, companies, users, isSuperadmin, onClo
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [error, setError] = useState('');
   const logoInput = useRef<HTMLInputElement>(null);
+  // Products without a photo in this kiosk's catalogue; null = not known
+  // (loading, or kiosk function / database not updated yet).
+  const [missingPhotos, setMissingPhotos] = useState<number | null>(null);
   const patch = (values: Partial<KioskAdminProfile>) => setProfile(current => ({ ...current, ...values }));
   const profileUsers = users.filter(user => user.company_id === profile.company_id || (isSuperadmin && !user.company_id));
   const accentInvalid = !!profile.accent_color && !isHexColor(profile.accent_color);
@@ -538,6 +553,19 @@ function ProfileEditor({ profile: initial, companies, users, isSuperadmin, onClo
       .catch(err => setError(err instanceof Error ? err.message : 'Options indisponibles'))
       .finally(() => setLoadingOptions(false));
   }, [profile.company_id]);
+
+  // Recount when the catalogue rules change (brands, out-of-stock), so the
+  // figure matches the form before it is saved.
+  const brandsKey = profile.visible_brands.join('\n');
+  useEffect(() => {
+    if (!profile.company_id) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      KioskService.missingImageCount(profile.company_id, profile.visible_brands, profile.show_out_of_stock)
+        .then(count => { if (!cancelled) setMissingPhotos(count); });
+    }, 400);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [profile.company_id, brandsKey, profile.show_out_of_stock]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const uploadLogo = async (file: File | undefined) => {
     if (!file) return;
@@ -588,7 +616,7 @@ function ProfileEditor({ profile: initial, companies, users, isSuperadmin, onClo
           </Section>
 
           <Section title="Parcours client" icon={<ShoppingCart className="h-4 w-4" />}>
-            <div className="grid gap-3 sm:grid-cols-2"><Toggle label="Kiosque actif" description="Le lien accepte les visites et les demandes." checked={profile.enabled} onChange={enabled => patch({ enabled })} /><Toggle label="Afficher les prix" description="Masque entièrement les montants si désactivé." checked={profile.show_prices} onChange={show_prices => patch({ show_prices })} /><Toggle label="E-mail obligatoire" description="Le client doit fournir une adresse e-mail." checked={profile.require_email} onChange={require_email => patch({ require_email })} /><Toggle label="Afficher la disponibilité" description="Indique disponible ou sur demande." checked={profile.show_availability} onChange={show_availability => patch({ show_availability })} /><Toggle label="Inclure les ruptures" description="Autorise les produits sans stock actuel." checked={profile.show_out_of_stock} onChange={show_out_of_stock => patch({ show_out_of_stock })} /><Toggle label="Coordonnées plus tard" description="Le client peut envoyer sans nom ni téléphone ; un conseiller complète ensuite." checked={profile.allow_deferred_contact} onChange={allow_deferred_contact => patch({ allow_deferred_contact })} /></div>
+            <div className="grid gap-3 sm:grid-cols-2"><Toggle label="Kiosque actif" description="Le lien accepte les visites et les demandes." checked={profile.enabled} onChange={enabled => patch({ enabled })} /><Toggle label="Afficher les prix" description="Masque entièrement les montants si désactivé." checked={profile.show_prices} onChange={show_prices => patch({ show_prices })} /><Toggle label="E-mail obligatoire" description="Le client doit fournir une adresse e-mail." checked={profile.require_email} onChange={require_email => patch({ require_email })} /><Toggle label="Afficher la disponibilité" description="Indique disponible ou sur demande." checked={profile.show_availability} onChange={show_availability => patch({ show_availability })} /><Toggle label="Inclure les ruptures" description="Autorise les produits sans stock actuel." checked={profile.show_out_of_stock} onChange={show_out_of_stock => patch({ show_out_of_stock })} /><PhotoRuleToggle checked={profile.only_with_images === true} missing={missingPhotos} onChange={only_with_images => patch({ only_with_images })} /><Toggle label="Coordonnées plus tard" description="Le client peut envoyer sans nom ni téléphone ; un conseiller complète ensuite." checked={profile.allow_deferred_contact} onChange={allow_deferred_contact => patch({ allow_deferred_contact })} /></div>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4"><Field label="Tarif affiché"><select disabled={!profile.show_prices} value={profile.price_mode} onChange={e => patch({ price_mode: e.target.value as KioskAdminProfile['price_mode'] })} className="field"><option value="retail">Prix de vente</option><option value="reseller">Prix revendeur</option></select></Field><Field label="Effacement automatique"><select value={profile.inactivity_timeout_seconds} onChange={e => patch({ inactivity_timeout_seconds: Number(e.target.value) })} className="field"><option value={60}>1 minute</option><option value={120}>2 minutes</option><option value={180}>3 minutes</option><option value={300}>5 minutes</option><option value={600}>10 minutes</option><option value={900}>15 minutes</option></select></Field><Field label="Écran « Demande envoyée »"><select value={profile.success_screen_seconds} onChange={e => patch({ success_screen_seconds: Number(e.target.value) })} className="field"><option value={10}>10 secondes</option><option value={20}>20 secondes</option><option value={30}>30 secondes</option><option value={60}>1 minute</option><option value={120}>2 minutes</option></select></Field><Field label="Produits par ligne (tablette)"><select value={profile.grid_columns} onChange={e => patch({ grid_columns: Number(e.target.value) })} className="field"><option value={0}>Automatique</option><option value={2}>2 — très grandes cartes</option><option value={3}>3 — grandes cartes</option><option value={4}>4</option><option value={5}>5</option><option value={6}>6 — cartes compactes</option></select></Field><Field label="Assignation par défaut"><select value={profile.default_assignee_id || ''} onChange={e => patch({ default_assignee_id: e.target.value || null })} className="field"><option value="">File non assignée</option>{profileUsers.map(user => <option key={user.id} value={user.id}>{userLabel(user)}</option>)}</select></Field></div>
           </Section>
 
@@ -609,7 +637,7 @@ function ProfileEditor({ profile: initial, companies, users, isSuperadmin, onClo
           <Section title="Produits visibles" icon={<Search className="h-4 w-4" />}>
             <p className="text-sm text-muted-foreground">Tous les produits Stocky sont inclus. Laissez la liste des marques vide pour toutes les afficher. Les types kiosque (ustensiles, mobilier, équipement) se définissent depuis la liste ou la fiche produit.</p>
             {loadingOptions ? <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Chargement des marques…</div> : <ChoiceList title="Marques" values={brands.map(value => ({ value, label: value }))} selected={profile.visible_brands} onToggle={toggleBrand} />}
-            {profile.company_id && <FeaturedPicker companyId={profile.company_id} barcodes={profile.featured_barcodes} onChange={featured_barcodes => patch({ featured_barcodes })} />}
+            {profile.company_id && <FeaturedPicker companyId={profile.company_id} barcodes={profile.featured_barcodes} onlyWithImages={profile.only_with_images === true} onChange={featured_barcodes => patch({ featured_barcodes })} />}
           </Section>
         </div>
         <div className="flex justify-end gap-3 border-t bg-card p-4 md:px-6"><button onClick={onClose} className="h-10 rounded-lg border px-5 text-sm font-medium">Annuler</button><button onClick={save} disabled={saving} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}Enregistrer</button></div>
@@ -618,7 +646,26 @@ function ProfileEditor({ profile: initial, companies, users, isSuperadmin, onClo
   );
 }
 
-function FeaturedPicker({ companyId, barcodes, onChange }: { companyId: string; barcodes: string[]; onChange: (barcodes: string[]) => void }) {
+/** "Only products with a photo" switch, with how many products it hides (or would hide). */
+function PhotoRuleToggle({ checked, missing, onChange }: { checked: boolean; missing: number | null; onChange: (value: boolean) => void }) {
+  return (
+    <div className="rounded-lg border p-3">
+      <label className="flex cursor-pointer items-start justify-between gap-3">
+        <span><span className="block text-sm font-medium">N’afficher que les produits avec photo</span><span className="mt-0.5 block text-xs text-muted-foreground">Les produits sans photo sont masqués du kiosque jusqu’à ce qu’ils en aient une.</span></span>
+        <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} className="mt-1 h-4 w-4" />
+      </label>
+      {missing !== null && (
+        <p data-testid="kiosk-missing-photos" className={`mt-2 flex flex-wrap items-center gap-x-2 text-xs ${checked && missing > 0 ? 'font-medium text-amber-700' : 'text-muted-foreground'}`}>
+          <span>{missingPhotosLabel(missing, checked)}</span>
+          {/* The image finder lists products without a photo by default. */}
+          {missing > 0 && <Link to="/photos/finder" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline"><ExternalLink className="h-3 w-3" />Ajouter des photos</Link>}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function FeaturedPicker({ companyId, barcodes, onlyWithImages, onChange }: { companyId: string; barcodes: string[]; onlyWithImages: boolean; onChange: (barcodes: string[]) => void }) {
   const [details, setDetails] = useState<Record<string, FeaturedProduct>>({});
   const [loadingDetails, setLoadingDetails] = useState(barcodes.length > 0);
   const [search, setSearch] = useState('');
@@ -644,6 +691,9 @@ function FeaturedPicker({ companyId, barcodes, onChange }: { companyId: string; 
     return () => clearTimeout(timer);
   }, [companyId, search]);
 
+  // Featured products the photo rule hides, so staff see why they are missing on the tablet.
+  const hiddenFeatured = onlyWithImages ? barcodes.filter(barcode => details[barcode] && !kioskHasImage(details[barcode].image)).length : 0;
+
   const add = (product: KioskAdminProduct) => {
     if (barcodes.includes(product.barcode) || barcodes.length >= FEATURED_LIMIT) return;
     setDetails(current => ({ ...current, [product.barcode]: product }));
@@ -661,12 +711,13 @@ function FeaturedPicker({ companyId, barcodes, onChange }: { companyId: string; 
     <div>
       <div className="mb-2 flex items-center justify-between"><h4 className="flex items-center gap-1.5 text-sm font-semibold"><Star className="h-4 w-4" />Produits mis en avant</h4><span className="text-xs text-muted-foreground">{barcodes.length} / {FEATURED_LIMIT}</span></div>
       <p className="mb-3 text-xs text-muted-foreground">Affichés en tête du catalogue dans cet ordre, avec un badge et le filtre « Sélection ».</p>
+      {hiddenFeatured > 0 && <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">{hiddenFeatured === 1 ? '1 produit mis en avant n’a pas de photo : il n’apparaît pas sur le kiosque.' : `${hiddenFeatured} produits mis en avant n’ont pas de photo : ils n’apparaissent pas sur le kiosque.`}</p>}
       <div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><input value={search} onChange={e => setSearch(e.target.value)} disabled={barcodes.length >= FEATURED_LIMIT} placeholder={barcodes.length >= FEATURED_LIMIT ? 'Limite atteinte' : 'Ajouter par nom, marque ou référence…'} className="field pl-10" />{searching && <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin" />}</div>
-      {results.length > 0 && <div className="mt-2 max-h-56 overflow-y-auto rounded-lg border">{results.map(product => { const added = barcodes.includes(product.barcode); return <button key={product.barcode} type="button" disabled={added} onClick={() => add(product)} className="flex w-full items-center gap-3 border-b p-2.5 text-left last:border-0 hover:bg-accent disabled:opacity-50"><ProductImage image={product.image} name={product.name} size="sm" /><div className="min-w-0 flex-1"><div className="truncate text-sm font-medium">{product.name}</div><div className="text-xs text-muted-foreground">{product.brand} · {product.barcode}</div></div>{added ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}</button>; })}</div>}
+      {results.length > 0 && <div className="mt-2 max-h-56 overflow-y-auto rounded-lg border">{results.map(product => { const added = barcodes.includes(product.barcode); return <button key={product.barcode} type="button" disabled={added} onClick={() => add(product)} className="flex w-full items-center gap-3 border-b p-2.5 text-left last:border-0 hover:bg-accent disabled:opacity-50"><ProductImage image={product.image} name={product.name} size="sm" /><div className="min-w-0 flex-1"><div className="truncate text-sm font-medium">{product.name}</div><div className="text-xs text-muted-foreground">{product.brand} · {product.barcode}{onlyWithImages && !kioskHasImage(product.image) && <span className="font-medium text-amber-700"> · sans photo, masqué sur le kiosque</span>}</div></div>{added ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}</button>; })}</div>}
       <ol className="mt-3 space-y-2">
         {barcodes.map((barcode, index) => {
           const product = details[barcode];
-          return <li key={barcode} className="flex items-center gap-3 rounded-lg border p-2"><span className="w-5 text-center text-xs font-semibold text-muted-foreground">{index + 1}</span><ProductImage image={product?.image || null} name={product?.name || barcode} size="sm" /><div className="min-w-0 flex-1">{product ? <><div className="truncate text-sm font-medium">{product.name}</div><div className="text-xs text-muted-foreground">{product.brand} · {barcode}</div></> : <><div className="font-mono text-sm">{barcode}</div><div className="text-xs text-muted-foreground">{loadingDetails ? 'Chargement…' : 'Produit introuvable — il ne sera pas affiché'}</div></>}</div><button type="button" onClick={() => move(index, -1)} disabled={index === 0} aria-label="Monter" className="rounded-md p-1.5 hover:bg-accent disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button><button type="button" onClick={() => move(index, 1)} disabled={index === barcodes.length - 1} aria-label="Descendre" className="rounded-md p-1.5 hover:bg-accent disabled:opacity-30"><ArrowDown className="h-4 w-4" /></button><button type="button" onClick={() => onChange(barcodes.filter(item => item !== barcode))} aria-label="Retirer" className="rounded-md p-1.5 text-red-600 hover:bg-red-50"><Trash2 className="h-4 w-4" /></button></li>;
+          return <li key={barcode} className="flex items-center gap-3 rounded-lg border p-2"><span className="w-5 text-center text-xs font-semibold text-muted-foreground">{index + 1}</span><ProductImage image={product?.image || null} name={product?.name || barcode} size="sm" /><div className="min-w-0 flex-1">{product ? <><div className="truncate text-sm font-medium">{product.name}</div><div className="text-xs text-muted-foreground">{product.brand} · {barcode}</div>{onlyWithImages && !kioskHasImage(product.image) && <div className="text-xs font-medium text-amber-700">Sans photo : masqué sur le kiosque</div>}</> : <><div className="font-mono text-sm">{barcode}</div><div className="text-xs text-muted-foreground">{loadingDetails ? 'Chargement…' : 'Produit introuvable — il ne sera pas affiché'}</div></>}</div><button type="button" onClick={() => move(index, -1)} disabled={index === 0} aria-label="Monter" className="rounded-md p-1.5 hover:bg-accent disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button><button type="button" onClick={() => move(index, 1)} disabled={index === barcodes.length - 1} aria-label="Descendre" className="rounded-md p-1.5 hover:bg-accent disabled:opacity-30"><ArrowDown className="h-4 w-4" /></button><button type="button" onClick={() => onChange(barcodes.filter(item => item !== barcode))} aria-label="Retirer" className="rounded-md p-1.5 text-red-600 hover:bg-red-50"><Trash2 className="h-4 w-4" /></button></li>;
         })}
       </ol>
       {!barcodes.length && <p className="mt-3 rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">Aucun produit mis en avant.</p>}

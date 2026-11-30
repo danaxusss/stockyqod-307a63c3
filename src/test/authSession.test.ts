@@ -147,3 +147,73 @@ describe('where the Supabase session is kept', () => {
     expect(localStorage.getItem('sb-token')).toBeNull();
   });
 });
+
+describe('"remember me" keeps the user signed in', () => {
+  const inSeconds = (s: number) => Math.floor(Date.now() / 1000) + s;
+  const DAY = 24 * 60 * 60;
+  const lastSeen = (store: Storage, hoursAgo: number) => store.setItem('stocky_session_last_seen', String(Date.now() - hoursAgo * 60 * 60 * 1000));
+
+  it('a remembered session is still there the next morning (no idle logout)', async () => {
+    const { hasLocallyValidSession } = await import('../utils/session');
+    saveSession('signed', user, inSeconds(30 * DAY), true);
+    lastSeen(localStorage, 16);
+    expect(hasLocallyValidSession()).toBe(true);
+    expect(readSession()?.user).toEqual(user);
+  });
+
+  it('a remembered session unused for three weeks is still there', async () => {
+    const { hasLocallyValidSession } = await import('../utils/session');
+    saveSession('signed', user, inSeconds(9 * DAY), true);
+    lastSeen(localStorage, 21 * 24);
+    expect(hasLocallyValidSession()).toBe(true);
+  });
+
+  it('a remembered session past its signed expiry is closed', async () => {
+    const { hasLocallyValidSession } = await import('../utils/session');
+    saveSession('signed', user, inSeconds(-60), true);
+    expect(hasLocallyValidSession()).toBe(false);
+    expect(readSession()).toBeNull();
+  });
+
+  it('without "remember me", 8 hours without activity still signs out', async () => {
+    const { hasLocallyValidSession } = await import('../utils/session');
+    saveSession('signed', user, inSeconds(12 * 60 * 60), false);
+    lastSeen(sessionStorage, 9);
+    expect(hasLocallyValidSession()).toBe(false);
+    expect(readSession()).toBeNull();
+  });
+
+  it('without "remember me", an active session stays open', async () => {
+    const { hasLocallyValidSession } = await import('../utils/session');
+    saveSession('signed', user, inSeconds(12 * 60 * 60), false);
+    lastSeen(sessionStorage, 2);
+    expect(hasLocallyValidSession()).toBe(true);
+  });
+
+  it('stores the renewed token the server sends for a remembered session', async () => {
+    auth.session = { user: { id: 'u1' } };
+    saveSession('old-token', user, inSeconds(5 * DAY), true);
+    const renewedExpiry = inSeconds(30 * DAY);
+    auth.reply = { valid: true, user, session_token: 'new-token', expires_at: renewedExpiry };
+    expect(await validateSession()).toEqual(user);
+    expect(readSession()).toMatchObject({ token: 'new-token', expiresAt: renewedExpiry, remembered: true });
+  });
+
+  it('keeps the current token when the server sends none (older function)', async () => {
+    auth.session = { user: { id: 'u1' } };
+    const expiry = inSeconds(5 * DAY);
+    saveSession('old-token', user, expiry, true);
+    auth.reply = { valid: true, user, expires_at: expiry };
+    await validateSession();
+    expect(readSession()).toMatchObject({ token: 'old-token', expiresAt: expiry });
+  });
+
+  it('never extends a session that was not remembered', async () => {
+    auth.session = { user: { id: 'u1' } };
+    const expiry = inSeconds(6 * 60 * 60);
+    saveSession('old-token', user, expiry, false);
+    auth.reply = { valid: true, user, session_token: 'new-token', expires_at: inSeconds(30 * DAY) };
+    await validateSession();
+    expect(readSession()).toMatchObject({ token: 'old-token', expiresAt: expiry, remembered: false });
+  });
+});

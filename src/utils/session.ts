@@ -23,7 +23,12 @@ const EXPIRY_KEY = 'stocky_session_expires';
 const LAST_SEEN_KEY = 'stocky_session_last_seen';
 const REMEMBERED_USER_KEY = 'stocky_remembered_username';
 
-/** Log out after this long with no activity, even inside a valid token. */
+/**
+ * Log out after this long with no activity, even inside a valid token — for
+ * sessions WITHOUT "remember me" only. A remembered session lasts until its
+ * signed expiry: applying the idle limit to it logged people out every
+ * morning, which is exactly what "remember me" is there to avoid.
+ */
 export const IDLE_TIMEOUT_MS = 8 * 60 * 60 * 1000;   // 8 h
 
 // Legacy keys from the previous localStorage-flag scheme. Cleared on logout so
@@ -221,7 +226,7 @@ export function hasLocallyValidSession(): boolean {
   const s = readSession();
   if (!s) return false;
   if (s.expiresAt && Date.now() / 1000 >= s.expiresAt) { clearSession({ keepRememberedUsername: true }); return false; }
-  if (idleExpired()) { clearSession({ keepRememberedUsername: true }); return false; }
+  if (!s.remembered && idleExpired()) { clearSession({ keepRememberedUsername: true }); return false; }
   return true;
 }
 
@@ -258,7 +263,17 @@ export async function validateSession(): Promise<AppUser | null> {
     // rather than use an app whose every request is refused.
     if (wantAuthSession && !(await requireAuthSession(fresh?.id ?? s.user?.id))) return null;
     const store = s.remembered ? localStorage : sessionStorage;
-    try { store.setItem(USER_KEY, JSON.stringify(fresh)); } catch { /* */ }
+    try {
+      store.setItem(USER_KEY, JSON.stringify(fresh));
+      // A remembered session nearing its end is renewed by the server (a new
+      // signed token with a later expiry), so a device in regular use never
+      // has to sign in again. Older verify-pin versions send no token here.
+      if (s.remembered && typeof data.session_token === 'string' && data.session_token && Number(data.expires_at) > 0) {
+        store.setItem(TOKEN_KEY, data.session_token);
+        store.setItem(EXPIRY_KEY, String(Number(data.expires_at)));
+        if (sharedCheck) sharedCheck = { ...sharedCheck, token: data.session_token };
+      }
+    } catch { /* */ }
     return fresh;
   } catch {
     return s.user;
