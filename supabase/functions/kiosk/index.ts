@@ -83,6 +83,16 @@ function missingShowcaseColumns(error: { code?: string; message?: string } | nul
   return !!error && (error.code === "PGRST204" || error.code === "42703") && /showcase|google_review_url/.test(error.message || "");
 }
 
+/** Database not yet updated with the "only products with a photo" migration. */
+function missingImageRuleColumn(error: { code?: string; message?: string } | null): boolean {
+  return !!error && (error.code === "PGRST204" || error.code === "42703") && /only_with_images/.test(error.message || "");
+}
+
+/** SQL function absent (migration not run yet): PostgREST or Postgres "function not found". */
+function missingFunction(error: { code?: string; message?: string } | null, name: string): boolean {
+  return !!error && (error.code === "PGRST202" || error.code === "42883") && (error.message || "").includes(name);
+}
+
 type ShowcaseSlide = { id: string; media_url: string; media_type: "image" | "video"; kicker: string; title: string; text: string };
 
 /** Extra showcase slides: at most 20, each with an https image or video. */
@@ -469,7 +479,20 @@ serve(async (req) => {
         ? supabase.from("kiosk_profiles").update(row).eq("id", profileId)
         : supabase.from("kiosk_profiles").insert({ ...row, created_by: staff.id })
       ).select("*, company:companies!kiosk_profiles_company_id_fkey(name)").single();
-      let { data, error } = await write({ ...values, ...showcase });
+      // Same for "only products with a photo": written only when sent, so an
+      // older admin page cannot switch it off by saving other settings.
+      const imageRule: { only_with_images?: boolean } = typeof input.only_with_images === "boolean"
+        ? { only_with_images: input.only_with_images === true }
+        : {};
+      let { data, error } = await write({ ...values, ...showcase, ...imageRule });
+      if (missingImageRuleColumn(error)) {
+        // Migration 20261130120000 not run yet: refuse to turn the rule on
+        // (it could not be stored nor applied); otherwise save the rest.
+        if (imageRule.only_with_images === true) {
+          return json(req, { error: "La base de données n’a pas encore le réglage « produits avec photo » : exécutez la migration 20261130120000_kiosk_only_with_images.sql dans Supabase, puis réessayez." }, 409);
+        }
+        ({ data, error } = await write({ ...values, ...showcase }));
+      }
       if (missingShowcaseColumns(error)) {
         // Migration 20261028120000 not run yet: other settings still save,
         // but showcase settings cannot be stored.
@@ -492,6 +515,23 @@ serve(async (req) => {
         .in("barcode", barcodes);
       if (error) throw error;
       return json(req, { products: data || [] });
+    }
+
+    // Products without a photo in the catalogue of the kiosk being edited
+    // (its brands and out-of-stock rule as currently set in the form).
+    if (action === "admin_missing_images") {
+      if (!canManageProfiles(staff)) return json(req, { error: "Profile management access required" }, 403);
+      const companyId = text(body.company_id, 80);
+      if (!UUID_RE.test(companyId) || !canUseCompany(staff, companyId)) return json(req, { error: "Company access denied" }, 403);
+      const { data, error } = await supabase.rpc("kiosk_missing_image_count", {
+        p_visible_brands: stringArray(body.visible_brands),
+        p_show_out_of_stock: body.show_out_of_stock !== false,
+      });
+      // Before the migration there is nothing to count with: the page then
+      // shows no count rather than an error.
+      if (missingFunction(error, "kiosk_missing_image_count")) return json(req, { missing: null });
+      if (error) throw error;
+      return json(req, { missing: Number(data) || 0 });
     }
 
     if (action === "admin_rotate_token") {
