@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { ImageViewer } from '../../components/ImageViewer';
+import { ProductImg } from '../../components/ProductImg';
 import { Check, Maximize2, Minus, Plus, SlidersHorizontal, Star, Trash2, X } from 'lucide-react';
 import { KioskService, type KioskProduct } from '../../utils/kioskService';
 import { fmt, type KioskCopy } from './kioskCopy';
@@ -56,18 +57,21 @@ export function Steps({ current, t, accent, onAccent }: { current: 0 | 1 | 2; t:
 /**
  * Product photo, always shown whole (posters carry text that cropping would
  * cut). `portrait` is the 4:5 frame product posters are made for; small
- * thumbnails stay square.
+ * thumbnails stay square. Cards show the small copy of the photo ('thumb'),
+ * the product dialog the photo itself; a photo that cannot be loaded shows
+ * the same placeholder as a product without one.
  */
-export function ProductImage({ image, name, placeholderLogo, ratio = 'portrait', className = '' }: {
+export function ProductImage({ image, name, placeholderLogo, ratio = 'portrait', className = '', size = 'thumb', eager = false }: {
   image: string | null; name: string; placeholderLogo?: string | null; ratio?: 'portrait' | 'square'; className?: string;
+  size?: 'thumb' | 'full'; eager?: boolean;
 }) {
-  const url = KioskService.imageUrl(image);
   const fallback = placeholderLogo || `${import.meta.env.BASE_URL || '/'}stocky-logo.png`;
   return (
     <div className={`${ratio === 'portrait' ? 'aspect-[4/5]' : 'aspect-square'} w-full overflow-hidden rounded-lg bg-slate-50 flex items-center justify-center ${className}`}>
-      {url
-        ? <img src={url} alt={name} loading="lazy" className="h-full w-full object-contain" />
-        : <img src={fallback} alt="" className="h-2/5 w-2/5 object-contain opacity-25 grayscale" />}
+      <ProductImg
+        image={image} size={size} alt={name} eager={eager} className="h-full w-full object-contain"
+        fallback={<img src={fallback} alt="" className="h-2/5 w-2/5 object-contain opacity-25 grayscale" />}
+      />
     </div>
   );
 }
@@ -108,9 +112,9 @@ function ZoomButton({ label, onClick }: { label: string; onClick: () => void }) 
   );
 }
 
-export function ProductCard({ product, quantity, showPrice, showAvailability, placeholderLogo, t, accent, onOpen, onZoom, onChange }: {
+export function ProductCard({ product, quantity, showPrice, showAvailability, placeholderLogo, t, accent, eager = false, onOpen, onZoom, onChange }: {
   product: KioskProduct; quantity: number; showPrice: boolean; showAvailability: boolean; placeholderLogo?: string | null;
-  t: KioskCopy; accent: string; onOpen: () => void; onZoom: () => void; onChange: (delta: number) => void;
+  t: KioskCopy; accent: string; eager?: boolean; onOpen: () => void; onZoom: () => void; onChange: (delta: number) => void;
 }) {
   const hasImage = !!KioskService.imageUrl(product.image);
   // 4:5 photo with the price as a badge on it; name, then availability and
@@ -119,7 +123,7 @@ export function ProductCard({ product, quantity, showPrice, showAvailability, pl
     <article className="relative flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm">
       <button onClick={onOpen} className="flex flex-1 flex-col p-1.5 text-start">
         <span className="relative block w-full">
-          <ProductImage image={product.image} name={product.name} placeholderLogo={placeholderLogo} />
+          <ProductImage image={product.image} name={product.name} placeholderLogo={placeholderLogo} eager={eager} />
           {showPrice && (
             <span className="absolute bottom-1.5 start-1.5 rounded-lg bg-slate-900/90 px-2 py-1 text-sm font-black leading-none tabular-nums text-white shadow">
               {fmt(product.price || 0)} DH
@@ -170,7 +174,7 @@ export function ProductDialog({ product, quantity, showPrice, showAvailability, 
           {/* On a vertical screen the 4:5 frame is sized by height so the details stay in view. */}
           <div className={`relative w-full portrait:mx-auto portrait:max-w-full ${hasImage ? 'portrait:w-[36.8vh]' : 'portrait:w-[24vh]'}`}>
             {hasImage
-              ? <button onClick={onZoom} aria-label={t.zoom} className="block w-full"><ProductImage image={product.image} name={product.name} placeholderLogo={placeholderLogo} /></button>
+              ? <button onClick={onZoom} aria-label={t.zoom} className="block w-full"><ProductImage image={product.image} name={product.name} placeholderLogo={placeholderLogo} size="full" eager /></button>
               : <ProductImage image={product.image} name={product.name} placeholderLogo={placeholderLogo} />}
             {hasImage && <span className="pointer-events-none absolute end-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/95 text-slate-700 shadow-md"><Maximize2 className="h-5 w-5" /></span>}
           </div>

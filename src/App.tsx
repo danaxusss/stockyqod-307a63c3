@@ -99,6 +99,7 @@ const KioskPage = React.lazy(() => import('./pages/kiosk/KioskPage'));
 const KioskAdminPage = React.lazy(() => import('./pages/kiosk/KioskAdminPage'));
 const KioskInstallPage = React.lazy(() => import('./pages/kiosk/KioskInstallPage'));
 const KioskAppLauncher = React.lazy(() => import('./pages/kiosk/KioskInstallPage').then(module => ({ default: module.KioskAppLauncher })));
+const KioskAppStart = React.lazy(() => import('./pages/kiosk/KioskInstallPage').then(module => ({ default: module.KioskAppStart })));
 const TasksLayout = React.lazy(() => import('./tasks/TasksLayout'));
 const TasksDashboard = React.lazy(() => import('./tasks/pages/Dashboard'));
 const TasksList = React.lazy(() => import('./tasks/pages/SalesTasks'));
@@ -119,11 +120,11 @@ function PageLoader() {
 }
 
 /**
- * Shown instead of the Stocky pages on a kiosk device. main.tsx normally
- * redirects before rendering anything; this covers the device becoming a
- * kiosk while the app is open (in this tab: the setup dialog is already
- * loading the install page, so it only hides the login; in another tab of
- * the same browser: it sends that tab to the kiosk too).
+ * Shown instead of the Stocky pages in the installed kiosk app's window (see
+ * kioskDeviceRedirect). main.tsx normally redirects before rendering
+ * anything; this covers a Stocky route reached while the app is running. A
+ * page load already on its way (the setup dialog opening the install page)
+ * is left to finish.
  */
 function KioskDeviceRedirect({ to }: { to: string }) {
   useEffect(() => { if (!hardNavigationPending()) hardNavigate(to); }, [to]);
@@ -151,6 +152,7 @@ function AppContent() {
         <Routes>
           <Route path="/kiosk/:token" element={<KioskPage />} />
           <Route path="/kiosk/:token/install" element={<KioskInstallPage />} />
+          <Route path="/kiosk/:token/app" element={<KioskAppStart />} />
           <Route path="/kiosk/app" element={<KioskAppLauncher />} />
         </Routes>
       </Suspense>

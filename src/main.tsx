@@ -1,5 +1,5 @@
-// Must stay the first import: it sends a kiosk tablet to its kiosk before
-// anything else runs (see kioskBoot.ts).
+// Must stay the first import: it sends the installed kiosk app back to its
+// kiosk before anything else runs (see kioskBoot.ts).
 import { kioskDeviceRedirected } from "./kioskBoot";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";

@@ -1,15 +1,14 @@
 import type { ReactNode } from 'react';
 import { Loader, Minus, Package, Plus, Search } from 'lucide-react';
-import { resolveProductImageUrl } from '../../utils/productImages';
+import { ProductImg } from '../../components/ProductImg';
 import { opsField, opsLabel, opsPanel } from './stockOpsStyles';
 
 /** Small 4:5 product photo, or a package icon when there is none. */
 export function ProductThumb({ image, size = 'md' }: { image?: string | null; size?: 'sm' | 'md' }) {
-  const url = resolveProductImageUrl(image);
   const box = size === 'sm' ? 'h-10 w-8' : 'h-[3.75rem] w-12';
   return (
     <span className={`flex ${box} shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-white`}>
-      {url ? <img src={url} alt="" className="h-full w-full object-contain" loading="lazy" /> : <Package className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+      <ProductImg image={image} alt="" className="h-full w-full object-contain" fallback={<Package className="h-4 w-4 text-muted-foreground" aria-hidden="true" />} />
     </span>
   );
 }

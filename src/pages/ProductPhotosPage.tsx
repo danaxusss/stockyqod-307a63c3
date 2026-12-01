@@ -13,8 +13,10 @@ import {
   analyzeProductImageFiles,
   PRODUCT_IMAGE_BATCH_LIMIT,
   type ProductImageBatchAnalysis,
+  removeStoredProductImages,
   uploadPrimaryProductImage,
 } from '../utils/productImages';
+import { ProductImg } from '../components/ProductImg';
 
 function getPublicUrl(storagePath: string) {
   return supabase.storage.from('product-photos').getPublicUrl(storagePath).data.publicUrl;
@@ -38,11 +40,13 @@ export default function ProductPhotosPage() {
 
   const [photos, setPhotos] = useState<ProductPhoto[]>([]);
   const [loading, setLoading] = useState(true);
-  // Ids whose <img> failed to decode — mainly legacy/imported photos stored
+  // Ids whose photo could not be shown — mainly legacy/imported photos stored
   // in a format this browser can't render inline. Shown as a "download to
   // view" state instead of a broken image icon, everywhere the photo
-  // appears. Newly-uploaded photos always pass through compressProductImage
-  // (real JPEG output), so this is a defensive fallback for older data.
+  // appears. Only once ProductImg has also retried (a request that merely
+  // failed once is not a format problem). Newly-uploaded photos always pass
+  // through compressProductImage (real JPEG output), so this is a defensive
+  // fallback for older data.
   const [previewFailed, setPreviewFailed] = useState<Set<string>>(new Set());
   const markPreviewFailed = (id: string) =>
     setPreviewFailed(prev => (prev.has(id) ? prev : new Set(prev).add(id)));
@@ -162,7 +166,7 @@ export default function ProductPhotosPage() {
     if (!canDeletePhotos) return;
     if (!confirm(`Supprimer "${photo.title || photo.file_name}" ?`)) return;
     try {
-      await supabase.storage.from('product-photos').remove([photo.storage_path]);
+      await removeStoredProductImages([photo.storage_path]);
       await (supabase as any).from('products').update({ image: null }).eq('image', photo.storage_path);
       await (supabase as any).from('product_photo_products').delete().eq('photo_id', photo.id);
       const { error } = await (supabase as any).from('product_photos').delete().eq('id', photo.id);
@@ -225,7 +229,7 @@ export default function ProductPhotosPage() {
     let ok = 0, fail = 0;
     for (const photo of toDelete) {
       try {
-        await supabase.storage.from('product-photos').remove([photo.storage_path]);
+        await removeStoredProductImages([photo.storage_path]);
         await (supabase as any).from('products').update({ image: null }).eq('image', photo.storage_path);
         await (supabase as any).from('product_photo_products').delete().eq('photo_id', photo.id);
         const { error } = await (supabase as any).from('product_photos').delete().eq('id', photo.id);
@@ -482,14 +486,14 @@ export default function ProductPhotosPage() {
                     <span className="text-[10px] uppercase">{photo.file_name.split('.').pop() || ''}</span>
                   </button>
                 ) : (
-                  <img
-                    src={getPublicUrl(photo.storage_path)}
-                    alt={photo.title || photo.file_name}
-                    className="w-full h-full object-contain cursor-pointer transition-opacity group-hover:opacity-85"
-                    onClick={() => openLightbox(photo)}
-                    onError={() => markPreviewFailed(photo.id)}
-                    loading="lazy"
-                  />
+                  <button type="button" onClick={() => openLightbox(photo)} className="h-full w-full cursor-pointer">
+                    <ProductImg
+                      image={photo.storage_path}
+                      alt={photo.title || photo.file_name}
+                      className="w-full h-full object-contain transition-opacity group-hover:opacity-85"
+                      onFail={() => markPreviewFailed(photo.id)}
+                    />
+                  </button>
                 )}
                 {/* Select checkbox */}
                 <button
@@ -694,11 +698,13 @@ export default function ProductPhotosPage() {
                 </p>
               </div>
             ) : (
-              <img
-                src={getPublicUrl(lightbox.storage_path)}
+              <ProductImg
+                image={lightbox.storage_path}
+                size="full"
+                eager
                 alt={lightbox.title}
                 className="max-h-full max-w-full object-contain rounded"
-                onError={() => markPreviewFailed(lightbox.id)}
+                onFail={() => markPreviewFailed(lightbox.id)}
               />
             )}
             {filtered.length > 1 && (
@@ -748,9 +754,11 @@ export default function ProductPhotosPage() {
                     <ImageOff className="h-4 w-4" />
                   </div>
                 ) : (
-                  <img src={getPublicUrl(linkModal.storage_path)} alt={linkModal.title}
-                    onError={() => markPreviewFailed(linkModal.id)}
-                    className="w-14 h-14 object-contain rounded-lg border border-border bg-secondary/30" />
+                  <span className="w-14 h-14 shrink-0 overflow-hidden rounded-lg border border-border bg-secondary/30">
+                    <ProductImg image={linkModal.storage_path} alt={linkModal.title} eager
+                      onFail={() => markPreviewFailed(linkModal.id)}
+                      className="h-full w-full object-contain" />
+                  </span>
                 )}
 
                 {/* Existing links */}

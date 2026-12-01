@@ -9,7 +9,7 @@ import { useQuoteCart } from '../hooks/useQuoteCart';
 import { useProductOverrides } from '../hooks/useProductOverrides';
 import { useToast } from '../context/ToastContext';
 import { getCompanyContext } from '../utils/supabaseCompanyFilter';
-import { resolveProductImageUrl } from '../utils/productImages';
+import { ProductImg } from './ProductImg';
 import { searchProducts, searchPages, ilikePattern, documentNumberPattern, accentLoosePattern, nameMatches, normalize } from '../utils/commandSearch';
 import type { NavModule } from '../lib/navigation';
 import { onOpenSearch } from '../utils/searchEvents';
@@ -202,7 +202,6 @@ export function CommandPalette() {
         title: 'Produits',
         options: products.map(p => {
           const stock = Object.entries(p.stock_levels || {}).filter(([loc]) => canAccessStockLocation(loc)).reduce((s, [, v]) => s + (Number(v) || 0), 0);
-          const img = resolveProductImageUrl(p.image);
           return {
             key: `p:${p.barcode}`,
             run: () => go(`/product/${encodeURIComponent(p.barcode)}`),
@@ -210,7 +209,7 @@ export function CommandPalette() {
             render: (isActive: boolean) => (
               <>
                 <span className="flex h-11 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-white">
-                  {img ? <img src={img} alt="" className="h-full w-full object-contain" loading="lazy" /> : <Package className="h-4 w-4 text-muted-foreground" />}
+                  <ProductImg image={p.image} alt="" className="h-full w-full object-contain" fallback={<Package className="h-4 w-4 text-muted-foreground" />} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold text-foreground">{p.name}</span>

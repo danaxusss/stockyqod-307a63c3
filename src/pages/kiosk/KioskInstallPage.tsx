@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { CheckCircle2, Download, ExternalLink, Loader2, Lock, LogOut, MonitorSmartphone, MoreVertical, Share, SquarePlus, WifiOff } from 'lucide-react';
 import { KioskRequestError, KioskService, type KioskPublicProfile } from '../../utils/kioskService';
 import {
-  installPlatform, isInstalledApp, kioskDeviceToken, leaveKioskDevice, rememberKioskToken, rememberedKioskToken, setKioskDevice,
+  installPlatform, isAppLaunch, kioskDeviceToken, leaveKioskDevice, markKioskAppWindow, rememberKioskToken, rememberedKioskToken, setKioskDevice,
 } from '../../utils/kioskApp';
 import { DEFAULT_KIOSK_ACCENT, isHexColor, readableTextOn } from '../../utils/kioskColors';
 
@@ -28,8 +28,12 @@ export default function KioskInstallPage() {
   const kioskPath = `/kiosk/${token}`;
 
   useEffect(() => {
-    // Opened from the home-screen icon (Safari starts on this page): go straight to the kiosk.
-    if (isInstalledApp()) navigate(kioskPath, { replace: true });
+    // Started from the home-screen icon (an iPad kiosk app added before the
+    // kiosk had its own start address starts on this page): this window is
+    // the kiosk app, go straight to the kiosk.
+    if (!isAppLaunch()) return;
+    markKioskAppWindow(token);
+    navigate(kioskPath, { replace: true });
   }, [kioskPath, navigate, token]);
 
   useEffect(() => {
@@ -180,14 +184,34 @@ export default function KioskInstallPage() {
 }
 
 /**
- * Where the installed app starts (/kiosk/app): the kiosk staff set this device
- * up with, else the last kiosk opened here (tablets installed before device
- * mode existed).
+ * Where the installed kiosk app starts (/kiosk/<token>/app, see
+ * kiosk-manifest.js): marks this window as the kiosk app, then opens the
+ * kiosk staff set this device up with, else the one in the address.
+ */
+export function KioskAppStart() {
+  const { token = '' } = useParams();
+  const navigate = useNavigate();
+  const target = kioskDeviceToken() || token;
+  useEffect(() => {
+    markKioskAppWindow(target);
+    navigate(`/kiosk/${target}`, { replace: true });
+  }, [navigate, target]);
+  return <main className="flex min-h-dvh items-center justify-center bg-slate-950"><Loader2 className="h-8 w-8 animate-spin text-white/50" /></main>;
+}
+
+/**
+ * Where kiosk apps installed before the per-kiosk start address start
+ * (/kiosk/app): the kiosk staff set this device up with, else the last kiosk
+ * opened here (tablets installed before device mode existed).
  */
 export function KioskAppLauncher() {
   const navigate = useNavigate();
   const token = kioskDeviceToken() || rememberedKioskToken();
-  useEffect(() => { if (token) navigate(`/kiosk/${token}`, { replace: true }); }, [navigate, token]);
+  useEffect(() => {
+    if (!token) return;
+    markKioskAppWindow(token);
+    navigate(`/kiosk/${token}`, { replace: true });
+  }, [navigate, token]);
   if (token) return <main className="flex min-h-dvh items-center justify-center bg-slate-950"><Loader2 className="h-8 w-8 animate-spin text-white/50" /></main>;
   return (
     <main className="flex min-h-dvh items-center justify-center bg-slate-950 p-6 text-center text-white">

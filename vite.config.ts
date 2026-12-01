@@ -1,6 +1,18 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react-swc";
+import fs from "fs";
 import path from "path";
+import { kioskManifestMiddleware } from "./kiosk-manifest.js";
+
+// Same per-kiosk manifest as server.js serves in production, for `vite` and `vite preview`.
+function kioskManifest(): Plugin {
+  const middleware = () => kioskManifestMiddleware(() => fs.readFileSync(path.resolve(__dirname, "public/kiosk-manifest.webmanifest"), "utf8"));
+  return {
+    name: "stocky-kiosk-manifest",
+    configureServer(server) { server.middlewares.use(middleware()); },
+    configurePreviewServer(server) { server.middlewares.use(middleware()); },
+  };
+}
 
 export default defineConfig({
   server: {
@@ -10,7 +22,7 @@ export default defineConfig({
       overlay: false,
     },
   },
-  plugins: [react()],
+  plugins: [react(), kioskManifest()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

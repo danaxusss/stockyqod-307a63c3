@@ -11,7 +11,7 @@ import { DEFAULT_KIOSK_ACCENT, isHexColor, readableTextOn } from '../../utils/ki
 import { sectorLabel } from '../../utils/sectorLabel';
 import { SHOWCASE_COPY } from '../../utils/kioskShowcase';
 import { KioskReviewPage, KioskShowcase, ReviewInvite } from './KioskShowcase';
-import { isKioskDevice, rememberKioskToken } from '../../utils/kioskApp';
+import { isAppLaunch, isKioskDevice, markKioskAppWindow, rememberKioskToken } from '../../utils/kioskApp';
 import { KioskExitDialog, KioskExitLink, KioskExitTapZone } from './KioskExit';
 import { KIOSK_CATEGORY_VALUES } from '../../utils/kioskCategories';
 import { KIOSK_SORTS, sortSeries, type KioskSort } from '../../utils/kioskSort';
@@ -38,6 +38,10 @@ const EMPTY_CUSTOMER: CustomerDetails = { name: '', phone: '', email: '', note: 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_RE = /^\+?[0-9\s().-]{7,24}$/;
 const PAGE_SIZE = 48;
+// Cards whose photo loads at once: the first row on any screen. The others
+// load as they are scrolled near, so a page of 48 cards does not start 48
+// downloads together.
+const EAGER_CARDS = 8;
 // Products per row on a landscape tablet (lg and up), scaled down on smaller
 // screens. 0 keeps the automatic layout that grows with the screen width.
 // Automatic: as many 176 px (or wider) columns as the screen holds, with
@@ -162,6 +166,9 @@ export default function KioskPage() {
   const [reviewOpen, setReviewOpen] = useState(false);
   // Only a device set up as a kiosk by staff offers a way out of kiosk mode.
   const [kioskDevice] = useState(isKioskDevice);
+  // A kiosk app added to an iPad home screen from this very page starts here:
+  // this window is then the kiosk app (see kioskDeviceRedirect).
+  useEffect(() => { if (isAppLaunch()) markKioskAppWindow(token); }, [token]);
   const [exitOpen, setExitOpen] = useState(false);
   const openExit = useCallback(() => setExitOpen(true), []);
   const closeExit = useCallback(() => setExitOpen(false), []);
@@ -197,7 +204,8 @@ export default function KioskPage() {
     try {
       const data = await KioskService.loadPublic(token);
       setProfile(data.profile);
-      // An app installed from this page starts on /kiosk/app and reopens this kiosk.
+      // Kiosk apps installed before the per-kiosk start address start on
+      // /kiosk/app, which reopens this kiosk.
       rememberKioskToken(token);
       setBrands(data.brands || []);
       setSectors(data.sectors || []);
@@ -701,11 +709,11 @@ export default function KioskPage() {
               <div className="rounded-3xl border-2 border-dashed border-slate-200 bg-white py-24 text-center"><Search className="mx-auto h-12 w-12 text-slate-300" /><p className="mt-4 text-xl font-semibold text-slate-500">{t.noProducts}</p></div>
             ) : (
               <div data-testid="kiosk-grid" className={`grid gap-2 ${GRID_CLASSES[profile.grid_columns] || GRID_CLASSES[0]}`}>
-                {products.map(product => (
+                {products.map((product, index) => (
                   <ProductCard
                     key={product.barcode} product={product} quantity={cart[product.barcode]?.quantity || 0}
                     showPrice={profile.show_prices} showAvailability={profile.show_availability} placeholderLogo={profile.logo_url}
-                    t={t} accent={accent}
+                    t={t} accent={accent} eager={index < EAGER_CARDS}
                     onOpen={() => setSelectedProduct(product)} onZoom={() => setZoomProduct(product)}
                     onChange={delta => changeQuantity(product, delta)}
                   />

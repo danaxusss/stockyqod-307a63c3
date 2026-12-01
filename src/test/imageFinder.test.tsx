@@ -22,8 +22,8 @@ vi.mock('../context/AppContext', () => ({ useAppContext: () => ({ state: appStat
 vi.mock('../context/ToastContext', () => ({ useToast: () => ({ showToast }) }));
 vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ companyId: 'company-1', currentUser: { username: 'stock' }, canEditProducts: auth.canEditProducts }) }));
 vi.mock('../hooks/useUserAuth', () => ({ useUserAuth: () => ({ authenticatedUser: null }) }));
-vi.mock('../utils/productImages', () => ({
-  resolveProductImageUrl: (image: string | null) => (image ? `https://cdn.test/${image}` : null),
+vi.mock('../utils/productImages', async importOriginal => ({
+  ...(await importOriginal<typeof import('../utils/productImages')>()),
   uploadPrimaryProductImage: vi.fn(),
 }));
 vi.mock('../utils/imageSearchService', () => ({
