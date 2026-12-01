@@ -13,7 +13,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { clientIp, corsHeaders, guard, json, rateLimit } from "../_shared/security.ts";
 import { verifySessionLive } from "../_shared/session.ts";
 import {
-  downloadErrorMessage, fetchPublicFile, isPublicHttpUrl, searchProvider, text,
+  downloadErrorMessage, fetchPublicFile, isPublicHttpUrl, searchProvider, searchWithFallback, text,
 } from "../_shared/webSearch.ts";
 import { searchBrave, searchSerper } from "../_shared/imageSearch.ts";
 
@@ -61,9 +61,9 @@ serve(async (req) => {
         { bucket: "image-search:ip:hour", id: ip, max: 900, window: 60 * 60, message: "Quota horaire de recherche d'images atteint." },
       ]);
       if (blocked) return blocked;
-      const results = active === "serper" ? await searchSerper(query) : await searchBrave(query);
+      const { provider, results } = await searchWithFallback({ serper: () => searchSerper(query), brave: () => searchBrave(query) });
       return json(req, {
-        provider: active,
+        provider,
         results: results.filter(result => isPublicHttpUrl(result.url)),
       });
     }

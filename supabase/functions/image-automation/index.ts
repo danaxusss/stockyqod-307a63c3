@@ -28,7 +28,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { decode as decodeBase64, encode as encodeBase64 } from "https://deno.land/std@0.168.0/encoding/base64.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { clientIp, guard, json, rateLimit, timingSafeEqual } from "../_shared/security.ts";
-import { downloadErrorMessage, fetchPublicFile, isPublicHttpUrl, searchProvider, text } from "../_shared/webSearch.ts";
+import { downloadErrorMessage, fetchPublicFile, isPublicHttpUrl, searchProvider, searchWithFallback, text } from "../_shared/webSearch.ts";
 import { searchBrave, searchSerper } from "../_shared/imageSearch.ts";
 import {
   CLASSIFY_SIDE, classifyDetails, cutoutFromWhite, downscale, imageSize, measureBorderWhite, type Rgba,
@@ -495,9 +495,9 @@ async function actionSearch(req: Request, db: SupabaseClient, body: Record<strin
   if (blocked) return blocked;
   const query = text(body.query, 200) || searchQuery(product);
   if (query.length < 2) throw new Failure("query_too_short", "Nothing to search for");
-  const results = provider === "serper" ? await searchSerper(query) : await searchBrave(query);
+  const { provider: usedProvider, results, fallbackFrom } = await searchWithFallback({ serper: () => searchSerper(query), brave: () => searchBrave(query) });
   const candidates = rankCandidates(results.filter(result => isPublicHttpUrl(result.url)), product).slice(0, 12);
-  return { ok: true, provider, query, barcode: product.barcode, candidates };
+  return { ok: true, provider: usedProvider, fallback_from: fallbackFrom, query, barcode: product.barcode, candidates };
 }
 
 async function actionIngest(req: Request, db: SupabaseClient, body: Record<string, unknown>) {
