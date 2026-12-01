@@ -56,7 +56,7 @@ import { applyQuoteItemDisplayOverride, getQuoteItemBarcode, getQuoteItemBrand, 
 import { buildWhatsAppShareUrl, canSharePdfFile, downloadPdfFile, openPreparingWhatsAppWindow, redirectPreparingWindowToWhatsApp, openWhatsAppShare, sharePdfFile } from '../utils/whatsappShare';
 import { SupabaseDocumentsService } from '../utils/supabaseDocuments';
 import { formatMoney, toDateInputValue } from '../utils/format';
-import { resolveProductImageUrl } from '../utils/productImages';
+import { ProductImg } from '../components/ProductImg';
 import { documentTvaRate } from '../utils/documentLines';
 
 const ITEMS_PER_PAGE = 40;
@@ -1326,12 +1326,11 @@ export function QuoteCartPage() {
                 </div>
                 <ul className="divide-y divide-border">
                   {currentItems.map((item) => {
-                    const img = resolveProductImageUrl(item.product?.image);
                     const editingText = editingLineId === item.id;
                     return (
                       <li key={item.id} className="grid grid-cols-[3rem_minmax(0,1fr)_2.5rem] gap-x-3 gap-y-3 px-4 py-3 sm:px-5 cq-table:grid-cols-[3.5rem_minmax(0,1fr)_8rem_9.5rem_6rem_9rem_2.5rem] cq-table:items-center cq-table:gap-x-4">
                         <span className="flex h-[3.75rem] w-12 items-center justify-center overflow-hidden rounded-md border border-border bg-white">
-                          {img ? <img src={img} alt="" className="h-full w-full object-contain" loading="lazy" /> : <Package className="h-5 w-5 text-muted-foreground" aria-hidden="true" />}
+                          <ProductImg image={item.product?.image} alt="" className="h-full w-full object-contain" fallback={<Package className="h-5 w-5 text-muted-foreground" aria-hidden="true" />} />
                         </span>
                         <div className="min-w-0">
                           {editingText ? (
@@ -1438,11 +1437,10 @@ export function QuoteCartPage() {
                   {searchResults.map((product) => {
                     const accessibleStockLevels = Object.entries(product.stock_levels || {}).filter(([location]) => canAccessStockLocation(location));
                     const totalStock = accessibleStockLevels.reduce((sum, [, level]) => sum + level, 0);
-                    const img = resolveProductImageUrl(product.image);
                     return (
                       <li key={product.barcode} className="flex items-center gap-3 px-3 py-2">
                         <span className="flex h-11 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-white">
-                          {img ? <img src={img} alt="" className="h-full w-full object-contain" loading="lazy" /> : <Package className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+                          <ProductImg image={product.image} alt="" className="h-full w-full object-contain" fallback={<Package className="h-4 w-4 text-muted-foreground" aria-hidden="true" />} />
                         </span>
                         <div className="min-w-0 flex-1">
                           <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">

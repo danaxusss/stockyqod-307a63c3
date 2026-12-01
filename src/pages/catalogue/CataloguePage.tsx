@@ -11,6 +11,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../context/ToastContext';
 import { Link } from 'react-router-dom';
 import { uploadPrimaryProductImage } from '../../utils/productImages';
+import { ProductImg } from '../../components/ProductImg';
 
 const fmt = (n: number | null) => n == null ? '—' : new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2 }).format(n);
 type VisFilter = 'all' | 'visible' | 'hidden' | 'nophoto';
@@ -489,8 +490,8 @@ export default function CataloguePage() {
                         <td className="px-2 py-1.5">
                           <button onClick={() => pickPhoto(p)} title="Ajouter / remplacer la photo"
                             className="w-10 h-10 rounded border border-border bg-secondary/40 flex items-center justify-center overflow-hidden">
-                            {p.image ? <img src={CatalogueService.imageUrl(p.image)} alt="" className="w-full h-full object-contain" loading="lazy" />
-                              : <ImageOff className="h-4 w-4 text-muted-foreground/50" />}
+                            <ProductImg image={p.image} alt="" className="w-full h-full object-contain"
+                              fallback={<ImageOff className="h-4 w-4 text-muted-foreground/50" />} />
                           </button>
                         </td>
                         <td className="px-2 py-1.5">

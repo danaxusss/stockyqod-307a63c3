@@ -17,6 +17,7 @@ import {
 import { DEFAULT_KIOSK_ACCENT, isHexColor, readableTextOn } from '../../utils/kioskColors';
 import { useQrCode } from '../../hooks/useQrCode';
 import { KioskDeviceSetupDialog } from './KioskDeviceSetupDialog';
+import { ProductImg } from '../../components/ProductImg';
 
 type Tab = 'requests' | 'settings';
 
@@ -766,8 +767,7 @@ function RequestEventRow({ event, users, companies }: { event: KioskRequestDetai
 }
 
 function ProductImage({ image, name, size = 'md' }: { image: string | null; name: string; size?: 'sm' | 'md' }) {
-  const url = KioskService.imageUrl(image);
-  return <div className={`${size === 'sm' ? 'h-10 w-10' : 'h-14 w-14'} shrink-0 overflow-hidden rounded-lg border bg-white`}>{url ? <img src={url} alt={name} className="h-full w-full object-contain p-1" /> : <div className="flex h-full w-full items-center justify-center"><ImageOff className="h-4 w-4 text-muted-foreground/50" /></div>}</div>;
+  return <div className={`${size === 'sm' ? 'h-10 w-10' : 'h-14 w-14'} shrink-0 overflow-hidden rounded-lg border bg-white`}><ProductImg image={image} alt={name} className="h-full w-full object-contain p-1" fallback={<div className="flex h-full w-full items-center justify-center"><ImageOff className="h-4 w-4 text-muted-foreground/50" /></div>} /></div>;
 }
 
 function ShowcaseSlidesEditor({ companyId, slides, onChange, onError }: {

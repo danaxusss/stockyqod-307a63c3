@@ -12,6 +12,7 @@ import { useQuoteCart } from '../hooks/useQuoteCart';
 import { useAuth } from '../hooks/useAuth';
 import { useProductOverrides } from '../hooks/useProductOverrides';
 import { resolveProductImageUrl } from '../utils/productImages';
+import { ProductImg } from '../components/ProductImg';
 import { useEscapeKey } from '../hooks/useShortcuts';
 import { useIsMobile } from '../hooks/use-mobile';
 import { SectorPicker } from '../components/SectorPicker';
@@ -651,9 +652,8 @@ export default function ProductsPage() {
                         )}
                         <button type="button" onClick={() => setQuickViewProduct(product)} title="Aperçu rapide"
                           className="h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-border bg-secondary/30 flex items-center justify-center">
-                          {product.image
-                            ? <img src={resolveProductImageUrl(product.image) || ''} alt={product.name} className="h-full w-full object-contain" loading="lazy" />
-                            : <img src={`${import.meta.env.BASE_URL || '/'}stocky-logo.png`} alt="Stocky" className="h-9 w-9 object-contain opacity-35" />}
+                          <ProductImg image={product.image} alt={product.name} className="h-full w-full object-contain"
+                            fallback={<img src={`${import.meta.env.BASE_URL || '/'}stocky-logo.png`} alt="Stocky" className="h-9 w-9 object-contain opacity-35" />} />
                         </button>
                         <div className="min-w-0 flex-1">
                           {isEditing ? (
@@ -761,11 +761,8 @@ export default function ProductsPage() {
                         <td className="px-3 py-2">
                           <button type="button" onClick={() => setQuickViewProduct(product)} title="Aperçu rapide"
                             className="flex h-14 w-11 items-center justify-center overflow-hidden rounded-md border border-border bg-white transition-colors hover:border-primary/60">
-                            {product.image ? (
-                              <img src={resolveProductImageUrl(product.image) || ''} alt={product.name} className="h-full w-full object-contain" loading="lazy" />
-                            ) : (
-                              <img src={`${import.meta.env.BASE_URL || '/'}stocky-logo.png`} alt="Stocky" className="h-7 w-7 object-contain opacity-35" />
-                            )}
+                            <ProductImg image={product.image} alt={product.name} className="h-full w-full object-contain"
+                              fallback={<img src={`${import.meta.env.BASE_URL || '/'}stocky-logo.png`} alt="Stocky" className="h-7 w-7 object-contain opacity-35" />} />
                           </button>
                         </td>
                         <td className="min-w-[14rem] max-w-md px-3 py-2">
@@ -888,7 +885,7 @@ export default function ProductsPage() {
                 <div className="mx-auto w-full max-w-[15rem] md:max-w-none aspect-[4/5] rounded-xl border border-border bg-secondary/20 overflow-hidden flex items-center justify-center">
                   {quickImageUrl ? (
                     <button type="button" onClick={() => setQuickImageOpen(true)} aria-label="Agrandir l’image" className="h-full w-full cursor-zoom-in">
-                      <img src={quickImageUrl} alt={quickViewProduct.name} className="w-full h-full object-contain" />
+                      <ProductImg image={quickViewProduct.image} size="full" eager alt={quickViewProduct.name} className="w-full h-full object-contain" />
                     </button>
                   ) : (
                     <div className="text-center text-muted-foreground"><img src={`${import.meta.env.BASE_URL || '/'}stocky-logo.png`} alt="Stocky" className="mx-auto h-20 w-32 object-contain opacity-35" /><p className="text-xs mt-2">Image à ajouter</p></div>

@@ -6,7 +6,7 @@ import { CompanySettings, QuoteStyle } from './companySettings';
 import { getQuoteItemBarcode, getQuoteItemBrand, getQuoteItemName } from './quoteItemDisplay';
 import { discountRate, documentTvaRate, formatDay, invoiceDueDay, invoicePayment, invoiceSettlements, isProvisionalNumber, lineSubtotal, DEFAULT_PAYMENT_DAYS, PROVISIONAL_NUMBER_PREFIX } from './documentLines';
 import { amountInWordsFr } from './amountInWords';
-import { loadCurrentProductImages, resolveProductImageUrl } from './productImages';
+import { loadCurrentProductImages, productImageSources } from './productImages';
 
 type DocumentType = 'quote' | 'bl' | 'proforma' | 'invoice' | 'avoir' | 'bon_commande';
 
@@ -1029,10 +1029,16 @@ export class PdfExportService {
       } catch {
         // Fall back to the product snapshot stored in the quote.
       }
-      quoteItemImages = await Promise.all(quote.items.map(item => {
+      // The image box is 14 mm wide: the thumbnail (about 40 KB) is plenty and
+      // keeps the PDF small; the full photo (up to 600 KB each, embedded as
+      // is) only when the thumbnail is not there yet.
+      quoteItemImages = await Promise.all(quote.items.map(async item => {
         const image = currentImages.get(item.product?.barcode) ?? item.product?.image ?? null;
-        const url = resolveProductImageUrl(image);
-        return url ? loadImageAsBase64(url) : Promise.resolve(null);
+        for (const url of productImageSources(image, 'thumb')) {
+          const data = await loadImageAsBase64(url);
+          if (data) return data;
+        }
+        return null;
       }));
     }
 

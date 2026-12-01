@@ -14,7 +14,7 @@ import { Panel } from '../components/PageHeader';
 import { StockService } from '../utils/supabaseStock';
 import { SupabaseDocumentsService } from '../utils/supabaseDocuments';
 import { getCompanyContext } from '../utils/supabaseCompanyFilter';
-import { resolveProductImageUrl } from '../utils/productImages';
+import { ProductImg } from '../components/ProductImg';
 import { normalizePhone } from '../utils/phone';
 import { openSearch } from '../utils/searchEvents';
 import { formatMoney, formatRelativeDay, daysSince } from '../utils/format';
@@ -267,12 +267,11 @@ export function Home() {
         ) : stock.low.length === 0 ? <Empty>Aucun produit sous son seuil.</Empty> : (
           <ul className="divide-y divide-border">
             {stock.low.slice(0, 5).map(({ p, stock: qty, min }) => {
-              const img = resolveProductImageUrl(p.image);
               return (
                 <li key={p.barcode}>
                   <Link to={`/product/${encodeURIComponent(p.barcode)}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-secondary/50 sm:px-5">
                     <span className="flex h-10 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-white">
-                      {img ? <img src={img} alt="" className="h-full w-full object-contain" loading="lazy" /> : <Package className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+                      <ProductImg image={p.image} alt="" className="h-full w-full object-contain" fallback={<Package className="h-4 w-4 text-muted-foreground" aria-hidden="true" />} />
                     </span>
                     <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{p.name}</span>
                     {qty <= 0 ? <Pill tone="red">Rupture</Pill> : <Pill tone="amber">{qty} / {min}</Pill>}

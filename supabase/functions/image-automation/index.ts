@@ -21,8 +21,12 @@
 //
 // CPU: Supabase Edge allows about 2 s of CPU per request. Pixel work runs on
 // images shrunk to at most 1000 px (classification on 256 px thumbnails),
-// one image per request except classify, which stops early when its time
-// budget is spent.
+// one image per request except classify and thumbnails, which stop early
+// when their time budget is spent.
+//
+// Every photo stored here also gets its thumbnail, a 480 px JPEG next to it
+// (../_shared/productThumbs.ts) that product cards and lists show; the
+// "thumbnails" action makes the missing ones for photos stored before.
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { decode as decodeBase64, encode as encodeBase64 } from "https://deno.land/std@0.168.0/encoding/base64.ts";
@@ -38,6 +42,7 @@ import { posterCopy, rankCandidates, searchQuery } from "../_shared/productCopy.
 import { fileStem, matchFileName } from "../_shared/fileMatch.ts";
 import { placeCutout, POSTER_HEIGHT, POSTER_WIDTH, PRODUCT_ZONE } from "../_shared/posterLayout.ts";
 import { decodeImage, encodeJpeg, encodePng, PosterFont, renderOverlay } from "./codec.ts";
+import { THUMB_JPEG_QUALITY, THUMB_MAX_SIDE, thumbPathFor } from "../_shared/productThumbs.ts";
 
 const BUCKET = "product-photos";
 const CREATED_BY = "Automatisation images";
@@ -49,6 +54,13 @@ const MAX_DECODE_SIDE = 6000; // refuse to decode anything larger (CPU, memory)
 const WORK_SIDE = 1000; // pixel work never runs on more than this
 const STORED_PHOTO_SIDE = 1200; // same as the app's PRODUCT_IMAGE_MAX_DIMENSION
 const CLASSIFY_BUDGET_MS = 1200;
+const THUMBNAIL_BUDGET_MS = 1200;
+// A poster larger than this is stored re-encoded (quality 86, like the app)
+// when that makes it smaller; n8n's posters are 300-600 KB and kept as sent.
+const KEEP_POSTER_BYTES = 1024 * 1024;
+// Our files get a new name every time and are never rewritten in place:
+// browsers may keep them a month instead of Supabase's default hour.
+const CACHE_SECONDS = "2592000";
 const REASON_RE = /^[a-z0-9_.:-]{1,80}$/;
 
 type Product = { barcode: string; name: string | null; brand: string | null; series: string | null; image: string | null };
@@ -158,6 +170,24 @@ function measure(rgba: Rgba, width: number, height: number): Measured {
   };
 }
 
+/** The thumbnail JPEG of a photo, from its pixels (any size: shrunk to THUMB_MAX_SIDE). */
+async function thumbnailJpeg(rgba: Rgba): Promise<Uint8Array> {
+  return await encodeJpeg(downscale(rgba, THUMB_MAX_SIDE), THUMB_JPEG_QUALITY);
+}
+
+/**
+ * Store the thumbnail of the photo at `path`. Never overwrites: false when
+ * one is there already (the backfill can be re-run safely).
+ */
+async function storeThumbnail(db: SupabaseClient, path: string, jpeg: Uint8Array): Promise<boolean> {
+  const { error } = await db.storage.from(BUCKET).upload(thumbPathFor(path), jpeg, {
+    upsert: false, contentType: "image/jpeg", cacheControl: CACHE_SECONDS,
+  });
+  if (!error) return true;
+  if (/exist|duplicate/i.test(error.message)) return false;
+  throw new Failure("upload_failed", `Thumbnail upload failed: ${error.message}`, 502);
+}
+
 async function saveMeta(db: SupabaseClient, image: string, meta: Measured) {
   const { error } = await db.from("product_image_meta").upsert({ image, ...meta, checked_at: new Date().toISOString() });
   if (error) throw error;
@@ -198,7 +228,7 @@ function sameImage(current: string | null, expected: unknown): boolean {
  * n8n worked from. The previous photo, its file and rows are kept.
  */
 async function storePrimary(db: SupabaseClient, args: {
-  product: Product; lane: string; jpeg: Uint8Array; expectPrev: string | null; meta: Measured;
+  product: Product; lane: string; jpeg: Uint8Array; thumbnail: Uint8Array; expectPrev: string | null; meta: Measured;
   sourceUrl?: string | null; details?: Record<string, unknown>;
 }) {
   const { product, lane, jpeg, expectPrev, meta } = args;
@@ -207,14 +237,17 @@ async function storePrimary(db: SupabaseClient, args: {
   const path = `${company}/primary/${storageSafeCode(product.barcode)}-${Date.now()}-${photoId.slice(0, 8)}.jpg`;
   const fileName = `${storageSafeCode(product.barcode)}-${lane}.jpg`;
 
-  const { error: uploadError } = await db.storage.from(BUCKET).upload(path, jpeg, { upsert: false, contentType: "image/jpeg" });
+  const { error: uploadError } = await db.storage.from(BUCKET).upload(path, jpeg, { upsert: false, contentType: "image/jpeg", cacheControl: CACHE_SECONDS });
   if (uploadError) throw new Failure("upload_failed", `Storage upload failed: ${uploadError.message}`, 502);
+  // Best effort: cards fall back to the photo itself, and the "thumbnails"
+  // action makes a missing one later.
+  await storeThumbnail(db, path, args.thumbnail).catch(error => console.warn(`thumbnail of ${path} not stored:`, (error as Error)?.message || error));
 
   // Undo our own half-done work (never anything that was there before).
   const rollback = async () => {
     await db.from("product_photo_products").delete().eq("photo_id", photoId);
     await db.from("product_photos").delete().eq("id", photoId);
-    await db.storage.from(BUCKET).remove([path]);
+    await db.storage.from(BUCKET).remove([path, thumbPathFor(path)]);
   };
 
   try {
@@ -309,6 +342,45 @@ async function actionClassify(db: SupabaseClient, body: Record<string, unknown>)
   }
   const { data: counts } = await db.rpc("image_automation_counts");
   return { ok: true, done: done.length, items: done, failed, remaining: counts?.unclassified ?? null };
+}
+
+/**
+ * Backfill: make the missing thumbnails of stored photos, a few per call.
+ * The queue (image_automation_thumbnail_queue, SQL) lists photos in name
+ * order that have no thumbnail yet; pass the answer's next_after as `after`
+ * to the next call so that a photo that cannot be read is not tried again
+ * and again. Stops early when its CPU budget is spent. Existing thumbnails
+ * are never touched, so the whole run can be started over at any time.
+ */
+async function actionThumbnails(db: SupabaseClient, body: Record<string, unknown>) {
+  const limit = intIn(body.limit, 1, 10, 4);
+  const after = typeof body.after === "string" && body.after ? text(body.after, 500) : null;
+  const { data, error } = await db.rpc("image_automation_thumbnail_queue", { p_after: after, p_limit: limit });
+  if (error) throw error;
+  const rows = (data || []) as Array<{ image: string }>;
+  const started = performance.now();
+  const done: string[] = [];
+  const skipped: string[] = [];
+  const failed: Array<{ image: string; error: string }> = [];
+  let nextAfter = after;
+  for (const row of rows) {
+    if (performance.now() - started > THUMBNAIL_BUDGET_MS) break;
+    try {
+      const { rgba } = await decodeChecked(await loadOwnImage(db, row.image));
+      if (await storeThumbnail(db, row.image, await thumbnailJpeg(rgba))) done.push(row.image);
+      else skipped.push(row.image);
+    } catch (error) {
+      failed.push({ image: row.image, error: error instanceof Failure ? error.code : "error" });
+    }
+    nextAfter = row.image;
+  }
+  // Photos still without a thumbnail after next_after: 0 ends the run.
+  const { data: remaining } = await db.rpc("image_automation_thumbnail_remaining", { p_after: nextAfter });
+  const left = typeof remaining === "number" ? remaining : null;
+  return {
+    ok: true, done: done.length, skipped: skipped.length, failed, next_after: nextAfter,
+    remaining: left, finished: rows.length === 0 || left === 0,
+  };
 }
 
 async function actionNext(db: SupabaseClient, body: Record<string, unknown>) {
@@ -467,7 +539,14 @@ async function actionAttach(db: SupabaseClient, body: Record<string, unknown>) {
     border_white: Math.round(measureBorderWhite(downscale(work, CLASSIFY_SIDE)) * 1000) / 1000,
     sharpness: sharpnessScore(work), kind: "poster",
   };
-  const stored = await storePrimary(db, { product, lane, jpeg, expectPrev, meta, details });
+  // Kept as sent unless it is unusually heavy for a 1080 x 1350 poster.
+  let poster = jpeg;
+  if (jpeg.byteLength > KEEP_POSTER_BYTES) {
+    const smaller = await encodeJpeg(rgba, 86);
+    if (smaller.byteLength < jpeg.byteLength) poster = smaller;
+  }
+  const thumbnail = await thumbnailJpeg(work);
+  const stored = await storePrimary(db, { product, lane, jpeg: poster, thumbnail, expectPrev, meta, details });
   return { ok: true, barcode: product.barcode, prev_image: expectPrev, ...stored };
 }
 
@@ -547,10 +626,11 @@ async function actionIngest(req: Request, db: SupabaseClient, body: Record<strin
 
   const stored = downscale(decoded.rgba, STORED_PHOTO_SIDE);
   const jpeg = await encodeJpeg(stored, 86);
+  const thumbnail = await thumbnailJpeg(stored);
   const meta: Measured = { ...measured, width: stored.width, height: stored.height };
   const details = body.details && typeof body.details === "object" ? body.details as Record<string, unknown> : {};
   const result = await storePrimary(db, {
-    product, lane: "search", jpeg, expectPrev, meta, sourceUrl: url,
+    product, lane: "search", jpeg, thumbnail, expectPrev, meta, sourceUrl: url,
     details: { ...details, source_width: decoded.width, source_height: decoded.height, referer: text(body.referer, 2000) || null },
   });
   return { ok: true, barcode: product.barcode, prev_image: expectPrev, width: stored.width, height: stored.height, ...result };
@@ -600,6 +680,7 @@ serve(async (req) => {
       case "fail": result = await actionJob(db, body, "failed"); break;
       case "search": result = await actionSearch(req, db, body); break;
       case "ingest_photo": result = await actionIngest(req, db, body); break;
+      case "thumbnails": result = await actionThumbnails(db, body); break;
       default:
         return json(req, { ok: false, error: "invalid_action", message: `Unknown action '${action}'` }, 400);
     }

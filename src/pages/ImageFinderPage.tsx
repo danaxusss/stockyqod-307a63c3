@@ -9,7 +9,8 @@ import { useAuth } from '../hooks/useAuth';
 import { useUserAuth } from '../hooks/useUserAuth';
 import { useAppContext } from '../context/AppContext';
 import type { Product } from '../types';
-import { resolveProductImageUrl, uploadPrimaryProductImage } from '../utils/productImages';
+import { uploadPrimaryProductImage } from '../utils/productImages';
+import { ProductImg } from '../components/ProductImg';
 import {
   barcodeQuery, buildImageQuery, googleImagesUrl, imageQueue, pastedImageUrl, sizeLabel, type ImageSearchResult,
 } from '../utils/imageSearch';
@@ -292,7 +293,7 @@ function ImageFinder() {
               const active = product.barcode === current?.barcode;
               return (
                 <button key={product.barcode} onClick={() => { goTo(product); setQueueOpen(false); }} className={`flex w-full items-center gap-2.5 border-b border-border/60 px-3 py-2 text-left transition-colors ${active ? 'bg-primary/10' : 'hover:bg-accent'}`}>
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-background">{image ? <img src={resolveProductImageUrl(image) || ''} alt="" className="h-full w-full object-contain" loading="lazy" /> : <Images className="h-4 w-4 text-muted-foreground/50" />}</div>
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-background"><ProductImg image={image} alt="" className="h-full w-full object-contain" fallback={<Images className="h-4 w-4 text-muted-foreground/50" />} /></div>
                   <div className="min-w-0 flex-1"><p className="truncate text-xs font-medium">{product.name}</p><p className="truncate font-mono text-[10px] text-muted-foreground">{product.brand ? `${product.brand} · ` : ''}{product.barcode}</p></div>
                   {savedImages[product.barcode] && <Check className="h-4 w-4 shrink-0 text-emerald-600" />}
                 </button>
@@ -307,7 +308,7 @@ function ImageFinder() {
         {current ? (
           <section className="min-w-0 space-y-4">
             <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center">
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-background">{currentImage ? <img src={resolveProductImageUrl(currentImage) || ''} alt="" className="h-full w-full object-contain" /> : <Images className="h-6 w-6 text-muted-foreground/40" />}</div>
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-background"><ProductImg image={currentImage} alt="" eager className="h-full w-full object-contain" fallback={<Images className="h-6 w-6 text-muted-foreground/40" />} /></div>
               <div className="min-w-0 flex-1">
                 <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{current.brand || 'Sans marque'}</p>
                 <h2 className="text-base font-semibold leading-snug text-foreground">{current.name}</h2>

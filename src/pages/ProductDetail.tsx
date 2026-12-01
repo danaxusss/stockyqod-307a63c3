@@ -12,6 +12,7 @@ import { useAuth } from '../hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useProductOverrides } from '../hooks/useProductOverrides';
 import { resolveProductImageUrl, uploadPrimaryProductImage } from '../utils/productImages';
+import { ProductImg } from '../components/ProductImg';
 import { SectorPicker } from '../components/SectorPicker';
 import { TechnicalSheetButton } from '../components/TechnicalSheetButton';
 import { TechnicalSheetFinder } from '../components/TechnicalSheetFinder';
@@ -438,7 +439,8 @@ export function ProductDetail() {
           <div className="mx-auto flex aspect-[4/5] max-h-[34vh] w-auto max-w-full items-center sm:max-h-none sm:w-full sm:max-w-[18rem] lg:max-w-[22rem] justify-center overflow-hidden rounded-xl border border-border bg-white">
             {imageUrl ? (
               <button type="button" onClick={() => setViewerImage({ src: imageUrl, alt: product.name })} aria-label="Agrandir l’image" className="h-full w-full cursor-zoom-in">
-                <img src={imageUrl} alt={product.name} className="h-full w-full object-contain" />
+                <ProductImg image={product.image} size="full" eager alt={product.name} className="h-full w-full object-contain"
+                  fallback={<img src={`${import.meta.env.BASE_URL || '/'}stocky-logo.png`} alt="" className="mx-auto h-16 w-28 object-contain opacity-35" />} />
               </button>
             ) : (
               <div className="px-4 text-center text-muted-foreground">
@@ -462,7 +464,8 @@ export function ProductDetail() {
                     className="aspect-[4/5] cursor-zoom-in overflow-hidden rounded-lg border border-border bg-white transition-opacity hover:opacity-80"
                     title={photo.title || photo.file_name}
                   >
-                    <img src={photoUrl(photo.storage_path)} alt={photo.title || photo.file_name} className="h-full w-full object-contain" loading="lazy" />
+                    <ProductImg image={photo.storage_path} alt={photo.title || photo.file_name} className="h-full w-full object-contain"
+                      fallback={<Images className="mx-auto h-4 w-4 text-muted-foreground/50" aria-hidden="true" />} />
                   </button>
                 ))}
               </div>
