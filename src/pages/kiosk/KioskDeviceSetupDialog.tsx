@@ -25,9 +25,10 @@ function forgetStoredAuthSession() {
 }
 
 /**
- * Turns the device in hand into this kiosk's tablet: it then opens the kiosk
- * at every start, whatever address the operating system starts the installed
- * app on, and nobody is signed in to Stocky on it.
+ * Turns the device in hand into this kiosk's tablet: its kiosk app opens this
+ * kiosk at every start and nobody stays signed in to Stocky on it. The back
+ * office stays reachable on the device, in the browser and the Stocky app,
+ * after signing in again.
  */
 export function KioskDeviceSetupDialog({ profile, onClose }: { profile: { name: string; public_token: string }; onClose: () => void }) {
   const { logout } = useAuth();
@@ -60,8 +61,8 @@ export function KioskDeviceSetupDialog({ profile, onClose }: { profile: { name: 
           <button onClick={onClose} disabled={busy} aria-label="Fermer" className="rounded-lg p-2 hover:bg-accent disabled:opacity-40"><X className="h-5 w-5" /></button>
         </div>
         <ul className="mt-4 list-disc space-y-2 ps-5 text-sm">
-          <li>Cet appareil ouvrira directement le kiosque « {profile.name} », sans connexion, à chaque ouverture de l’application.</li>
-          <li>Votre session Stocky sera fermée sur cet appareil.</li>
+          <li>Cet appareil ouvrira directement le kiosque « {profile.name} », sans connexion, à chaque ouverture de l’application Kiosque.</li>
+          <li>Votre session Stocky sera fermée sur cet appareil. Stocky reste disponible dans le navigateur et dans l’application Stocky : il suffit de se reconnecter.</li>
           <li>Pour quitter le mode kiosque : touchez 5 fois de suite le logo sur l’écran d’accueil du kiosque, puis « Quitter ».</li>
         </ul>
         <p className="mt-3 text-sm text-muted-foreground">La page suivante indique comment ajouter le kiosque à l’écran d’accueil.</p>

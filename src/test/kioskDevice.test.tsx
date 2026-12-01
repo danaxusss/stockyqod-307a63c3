@@ -2,13 +2,14 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import KioskPage from '../pages/kiosk/KioskPage';
-import KioskInstallPage, { KioskAppLauncher } from '../pages/kiosk/KioskInstallPage';
+import KioskInstallPage, { KioskAppLauncher, KioskAppStart } from '../pages/kiosk/KioskInstallPage';
 import KioskAdminPage from '../pages/kiosk/KioskAdminPage';
 import { KioskDeviceSetupDialog } from '../pages/kiosk/KioskDeviceSetupDialog';
 import { EXIT_DIALOG_MS } from '../pages/kiosk/KioskExit';
 import { KioskRequestError, KioskService } from '../utils/kioskService';
 import {
-  isKioskDevice, kioskDeviceRedirect, kioskDeviceToken, rememberKioskToken, rememberedKioskToken, setKioskDevice,
+  isKioskDevice, kioskAppWindowToken, kioskDeviceRedirect, kioskDeviceToken, markKioskAppWindow, rememberKioskToken,
+  rememberedKioskToken, setKioskDevice,
 } from '../utils/kioskApp';
 
 // jsdom cannot navigate: every full page load goes through this spy.
@@ -53,7 +54,25 @@ afterEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   window.history.replaceState({}, '', '/');
+  setDisplay(null);
 });
+
+/**
+ * How the page is shown: 'tab' a browser tab, 'app' an installed app started
+ * by the operating system (no referrer), 'app-from-page' an installed app
+ * window that came to this page from another page of the site, 'ios-app' an
+ * iPad home-screen app (navigator.standalone).
+ */
+const originalMatchMedia = window.matchMedia;
+function setDisplay(mode: null | 'tab' | 'app' | 'app-from-page' | 'ios-app') {
+  const installed = mode === 'app' || mode === 'app-from-page' || mode === 'ios-app';
+  window.matchMedia = mode === null ? originalMatchMedia
+    : ((query: string) => ({ media: query, matches: installed && query === '(display-mode: standalone)', addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  if (mode === 'ios-app') Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
+  else delete (navigator as { standalone?: boolean }).standalone;
+  if (mode === 'app-from-page') Object.defineProperty(document, 'referrer', { value: 'https://stocky.test/kiosk-admin', configurable: true });
+  else delete (document as { referrer?: string }).referrer;
+}
 
 function mockKiosk() {
   service.loadPublic.mockResolvedValue({
@@ -101,9 +120,19 @@ describe('kiosk device mode', () => {
     expect(isKioskDevice()).toBe(false);
   });
 
-  it('sends every Stocky page to the kiosk, and leaves the public pages alone', () => {
-    expect(kioskDeviceRedirect('/')).toBeNull();
+  it('leaves browser tabs and the Stocky app alone, even on a kiosk device', () => {
     setKioskDevice(TOKEN);
+    for (const mode of ['tab', 'app'] as const) {
+      setDisplay(mode);
+      expect(kioskDeviceRedirect('/')).toBeNull();
+      expect(kioskDeviceRedirect('/quotes-history')).toBeNull();
+      expect(kioskDeviceRedirect('/kiosk-admin')).toBeNull();
+    }
+  });
+
+  it('sends every Stocky page of the kiosk app window to the kiosk, and leaves the public pages alone', () => {
+    expect(kioskDeviceRedirect('/')).toBeNull();
+    markKioskAppWindow(TOKEN);
     expect(kioskDeviceRedirect('/')).toBe(`/kiosk/${TOKEN}`);
     expect(kioskDeviceRedirect('/quotes-history')).toBe(`/kiosk/${TOKEN}`);
     expect(kioskDeviceRedirect('/kiosk-admin')).toBe(`/kiosk/${TOKEN}`);
@@ -111,6 +140,15 @@ describe('kiosk device mode', () => {
     expect(kioskDeviceRedirect('/kiosk/app')).toBeNull();
     expect(kioskDeviceRedirect('/share/abc')).toBeNull();
     expect(kioskDeviceRedirect('/track/abc')).toBeNull();
+  });
+
+  it('keeps an iPad kiosk app set up before this change on its kiosk (home-screen apps have their own storage)', () => {
+    setKioskDevice(TOKEN);
+    setDisplay('ios-app');
+    expect(kioskDeviceRedirect('/')).toBe(`/kiosk/${TOKEN}`);
+    // Without device mode inside it, an iPad home-screen app on "/" is the Stocky app.
+    localStorage.clear();
+    expect(kioskDeviceRedirect('/')).toBeNull();
   });
 });
 
@@ -123,18 +161,35 @@ describe('app start on a kiosk device', () => {
   }
 
   for (const path of ['/', '/quotes-history']) {
-    it(`replaces ${path} with the kiosk before anything renders`, async () => {
-      setKioskDevice(TOKEN);
+    it(`replaces ${path} with the kiosk in the kiosk app's window, before anything renders`, async () => {
+      setKioskDevice(OTHER);
+      markKioskAppWindow(TOKEN);
       await start(path);
       expect(nav.hardNavigate).toHaveBeenCalledWith(`/kiosk/${TOKEN}`);
       expect(document.getElementById('root')).toBeEmptyDOMElement();
       expect(screen.queryByText('Écran de connexion Stocky')).not.toBeInTheDocument();
     });
+
+    it(`opens Stocky on ${path} in a browser tab of a kiosk device`, async () => {
+      setKioskDevice(TOKEN);
+      await start(path);
+      expect(nav.hardNavigate).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.getByText('Écran de connexion Stocky')).toBeInTheDocument());
+    });
+
+    it(`opens Stocky on ${path} in the installed Stocky app of a kiosk device`, async () => {
+      setKioskDevice(TOKEN);
+      setDisplay('app');
+      await start(path);
+      expect(nav.hardNavigate).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.getByText('Écran de connexion Stocky')).toBeInTheDocument());
+    });
   }
 
-  for (const path of [`/kiosk/${OTHER}`, '/kiosk/app', '/share/abc', '/track/abc']) {
+  for (const path of [`/kiosk/${OTHER}`, '/kiosk/app', `/kiosk/${OTHER}/app`, '/share/abc', '/track/abc']) {
     it(`leaves ${path} alone`, async () => {
       setKioskDevice(TOKEN);
+      markKioskAppWindow(TOKEN);
       await start(path);
       expect(nav.hardNavigate).not.toHaveBeenCalled();
       await waitFor(() => expect(screen.getByText('Écran de connexion Stocky')).toBeInTheDocument());
@@ -149,6 +204,36 @@ describe('app start on a kiosk device', () => {
   });
 });
 
+describe('KioskAppStart (/kiosk/<token>/app, where the installed kiosk app starts)', () => {
+  function renderStart() {
+    return render(
+      <MemoryRouter initialEntries={[`/kiosk/${TOKEN}/app`]}>
+        <Routes>
+          <Route path="/kiosk/:token" element={<KioskPage />} />
+          <Route path="/kiosk/:token/app" element={<KioskAppStart />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  }
+
+  it('marks this window as the kiosk app and opens the kiosk in its address', async () => {
+    mockKiosk();
+    renderStart();
+    expect(await screen.findByRole('heading', { name: 'Bienvenue chez Cuisimat' })).toBeInTheDocument();
+    expect(service.loadPublic).toHaveBeenCalledWith(TOKEN);
+    expect(kioskAppWindowToken()).toBe(TOKEN);
+    expect(isKioskDevice()).toBe(false);
+  });
+
+  it('opens the kiosk staff set this device up with', async () => {
+    mockKiosk();
+    setKioskDevice(OTHER);
+    renderStart();
+    await waitFor(() => expect(service.loadPublic).toHaveBeenCalledWith(OTHER));
+    expect(kioskAppWindowToken()).toBe(OTHER);
+  });
+});
+
 describe('KioskAppLauncher', () => {
   it('prefers the kiosk staff set this device up with over the last kiosk visited', async () => {
     mockKiosk();
@@ -158,6 +243,7 @@ describe('KioskAppLauncher', () => {
     expect(await screen.findByRole('heading', { name: 'Bienvenue chez Cuisimat' })).toBeInTheDocument();
     expect(service.loadPublic).toHaveBeenCalledWith(TOKEN);
     expect(service.loadPublic).not.toHaveBeenCalledWith(OTHER);
+    expect(kioskAppWindowToken()).toBe(TOKEN);
   });
 
   it('falls back to the last kiosk visited on a tablet set up before device mode existed', async () => {
@@ -186,8 +272,8 @@ describe('admin: Installer sur cet appareil', () => {
     const onClose = vi.fn();
     render(<KioskDeviceSetupDialog profile={{ name: 'Showroom', public_token: TOKEN }} onClose={onClose} />);
     const dialog = screen.getByRole('dialog');
-    expect(dialog).toHaveTextContent('Cet appareil ouvrira directement le kiosque « Showroom », sans connexion, à chaque ouverture de l’application.');
-    expect(dialog).toHaveTextContent('Votre session Stocky sera fermée sur cet appareil.');
+    expect(dialog).toHaveTextContent('Cet appareil ouvrira directement le kiosque « Showroom », sans connexion, à chaque ouverture de l’application Kiosque.');
+    expect(dialog).toHaveTextContent('Votre session Stocky sera fermée sur cet appareil. Stocky reste disponible dans le navigateur et dans l’application Stocky');
     expect(dialog).toHaveTextContent('touchez 5 fois de suite le logo sur l’écran d’accueil du kiosque, puis « Quitter »');
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
     expect(onClose).toHaveBeenCalled();
@@ -229,12 +315,16 @@ describe('leaving kiosk mode from the welcome screen', () => {
 
   it('opens after 5 taps on the logo within 3 seconds, and leaves to the Stocky login', async () => {
     setKioskDevice(TOKEN);
+    markKioskAppWindow(TOKEN);
     await welcome();
     tap(5, 500);
     const dialog = screen.getByRole('dialog', { name: 'Mode kiosque' });
     expect(dialog).toHaveTextContent('Quitter le mode kiosque sur cet appareil ? Stocky demandera de se connecter.');
     fireEvent.click(screen.getByRole('button', { name: 'Quitter' }));
     expect(isKioskDevice()).toBe(false);
+    // The window stops being the kiosk app too, or "/" would bounce back to the kiosk.
+    expect(kioskAppWindowToken()).toBeNull();
+    expect(kioskDeviceRedirect('/')).toBeNull();
     expect(nav.hardNavigate).toHaveBeenCalledWith('/');
   });
 
@@ -337,5 +427,37 @@ describe('install page and device mode', () => {
     expect(screen.queryByRole('button', { name: /Utiliser ce kiosque/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Quitter le mode kiosque/ })).toBeInTheDocument();
     expect(kioskDeviceToken()).toBe(OTHER);
+  });
+});
+
+describe('install page started as an app', () => {
+  it('is the kiosk app when the home-screen icon starts it (iPad apps added before the per-kiosk start address)', async () => {
+    mockKiosk();
+    setDisplay('ios-app');
+    renderAt(`/kiosk/${TOKEN}/install`);
+    expect(await screen.findByRole('heading', { name: 'Bienvenue chez Cuisimat' })).toBeInTheDocument();
+    expect(kioskAppWindowToken()).toBe(TOKEN);
+  });
+
+  it('shows the install steps when staff open it from inside the installed Stocky app', async () => {
+    mockKiosk();
+    setDisplay('app-from-page');
+    renderAt(`/kiosk/${TOKEN}/install`);
+    expect(await screen.findByText('Ajouter le kiosque à l’écran d’accueil')).toBeInTheDocument();
+    expect(kioskAppWindowToken()).toBeNull();
+  });
+});
+
+describe('kiosk page started as an app', () => {
+  it('marks the window when the home-screen icon starts it, not when it is merely visited', async () => {
+    mockKiosk();
+    const { unmount } = renderAt(`/kiosk/${TOKEN}`);
+    expect(await screen.findByRole('heading', { name: 'Bienvenue chez Cuisimat' })).toBeInTheDocument();
+    expect(kioskAppWindowToken()).toBeNull();
+    unmount();
+    setDisplay('ios-app');
+    renderAt(`/kiosk/${TOKEN}`);
+    expect(await screen.findByRole('heading', { name: 'Bienvenue chez Cuisimat' })).toBeInTheDocument();
+    expect(kioskAppWindowToken()).toBe(TOKEN);
   });
 });

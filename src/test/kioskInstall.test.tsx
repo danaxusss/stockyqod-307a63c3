@@ -3,8 +3,11 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import KioskInstallPage, { KioskAppLauncher } from '../pages/kiosk/KioskInstallPage';
 import { KioskRequestError, KioskService } from '../utils/kioskService';
-import { installPlatform, rememberKioskToken, rememberedKioskToken } from '../utils/kioskApp';
+import { installPlatform, manifestHrefFor, rememberKioskToken, rememberedKioskToken } from '../utils/kioskApp';
 import manifest from '../../public/kiosk-manifest.webmanifest?raw';
+import stockyManifest from '../../public/manifest.json?raw';
+import indexHtml from '../../index.html?raw';
+import { kioskManifestFor, kioskManifestMiddleware } from '../../kiosk-manifest.js';
 
 vi.mock('../utils/kioskService', () => ({
   KioskRequestError: class KioskRequestError extends Error {
@@ -100,13 +103,86 @@ describe('KioskInstallPage', () => {
   });
 });
 
+type Manifest = { id: string; name: string; short_name: string; start_url: string; scope: string; display: string; icons: Array<{ src: string; sizes: string }> };
+
 describe('kiosk app manifest', () => {
   it('starts inside its own scope, which leaves the staff pages out', () => {
-    const data = JSON.parse(manifest) as { start_url: string; scope: string; display: string };
+    const data = JSON.parse(manifest) as Manifest;
     expect(data.start_url.startsWith(data.scope)).toBe(true);
     expect('/kiosk-admin'.startsWith(data.scope)).toBe(false);
     expect(`/kiosk/${TOKEN}`.startsWith(data.scope)).toBe(true);
     expect(data.display).toBe('fullscreen');
+  });
+
+  it('is a different app from Stocky, so a device can install both', () => {
+    const kiosk = JSON.parse(manifest) as Manifest;
+    const stocky = JSON.parse(stockyManifest) as Manifest;
+    expect(stocky).toMatchObject({ id: '/', start_url: '/', scope: '/', display: 'standalone' });
+    expect(kiosk.id).toBe('/kiosk/app');
+    expect(kiosk.id).not.toBe(stocky.id);
+    expect(kiosk.name).not.toBe(stocky.name);
+    expect(kiosk.icons.length).toBeGreaterThan(0);
+    expect(kiosk.icons.every(icon => icon.src !== '/icon-192.png' && icon.src !== '/icon-512.png')).toBe(true);
+  });
+
+  it('is made for each kiosk, with a start address that carries the kiosk link', () => {
+    const data = JSON.parse(kioskManifestFor(manifest, TOKEN)) as Manifest;
+    const base = JSON.parse(manifest) as Manifest;
+    expect(data.start_url).toBe(`/kiosk/${TOKEN}/app`);
+    expect(data.start_url.startsWith(data.scope)).toBe(true);
+    // Same app identity for every kiosk: a tablet switched to another kiosk keeps one kiosk app.
+    expect({ ...data, start_url: base.start_url }).toEqual(base);
+  });
+
+  it('is served at /kiosk/<token>/app.webmanifest, and nothing else is', () => {
+    const serve = kioskManifestMiddleware(() => manifest);
+    const answer = (url: string, method = 'GET') => {
+      const res = { statusCode: 0, headers: {} as Record<string, string>, body: undefined as string | undefined,
+        setHeader(name: string, value: string) { this.headers[name.toLowerCase()] = value; }, end(body?: string) { this.body = body; } };
+      const next = vi.fn();
+      serve({ url, method } as never, res as never, next);
+      return { res, next };
+    };
+    const { res, next } = answer(`/kiosk/${TOKEN}/app.webmanifest`);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('application/manifest+json');
+    expect(JSON.parse(res.body || '{}').start_url).toBe(`/kiosk/${TOKEN}/app`);
+    for (const url of ['/kiosk/app.webmanifest', '/kiosk/../../etc/app.webmanifest', `/kiosk/${TOKEN}/install`, '/manifest.json']) {
+      expect(answer(url).next).toHaveBeenCalled();
+    }
+    expect(answer(`/kiosk/${TOKEN}/app.webmanifest`, 'POST').next).toHaveBeenCalled();
+  });
+});
+
+describe('manifest linked by each page', () => {
+  const head = indexHtml.slice(indexHtml.indexOf('<head>') + 6, indexHtml.indexOf('</head>'));
+  const script = head.slice(head.indexOf('<script>') + 8, head.indexOf('</script>'));
+
+  /** Runs the inline script of index.html the way the browser does, at `path`. */
+  function load(path: string) {
+    window.history.replaceState({}, '', path);
+    document.head.innerHTML = head.replace(/<script>[\s\S]*?<\/script>/, '');
+    new Function(script)();
+    return {
+      manifest: document.querySelector('link[rel="manifest"]')?.getAttribute('href'),
+      title: document.querySelector('meta[name="apple-mobile-web-app-title"]')?.getAttribute('content'),
+    };
+  }
+
+  afterEach(() => { document.head.innerHTML = ''; window.history.replaceState({}, '', '/'); });
+
+  it.each([
+    ['/', '/manifest.json', 'Stocky'],
+    ['/quotes-history', '/manifest.json', 'Stocky'],
+    ['/kiosk-admin', '/manifest.json', 'Stocky'],
+    [`/kiosk/${TOKEN}`, `/kiosk/${TOKEN}/app.webmanifest`, 'Kiosque'],
+    [`/kiosk/${TOKEN}/install`, `/kiosk/${TOKEN}/app.webmanifest`, 'Kiosque'],
+    [`/kiosk/${TOKEN}/app`, `/kiosk/${TOKEN}/app.webmanifest`, 'Kiosque'],
+    ['/kiosk/app', '/kiosk-manifest.webmanifest', 'Kiosque'],
+  ])('%s links %s', (path, href, title) => {
+    expect(load(path)).toEqual({ manifest: href, title });
+    expect(manifestHrefFor(path)).toBe(href);
   });
 });
 

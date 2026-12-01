@@ -11,7 +11,7 @@ import { DEFAULT_KIOSK_ACCENT, isHexColor, readableTextOn } from '../../utils/ki
 import { sectorLabel } from '../../utils/sectorLabel';
 import { SHOWCASE_COPY } from '../../utils/kioskShowcase';
 import { KioskReviewPage, KioskShowcase, ReviewInvite } from './KioskShowcase';
-import { isKioskDevice, rememberKioskToken } from '../../utils/kioskApp';
+import { isAppLaunch, isKioskDevice, markKioskAppWindow, rememberKioskToken } from '../../utils/kioskApp';
 import { KioskExitDialog, KioskExitLink, KioskExitTapZone } from './KioskExit';
 import { KIOSK_CATEGORY_VALUES } from '../../utils/kioskCategories';
 import { KIOSK_SORTS, sortSeries, type KioskSort } from '../../utils/kioskSort';
@@ -162,6 +162,9 @@ export default function KioskPage() {
   const [reviewOpen, setReviewOpen] = useState(false);
   // Only a device set up as a kiosk by staff offers a way out of kiosk mode.
   const [kioskDevice] = useState(isKioskDevice);
+  // A kiosk app added to an iPad home screen from this very page starts here:
+  // this window is then the kiosk app (see kioskDeviceRedirect).
+  useEffect(() => { if (isAppLaunch()) markKioskAppWindow(token); }, [token]);
   const [exitOpen, setExitOpen] = useState(false);
   const openExit = useCallback(() => setExitOpen(true), []);
   const closeExit = useCallback(() => setExitOpen(false), []);
@@ -197,7 +200,8 @@ export default function KioskPage() {
     try {
       const data = await KioskService.loadPublic(token);
       setProfile(data.profile);
-      // An app installed from this page starts on /kiosk/app and reopens this kiosk.
+      // Kiosk apps installed before the per-kiosk start address start on
+      // /kiosk/app, which reopens this kiosk.
       rememberKioskToken(token);
       setBrands(data.brands || []);
       setSectors(data.sectors || []);

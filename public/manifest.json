@@ -1,8 +1,10 @@
 {
+  "id": "/",
   "name": "Stocky - Gestion Commercial",
   "short_name": "Stocky",
   "description": "Système professionnel de gestion d'inventaire - By QodWeb",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#0a0a1a",
   "theme_color": "#0a0a1a",
