@@ -31,6 +31,52 @@ export function searchProvider(): SearchProvider | null {
   return null;
 }
 
+// When a provider fails (no credits left, key revoked, outage) it is skipped
+// for a while, so every search does not first wait for a failing call.
+const PROVIDER_PAUSE_MS = 10 * 60 * 1000;
+const pausedUntil: Record<SearchProvider, number> = { serper: 0, brave: 0 };
+
+export type ProviderSearch<T> = { provider: SearchProvider; results: T; fallbackFrom: string | null };
+
+/**
+ * Runs a search with one provider and, if it fails, with the other one: when
+ * Serper's credits run out Brave answers, and the other way round. Serper is
+ * tried first unless it failed in the last 10 minutes. With a single key set,
+ * that provider is used and its error is passed on. `fallbackFrom` holds the
+ * first provider's error when the second one answered.
+ */
+export async function searchWithFallback<T>(run: { serper: () => Promise<T>; brave: () => Promise<T> }): Promise<ProviderSearch<T>> {
+  const configured: SearchProvider[] = [];
+  if (Deno.env.get("SERPER_API_KEY")) configured.push("serper");
+  if (Deno.env.get("BRAVE_SEARCH_API_KEY")) configured.push("brave");
+  if (!configured.length) throw new Error("Aucun service de recherche n'est configuré (SERPER_API_KEY ou BRAVE_SEARCH_API_KEY).");
+  const now = Date.now();
+  // Providers not paused first (Serper before Brave), then paused ones as a last resort.
+  const order = [...configured.filter(p => now >= pausedUntil[p]), ...configured.filter(p => now < pausedUntil[p])];
+  let firstError: string | null = null;
+  for (let i = 0; i < order.length; i++) {
+    const provider = order[i];
+    try {
+      const results = await run[provider]();
+      pausedUntil[provider] = 0;
+      return { provider, results, fallbackFrom: firstError };
+    } catch (error) {
+      pausedUntil[provider] = Date.now() + PROVIDER_PAUSE_MS;
+      const reason = error instanceof Error ? error.message : String(error);
+      if (i === order.length - 1) throw error;
+      firstError = firstError ?? reason;
+      console.warn(`${provider} failed, trying ${order[i + 1]}: ${reason}`);
+    }
+  }
+  throw new Error("unreachable");
+}
+
+/** For tests: forget earlier provider failures. */
+export function resetSearchFallback(): void {
+  pausedUntil.serper = 0;
+  pausedUntil.brave = 0;
+}
+
 /** POST to a serper.dev endpoint ("images", "search"…). */
 export async function serperRequest(endpoint: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
   const response = await fetch(`https://google.serper.dev/${endpoint}`, {

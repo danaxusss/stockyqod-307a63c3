@@ -9,7 +9,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { clientIp, corsHeaders, guard, json, rateLimit } from "../_shared/security.ts";
 import { verifySessionLive } from "../_shared/session.ts";
 import {
-  braveRequest, downloadErrorMessage, fetchPublicFile, hostOf, isPublicHttpUrl, searchProvider, serperRequest, text,
+  braveRequest, downloadErrorMessage, fetchPublicFile, hostOf, isPublicHttpUrl, searchProvider, searchWithFallback, serperRequest, text,
 } from "../_shared/webSearch.ts";
 
 type DocumentKind = "pdf" | "doc" | "docx";
@@ -133,10 +133,10 @@ serve(async (req) => {
       if (blocked) return blocked;
       const fileType = text(body.file_type, 20);
       const full = withFileType(query, fileType);
-      const results = active === "serper" ? await searchSerper(full) : await searchBrave(full);
+      const { provider, results } = await searchWithFallback({ serper: () => searchSerper(full), brave: () => searchBrave(full) });
       const seen = new Set<string>();
       return json(req, {
-        provider: active,
+        provider,
         results: results.filter(result => {
           if (!isPublicHttpUrl(result.url) || seen.has(result.url)) return false;
           seen.add(result.url);
