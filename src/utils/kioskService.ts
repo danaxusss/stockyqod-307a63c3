@@ -139,6 +139,12 @@ export interface KioskAdminProfile extends KioskShowcaseSettings {
    * served before migration 20261130120000; the page then treats it as off.
    */
   only_with_images: boolean;
+  /**
+   * Hide products without a business sector from this kiosk. Absent from
+   * profiles served before migration 20261212120000; the page then treats it
+   * as off (the kiosk shows every product until the migration is run).
+   */
+  only_with_sectors: boolean;
   company?: { name: string };
 }
 
@@ -331,6 +337,12 @@ export class KioskService {
         ? 'Les autres réglages sont enregistrés, mais pas « produits avec photo » : la base de données n’a pas encore ce réglage. Exécutez la migration 20261130120000_kiosk_only_with_images.sql dans Supabase, puis déployez la fonction kiosk.'
         : 'Les autres réglages sont enregistrés, mais pas « produits avec photo » : la fonction kiosk déployée sur Supabase est une ancienne version. Déployez-la, puis enregistrez à nouveau.');
     }
+    // Same for "only products with a sector".
+    if (profile.only_with_sectors && saved && saved.only_with_sectors !== true) {
+      throw new Error(!('only_with_sectors' in saved)
+        ? 'Les autres réglages sont enregistrés, mais pas « produits avec secteur » : la base de données n’a pas encore ce réglage. Exécutez la migration 20261212120000_kiosk_only_with_sectors.sql dans Supabase, puis déployez la fonction kiosk.'
+        : 'Les autres réglages sont enregistrés, mais pas « produits avec secteur » : la fonction kiosk déployée sur Supabase est une ancienne version. Déployez-la, puis enregistrez à nouveau.');
+    }
     return saved;
   }
 
@@ -340,11 +352,11 @@ export class KioskService {
    * cannot be counted yet (kiosk function or database not updated), so the
    * settings page simply shows no count.
    */
-  static async missingImageCount(companyId: string, visibleBrands: string[], showOutOfStock: boolean): Promise<number | null> {
+  static async missingImageCount(companyId: string, visibleBrands: string[], showOutOfStock: boolean, onlyWithSectors: boolean): Promise<number | null> {
     try {
       const result = await invoke<{ missing: number | null }>({
         action: 'admin_missing_images', company_id: companyId,
-        visible_brands: visibleBrands, show_out_of_stock: showOutOfStock,
+        visible_brands: visibleBrands, show_out_of_stock: showOutOfStock, only_with_sectors: onlyWithSectors,
       }, true);
       return typeof result?.missing === 'number' ? result.missing : null;
     } catch {
@@ -352,9 +364,9 @@ export class KioskService {
     }
   }
 
-  static async featuredProducts(barcodes: string[]): Promise<Array<Pick<KioskAdminProduct, 'barcode' | 'name' | 'brand' | 'image'>>> {
+  static async featuredProducts(barcodes: string[]): Promise<Array<Pick<KioskAdminProduct, 'barcode' | 'name' | 'brand' | 'image'> & { sector_ids?: string[] | null }>> {
     if (!barcodes.length) return [];
-    const result = await invoke<{ products: Array<Pick<KioskAdminProduct, 'barcode' | 'name' | 'brand' | 'image'>> }>({
+    const result = await invoke<{ products: Array<Pick<KioskAdminProduct, 'barcode' | 'name' | 'brand' | 'image'> & { sector_ids?: string[] | null }> }>({
       action: 'admin_featured_products', barcodes,
     }, true);
     return result.products;

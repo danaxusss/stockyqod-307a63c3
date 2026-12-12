@@ -88,6 +88,11 @@ function missingImageRuleColumn(error: { code?: string; message?: string } | nul
   return !!error && (error.code === "PGRST204" || error.code === "42703") && /only_with_images/.test(error.message || "");
 }
 
+/** Database not yet updated with the "only products with a sector" migration. */
+function missingSectorRuleColumn(error: { code?: string; message?: string } | null): boolean {
+  return !!error && (error.code === "PGRST204" || error.code === "42703") && /only_with_sectors/.test(error.message || "");
+}
+
 /** SQL function absent (migration not run yet): PostgREST or Postgres "function not found". */
 function missingFunction(error: { code?: string; message?: string } | null, name: string): boolean {
   return !!error && (error.code === "PGRST202" || error.code === "42883") && (error.message || "").includes(name);
@@ -484,23 +489,42 @@ serve(async (req) => {
       const imageRule: { only_with_images?: boolean } = typeof input.only_with_images === "boolean"
         ? { only_with_images: input.only_with_images === true }
         : {};
-      let { data, error } = await write({ ...values, ...showcase, ...imageRule });
-      if (missingImageRuleColumn(error)) {
-        // Migration 20261130120000 not run yet: refuse to turn the rule on
-        // (it could not be stored nor applied); otherwise save the rest.
-        if (imageRule.only_with_images === true) {
-          return json(req, { error: "La base de données n’a pas encore le réglage « produits avec photo » : exécutez la migration 20261130120000_kiosk_only_with_images.sql dans Supabase, puis réessayez." }, 409);
+      // Same for "only products with a sector".
+      const sectorRule: { only_with_sectors?: boolean } = typeof input.only_with_sectors === "boolean"
+        ? { only_with_sectors: input.only_with_sectors === true }
+        : {};
+      // Everything beyond the base settings is written in the first attempt;
+      // each retry drops only the piece the database reports as missing, so a
+      // database lacking several migrations still saves the rest.
+      const extras: Record<string, unknown> = { ...showcase, ...imageRule, ...sectorRule };
+      let { data, error } = await write({ ...values, ...extras });
+      for (let attempt = 0; error && attempt < 3; attempt++) {
+        if (missingSectorRuleColumn(error) && "only_with_sectors" in extras) {
+          // Migration 20261212120000 not run yet: the kiosk then shows every
+          // product, i.e. behaves as "off". Refuse to turn the rule on (it
+          // could not be stored nor applied); otherwise save the rest.
+          if (extras.only_with_sectors === true) {
+            return json(req, { error: "La base de données n’a pas encore le réglage « produits avec secteur » : exécutez la migration 20261212120000_kiosk_only_with_sectors.sql dans Supabase, puis réessayez." }, 409);
+          }
+          delete extras.only_with_sectors;
+        } else if (missingImageRuleColumn(error) && "only_with_images" in extras) {
+          // Migration 20261130120000 not run yet, same reasoning.
+          if (extras.only_with_images === true) {
+            return json(req, { error: "La base de données n’a pas encore le réglage « produits avec photo » : exécutez la migration 20261130120000_kiosk_only_with_images.sql dans Supabase, puis réessayez." }, 409);
+          }
+          delete extras.only_with_images;
+        } else if (missingShowcaseColumns(error) && "showcase_enabled" in extras) {
+          // Migration 20261028120000 not run yet: other settings still save,
+          // but showcase settings cannot be stored.
+          const usesShowcase = showcase.showcase_enabled === true || !!showcase.google_review_url || !!(showcase.showcase_slides as unknown[] | undefined)?.length;
+          if (usesShowcase) {
+            return json(req, { error: "La base de données n’a pas encore la vitrine : exécutez la migration 20261028120000_kiosk_showcase.sql dans Supabase, puis réessayez." }, 409);
+          }
+          for (const key of Object.keys(showcase)) delete extras[key];
+        } else {
+          break;
         }
-        ({ data, error } = await write({ ...values, ...showcase }));
-      }
-      if (missingShowcaseColumns(error)) {
-        // Migration 20261028120000 not run yet: other settings still save,
-        // but showcase settings cannot be stored.
-        const usesShowcase = showcase.showcase_enabled === true || !!showcase.google_review_url || !!(showcase.showcase_slides as unknown[] | undefined)?.length;
-        if (usesShowcase) {
-          return json(req, { error: "La base de données n’a pas encore la vitrine : exécutez la migration 20261028120000_kiosk_showcase.sql dans Supabase, puis réessayez." }, 409);
-        }
-        ({ data, error } = await write(values));
+        ({ data, error } = await write({ ...values, ...extras }));
       }
       if (error) throw error;
       return json(req, { profile: data });
@@ -511,7 +535,7 @@ serve(async (req) => {
       const barcodes = stringArray(body.barcodes, 24);
       if (!barcodes.length) return json(req, { products: [] });
       const { data, error } = await supabase.from("products")
-        .select("barcode, name, brand, image")
+        .select("barcode, name, brand, image, sector_ids")
         .in("barcode", barcodes);
       if (error) throw error;
       return json(req, { products: data || [] });
@@ -523,10 +547,17 @@ serve(async (req) => {
       if (!canManageProfiles(staff)) return json(req, { error: "Profile management access required" }, 403);
       const companyId = text(body.company_id, 80);
       if (!UUID_RE.test(companyId) || !canUseCompany(staff, companyId)) return json(req, { error: "Company access denied" }, 403);
-      const { data, error } = await supabase.rpc("kiosk_missing_image_count", {
+      const countArgs = {
         p_visible_brands: stringArray(body.visible_brands),
         p_show_out_of_stock: body.show_out_of_stock !== false,
-      });
+      };
+      // The sector argument is only sent when on, so a database still on the
+      // 2-argument function keeps working while the rule is off.
+      const withSectors = body.only_with_sectors === true;
+      let { data, error } = await supabase.rpc("kiosk_missing_image_count", withSectors ? { ...countArgs, p_only_with_sectors: true } : countArgs);
+      if (withSectors && missingFunction(error, "kiosk_missing_image_count")) {
+        ({ data, error } = await supabase.rpc("kiosk_missing_image_count", countArgs));
+      }
       // Before the migration there is nothing to count with: the page then
       // shows no count rather than an error.
       if (missingFunction(error, "kiosk_missing_image_count")) return json(req, { missing: null });
