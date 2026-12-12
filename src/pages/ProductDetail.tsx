@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { Package, ArrowLeft, ChevronRight, Copy, MapPin, ShoppingCart, Home, AlertCircle, Search, Calculator, Plus, Minus, Upload, Download, Loader, FileText, X, Images, ImagePlus, Globe, Settings } from 'lucide-react';
+import { Package, ArrowLeft, ChevronRight, Copy, MapPin, ShoppingCart, Home, AlertCircle, Search, Calculator, Plus, Minus, Upload, Download, Loader, FileText, X, Images, ImagePlus, Globe, Settings, Star, Trash2 } from 'lucide-react';
 import { Product, TechnicalSheet, StockLocation } from '../types';
 import { useAppContext } from '../context/AppContext';
 import { searchStateManager } from '../utils/searchStateManager';
@@ -11,7 +11,10 @@ import { QuoteManager } from '../utils/quoteManager';
 import { useAuth } from '../hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useProductOverrides } from '../hooks/useProductOverrides';
-import { resolveProductImageUrl, uploadPrimaryProductImage } from '../utils/productImages';
+import {
+  addProductImage, buildProductGallery, loadProductGallery, removeProductImage, resolveProductImageUrl, setMainProductImage,
+  type ProductGalleryImage,
+} from '../utils/productImages';
 import { ProductImg } from '../components/ProductImg';
 import { SectorPicker } from '../components/SectorPicker';
 import { TechnicalSheetButton } from '../components/TechnicalSheetButton';
@@ -112,31 +115,67 @@ export function ProductDetail() {
     if ('vibrate' in navigator) navigator.vibrate(100);
   };
 
-  // Linked photos state
-  const [linkedPhotos, setLinkedPhotos] = useState<{ id: string; storage_path: string; title: string; file_name: string }[]>([]);
+  // Gallery: every image of the product, main image first.
+  const [gallery, setGallery] = useState<ProductGalleryImage[]>([]);
+  const [shownImage, setShownImage] = useState<string | null>(null);
+  const [busyImage, setBusyImage] = useState<string | null>(null);
   const [viewerImage, setViewerImage] = useState<{ src: string; alt: string } | null>(null);
+  const productBarcode = product?.barcode;
+  const productMainImage = product?.image ?? null;
 
-  const loadLinkedPhotos = useCallback(async () => {
-    if (!product) return;
+  const loadGallery = useCallback(async () => {
+    if (!productBarcode) return;
     try {
-      const { data: links } = await (supabase as any)
-        .from('product_photo_products')
-        .select('photo_id')
-        .eq('barcode', product.barcode);
-      const ids = (links || []).map((l: any) => l.photo_id);
-      if (ids.length > 0) {
-        const { data } = await (supabase as any)
-          .from('product_photos')
-          .select('id, storage_path, title, file_name')
-          .in('id', ids);
-        setLinkedPhotos(data || []);
-      } else {
-        setLinkedPhotos([]);
-      }
-    } catch { setLinkedPhotos([]); }
-  }, [product]);
+      setGallery(await loadProductGallery(productBarcode, productMainImage));
+    } catch {
+      setGallery(productMainImage ? buildProductGallery(productMainImage, []) : []);
+    }
+  }, [productBarcode, productMainImage]);
 
-  useEffect(() => { loadLinkedPhotos(); }, [loadLinkedPhotos]);
+  useEffect(() => { loadGallery(); }, [loadGallery]);
+  // Show the main image again when the product or its main image changes.
+  useEffect(() => { setShownImage(null); }, [productBarcode, productMainImage]);
+
+  const applyMainImage = (image: string | null) => {
+    if (!product) return;
+    setProduct(current => current ? { ...current, image } : current);
+    applyProductChanges({ [product.barcode]: { image } });
+  };
+
+  const makeMainImage = async (entry: ProductGalleryImage) => {
+    if (!product || entry.isMain) return;
+    setBusyImage(entry.image);
+    try {
+      await setMainProductImage(product.barcode, entry.image);
+      applyMainImage(entry.image);
+      showToast({ type: 'success', message: 'Image principale changée' });
+    } catch (mainError) {
+      showToast({ type: 'error', message: mainError instanceof Error ? mainError.message : 'Image principale non enregistrée' });
+    } finally {
+      setBusyImage(null);
+    }
+  };
+
+  const deleteGalleryImage = async (entry: ProductGalleryImage) => {
+    if (!product) return;
+    const question = entry.isMain && gallery.length > 1
+      ? 'Supprimer l’image principale ? L’image suivante deviendra l’image principale.'
+      : 'Supprimer cette image du produit ?';
+    if (!window.confirm(question)) return;
+    setBusyImage(entry.image);
+    try {
+      const main = await removeProductImage({ barcode: product.barcode, image: entry.image, photoId: entry.photoId, currentMain: product.image });
+      if (main !== (product.image ?? null)) applyMainImage(main);
+      else await loadGallery();
+      showToast({ type: 'success', message: 'Image supprimée' });
+    } catch (deleteError) {
+      const message = deleteError instanceof Error ? deleteError.message : (deleteError as { message?: string })?.message;
+      showToast({ type: 'error', message: `Image non supprimée${message ? ` : ${message}` : ''}` });
+      await loadGallery();
+    } finally {
+      setBusyImage(null);
+    }
+  };
 
   // Load linked sheets
   const loadLinkedSheets = useCallback(async () => {
@@ -232,38 +271,34 @@ export function ProductDetail() {
     }
   };
 
-  const handlePrimaryImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file || !product) return;
+  const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files || []);
+    if (!files.length || !product) return;
     if (!companyId) {
       showToast({ type: 'error', message: 'Aucune société associée' });
       if (imageFileInputRef.current) imageFileInputRef.current.value = '';
       return;
     }
-    if (product.image && !window.confirm('Ce produit possède déjà une image. Voulez-vous la remplacer ?')) {
-      if (imageFileInputRef.current) imageFileInputRef.current.value = '';
-      return;
-    }
 
     setIsImageUploading(true);
-    try {
-      const storagePath = await uploadPrimaryProductImage({
-        product,
-        file,
-        companyId,
-        createdBy: currentUser?.username,
-        replaceExisting: !!product.image,
-      });
-      setProduct(current => current ? { ...current, image: storagePath } : current);
-      await Promise.all([syncData(true), loadLinkedPhotos()]);
-      showToast({ type: 'success', message: product.image ? 'Image produit remplacée' : 'Image produit ajoutée' });
-    } catch (uploadError) {
-      const message = uploadError instanceof Error ? uploadError.message : 'Erreur lors de l’import de l’image';
-      showToast({ type: 'error', message });
-    } finally {
-      setIsImageUploading(false);
-      if (imageFileInputRef.current) imageFileInputRef.current.value = '';
+    let main = product.image || null;
+    let added = 0;
+    const failures: string[] = [];
+    for (const file of files) {
+      try {
+        const storagePath = await addProductImage({ product: { ...product, image: main }, file, companyId, createdBy: currentUser?.username });
+        if (!main) main = storagePath;
+        added++;
+      } catch (uploadError) {
+        failures.push(`${file.name} : ${uploadError instanceof Error ? uploadError.message : 'erreur'}`);
+      }
     }
+    if (main !== (product.image || null)) applyMainImage(main);
+    else await loadGallery();
+    if (added) showToast({ type: 'success', message: added > 1 ? `${added} images ajoutées` : 'Image ajoutée' });
+    if (failures.length) showToast({ type: 'error', message: failures.join(' · ') });
+    setIsImageUploading(false);
+    if (imageFileInputRef.current) imageFileInputRef.current.value = '';
   };
 
   const updateSectors = async (sectorIds: string[]) => {
@@ -388,12 +423,12 @@ export function ProductDetail() {
   const resellerMargin = calculateMargin(product.reseller_price, product.buyprice);
   // Same rule as before: resellers see their price but do not build quotes here.
   const canAddToQuote = canCreateQuote() && userPriceDisplayType !== 'reseller';
-  const imageUrl = resolveProductImageUrl(product.image);
+  const displayedImage = shownImage && gallery.some(entry => entry.image === shownImage) ? shownImage : product.image;
+  const imageUrl = resolveProductImageUrl(displayedImage);
   const brandOriginal = product.brand ? getOriginalName('brand', product.brand) : null;
   const providerOriginal = product.provider ? getOriginalName('provider', product.provider) : null;
   const kioskLabel = KIOSK_CATEGORIES.find(category => category.value === product.kiosk_category)?.label || 'Non classé';
   const sectorLabel = sectorNames(product.sector_ids, sectors).join(', ') || 'Aucun secteur';
-  const photoUrl = (path: string) => supabase.storage.from('product-photos').getPublicUrl(path).data.publicUrl;
   const panel = 'rounded-xl border border-border bg-card shadow-sm';
   const locationLabel = (locKey: string) => {
     const loc = stockLocations.find(l =>
@@ -456,7 +491,7 @@ export function ProductDetail() {
           <div className="mx-auto flex aspect-[4/5] max-h-[34vh] w-auto max-w-full items-center sm:max-h-none sm:w-full sm:max-w-[18rem] lg:max-w-[22rem] justify-center overflow-hidden rounded-xl border border-border bg-white">
             {imageUrl ? (
               <button type="button" onClick={() => setViewerImage({ src: imageUrl, alt: product.name })} aria-label="Agrandir l’image" className="h-full w-full cursor-zoom-in">
-                <ProductImg image={product.image} size="full" eager alt={product.name} className="h-full w-full object-contain"
+                <ProductImg key={displayedImage || ''} image={displayedImage} size="full" eager alt={product.name} className="h-full w-full object-contain"
                   fallback={<img src={`${import.meta.env.BASE_URL || '/'}stocky-logo.png`} alt="" className="mx-auto h-16 w-28 object-contain opacity-35" />} />
               </button>
             ) : (
@@ -466,24 +501,44 @@ export function ProductDetail() {
               </div>
             )}
           </div>
-          {linkedPhotos.length > 0 && (
+          {(gallery.length > 1 || (canEditProducts && gallery.length > 0)) && (
             <div className="mx-auto max-w-[22rem]">
               <div className="mb-1.5 flex items-center justify-between">
-                <p className="flex items-center gap-1.5 text-sm font-medium text-foreground"><Images className="h-4 w-4 text-primary-text" aria-hidden="true" />Photos ({linkedPhotos.length})</p>
-                <a href={`/photos?barcode=${encodeURIComponent(product.barcode)}`} className="text-sm text-primary-text hover:underline">Voir tout</a>
+                <p className="flex items-center gap-1.5 text-sm font-medium text-foreground"><Images className="h-4 w-4 text-primary-text" aria-hidden="true" />Images ({gallery.length})</p>
+                {canEditProducts && <span className="text-xs text-muted-foreground">★ = image principale</span>}
               </div>
               <div className="grid grid-cols-4 gap-1.5">
-                {linkedPhotos.slice(0, 8).map(photo => (
-                  <button
-                    type="button"
-                    key={photo.id}
-                    onClick={() => setViewerImage({ src: photoUrl(photo.storage_path), alt: photo.title || photo.file_name })}
-                    className="aspect-[4/5] cursor-zoom-in overflow-hidden rounded-lg border border-border bg-white transition-opacity hover:opacity-80"
-                    title={photo.title || photo.file_name}
-                  >
-                    <ProductImg image={photo.storage_path} alt={photo.title || photo.file_name} className="h-full w-full object-contain"
-                      fallback={<Images className="mx-auto h-4 w-4 text-muted-foreground/50" aria-hidden="true" />} />
-                  </button>
+                {gallery.map(entry => (
+                  <div key={entry.image} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setShownImage(entry.image)}
+                      aria-label={entry.isMain ? 'Afficher l’image principale' : 'Afficher cette image'}
+                      aria-pressed={displayedImage === entry.image}
+                      className={`block aspect-[4/5] w-full overflow-hidden rounded-lg border bg-white transition-opacity hover:opacity-80 ${displayedImage === entry.image ? 'border-primary ring-2 ring-primary/40' : 'border-border'}`}
+                      title={entry.title || undefined}
+                    >
+                      <ProductImg image={entry.image} alt={entry.title || product.name} className="h-full w-full object-contain"
+                        fallback={<Images className="mx-auto h-4 w-4 text-muted-foreground/50" aria-hidden="true" />} />
+                    </button>
+                    {entry.isMain && !canEditProducts && (
+                      <span className="pointer-events-none absolute left-1 top-1 rounded-full bg-amber-400 p-0.5 text-white"><Star className="h-3 w-3 fill-current" aria-hidden="true" /></span>
+                    )}
+                    {canEditProducts && (
+                      <div className="absolute inset-x-1 top-1 flex justify-between">
+                        <button type="button" onClick={() => makeMainImage(entry)} disabled={entry.isMain || busyImage !== null}
+                          aria-label={entry.isMain ? 'Image principale' : 'Définir comme image principale'} title={entry.isMain ? 'Image principale' : 'Définir comme image principale'}
+                          className={`rounded-full p-1 shadow ${entry.isMain ? 'bg-amber-400 text-white' : 'bg-white/90 text-muted-foreground hover:text-amber-500'}`}>
+                          <Star className={`h-3 w-3 ${entry.isMain ? 'fill-current' : ''}`} aria-hidden="true" />
+                        </button>
+                        <button type="button" onClick={() => deleteGalleryImage(entry)} disabled={busyImage !== null}
+                          aria-label="Supprimer l’image" title="Supprimer l’image"
+                          className="rounded-full bg-white/90 p-1 text-red-600 shadow hover:bg-red-50">
+                          {busyImage === entry.image ? <Loader className="h-3 w-3 animate-spin" aria-hidden="true" /> : <Trash2 className="h-3 w-3" aria-hidden="true" />}
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 ))}
               </div>
             </div>
@@ -624,23 +679,23 @@ export function ProductDetail() {
           </div>
           <div className="grid gap-6 p-4 sm:p-5 md:grid-cols-2">
             <div>
-              <h3 className="text-sm font-semibold text-foreground">Image principale</h3>
+              <h3 className="text-sm font-semibold text-foreground">Images</h3>
               <p className="mt-1 text-xs text-muted-foreground">
-                Partagée par la liste Stocky, le catalogue, le kiosque et les exports de devis. Format portrait 4:5 recommandé (par exemple 1080 × 1350 px) : elle s’affiche en entier, sans être recadrée.
+                Un produit peut avoir plusieurs images. L’image principale (★) est celle de la liste Stocky, du catalogue, des kiosques et des exports de devis ; les autres s’affichent dans la fiche produit et sur le kiosque. Format portrait 4:5 recommandé (par exemple 1080 × 1350 px) : elle s’affiche en entier, sans être recadrée.
               </p>
-              <input ref={imageFileInputRef} type="file" accept="image/*" onChange={handlePrimaryImageUpload} className="hidden" id="product-image-upload" />
+              <input ref={imageFileInputRef} type="file" accept="image/*" multiple onChange={handleImageUpload} className="hidden" id="product-image-upload" />
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" onClick={() => imageFileInputRef.current?.click()} disabled={isImageUploading || !companyId}
                   className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
                   {isImageUploading ? <Loader className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
-                  {isImageUploading ? 'Import en cours…' : product.image ? 'Remplacer l’image' : 'Ajouter une image'}
+                  {isImageUploading ? 'Import en cours…' : 'Ajouter des images'}
                 </button>
                 <button type="button" onClick={() => navigate(`/photos/finder?barcode=${encodeURIComponent(product.barcode)}`)}
                   className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold text-foreground hover:bg-secondary">
                   <Globe className="h-4 w-4" />Chercher sur le web
                 </button>
               </div>
-              <p className="mt-1.5 text-xs text-muted-foreground">JPG, PNG ou WebP · maximum 10 Mo</p>
+              <p className="mt-1.5 text-xs text-muted-foreground">JPG, PNG ou WebP · maximum 10 Mo par image · ★ sur une vignette pour choisir l’image principale</p>
             </div>
 
             <div className="space-y-4">

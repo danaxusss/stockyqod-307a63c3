@@ -36,6 +36,7 @@ vi.mock('../utils/kioskService', () => ({
     listPublicBrands: vi.fn(),
     submit: vi.fn(),
     imageUrl: vi.fn(() => null),
+    productImages: vi.fn(async () => []),
     adminBootstrap: vi.fn(),
     listRequests: vi.fn(),
     publicUrl: (token: string) => `https://stocky.test/kiosk/${token}`,

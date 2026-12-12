@@ -9,7 +9,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useUserAuth } from '../hooks/useUserAuth';
 import { useAppContext } from '../context/AppContext';
 import type { Product } from '../types';
-import { uploadPrimaryProductImage } from '../utils/productImages';
+import { addProductImage } from '../utils/productImages';
 import { ProductImg } from '../components/ProductImg';
 import {
   barcodeQuery, buildImageQuery, googleImagesUrl, imageQueue, pastedImageUrl, sizeLabel, type ImageSearchResult,
@@ -217,16 +217,16 @@ function ImageFinder() {
   const save = async () => {
     if (!current || !candidate || saving) return;
     if (!companyId) { showToast({ type: 'error', message: 'Aucune société associée' }); return; }
-    if (currentImage && !window.confirm('Ce produit a déjà une image. La remplacer ?')) return;
+    if (currentImage && !window.confirm('Ce produit a déjà une image. La nouvelle deviendra l’image principale ; l’ancienne reste dans les images du produit (supprimable depuis sa fiche). Continuer ?')) return;
     setSaving(true);
     try {
       const file = candidate.kind === 'file' ? candidate.file : await fileFromResult(candidate.result, current);
-      const storagePath = await uploadPrimaryProductImage({
+      const storagePath = await addProductImage({
         product: { barcode: current.barcode, name: current.name, image: currentImage },
         file,
         companyId,
         createdBy: currentUser?.username || authenticatedUser?.username,
-        replaceExisting: !!currentImage,
+        makeMain: true,
       });
       savedAny.current = true;
       const next = queue[currentIndex + 1];

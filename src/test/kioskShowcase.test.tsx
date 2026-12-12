@@ -9,7 +9,7 @@ vi.mock('../utils/kioskService', () => ({
   KioskRequestError: class KioskRequestError extends Error {
     constructor(message: string, readonly status: number | null, readonly serverMessage: string | null) { super(message); }
   },
-  KioskService: { loadPublic: vi.fn(), listPublicProducts: vi.fn(), submit: vi.fn(), imageUrl: vi.fn(() => null) },
+  KioskService: { loadPublic: vi.fn(), listPublicProducts: vi.fn(), submit: vi.fn(), imageUrl: vi.fn(() => null), productImages: vi.fn(async () => []) },
 }));
 // jsdom has no canvas to draw QR codes.
 vi.mock('qrcode', () => ({ default: { toDataURL: vi.fn(async () => 'data:image/png;base64,QR') } }));

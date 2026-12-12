@@ -15,6 +15,7 @@ vi.mock('../utils/kioskService', () => ({
     listPublicBrands: vi.fn(),
     submit: vi.fn(),
     imageUrl: vi.fn(() => null),
+    productImages: vi.fn(async (_token: string, _barcode: string, main: string | null) => (main ? [main] : [])),
   },
 }));
 
@@ -425,6 +426,24 @@ describe('KioskPage', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Agrandir l’image' }));
     expect(screen.getAllByRole('dialog', { name: 'Perceuse de test' })).toHaveLength(2);
     fireEvent.keyDown(window, { key: 'Escape' });
+  });
+
+  it('shows the other images of a product in its sheet, main image first', async () => {
+    mockKiosk();
+    service.imageUrl.mockImplementation((image: string | null) => (image ? `https://cdn.test/${image}` : null) as never);
+    service.productImages.mockResolvedValue(['drill.jpg', 'c1/primary/side.jpg']);
+    service.listPublicProducts.mockResolvedValue({ products: [{ ...DRILL, image: 'drill.jpg' }], total: 1, page: 0, page_size: 48 });
+    renderKiosk();
+    fireEvent.click(await screen.findByRole('button', { name: /Commencer/i }));
+    fireEvent.click(await screen.findByText('Perceuse de test'));
+    const sheet = screen.getByRole('dialog', { name: 'Perceuse de test' });
+    const second = await within(sheet).findByRole('button', { name: 'Perceuse de test 2' });
+    expect(service.productImages).toHaveBeenCalledWith(TOKEN, DRILL.barcode, 'drill.jpg');
+    fireEvent.click(second);
+    expect(second).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Agrandir l’image' }));
+    const viewers = screen.getAllByRole('dialog', { name: 'Perceuse de test' });
+    expect(within(viewers[viewers.length - 1]).getByRole('img', { name: 'Perceuse de test' })).toHaveAttribute('src', 'https://cdn.test/c1/primary/side.jpg');
   });
 
   it('has no zoom button for a product without a photo', async () => {
