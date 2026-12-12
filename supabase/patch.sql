@@ -458,7 +458,7 @@ ALTER TABLE public.companies ADD COLUMN IF NOT EXISTS stamp_url text;
 ALTER TABLE public.companies ADD COLUMN IF NOT EXISTS stamp_size text NOT NULL DEFAULT 'medium';
 ALTER TABLE public.companies ADD COLUMN IF NOT EXISTS use_stamp boolean NOT NULL DEFAULT false;
 ALTER TABLE public.companies ADD COLUMN IF NOT EXISTS ai_enabled boolean NOT NULL DEFAULT true;
-ALTER TABLE public.companies ADD COLUMN IF NOT EXISTS ai_model text NOT NULL DEFAULT 'deepseek/deepseek-chat-v3-0324:free';
+ALTER TABLE public.companies ADD COLUMN IF NOT EXISTS ai_model text NOT NULL DEFAULT 'google/gemma-4-31b-it:free';
 ALTER TABLE public.companies ADD COLUMN IF NOT EXISTS ai_system_prompt text NOT NULL DEFAULT '';
 
 -- ── quotes: created_by ────────────────────────────────────────

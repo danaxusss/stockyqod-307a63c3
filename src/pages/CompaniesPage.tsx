@@ -18,21 +18,10 @@ import { useToast } from '../context/ToastContext';
 import { useAuth } from '../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { Company } from '../types';
+import { AI_MODEL_PRESETS, DEFAULT_AI_MODEL } from '../utils/aiModels';
 
 const COMPANIES_PER_PAGE = 15;
 
-const AI_MODEL_PRESETS = [
-  { value: 'deepseek/deepseek-chat-v3-0324:free',           label: '★ DeepSeek V3 (gratuit) — recommandé' },
-  { value: 'deepseek/deepseek-r1:free',                     label: '★ DeepSeek R1 (gratuit)' },
-  { value: 'nvidia/nemotron-3-super-120b-a12b:free',        label: '★ NVIDIA Nemotron 120B (gratuit)' },
-  { value: 'meta-llama/llama-3.3-70b-instruct:free',        label: '★ Llama 3.3 70B (gratuit)' },
-  { value: 'mistralai/mistral-small-3.1-24b-instruct:free', label: '★ Mistral Small 24B (gratuit)' },
-  { value: 'qwen/qwen3-8b:free',                            label: '★ Qwen3 8B (gratuit)' },
-  { value: 'google/gemini-2.5-flash-preview',               label: 'Gemini 2.5 Flash' },
-  { value: 'anthropic/claude-haiku-4-5-20251001',           label: 'Claude Haiku 4.5' },
-  { value: 'openai/gpt-4o-mini',                            label: 'GPT-4o Mini' },
-  { value: '__custom__',                                     label: 'Modèle personnalisé…' },
-];
 
 type CompanyFormData = {
   name: string;
@@ -782,7 +771,7 @@ export default function CompaniesPage() {
                   <input type="text"
                     value={editSettings.ai_model === '__custom__' ? '' : editSettings.ai_model}
                     onChange={e => setEditSettings({ ...editSettings, ai_model: e.target.value })}
-                    placeholder="ex: deepseek/deepseek-chat-v3-0324:free"
+                    placeholder={`ex: ${DEFAULT_AI_MODEL}`}
                     className="mt-1.5 w-full px-3 py-1.5 text-sm border border-input rounded-lg bg-secondary text-foreground focus:ring-2 focus:ring-ring"
                   />
                 )}
