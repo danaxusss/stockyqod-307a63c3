@@ -70,19 +70,19 @@ describe('KioskService and the photo setting', () => {
 
   it('counts products without a photo for the brands and stock rule being edited', async () => {
     state.invoke.mockResolvedValue({ data: { missing: 42 }, error: null });
-    await expect(KioskService.missingImageCount(COMPANY, ['Alpha'], false)).resolves.toBe(42);
+    await expect(KioskService.missingImageCount(COMPANY, ['Alpha'], false, false)).resolves.toBe(42);
     expect(bodyOf(0)).toEqual({
-      action: 'admin_missing_images', company_id: COMPANY, visible_brands: ['Alpha'], show_out_of_stock: false, session_token: 'tok',
+      action: 'admin_missing_images', company_id: COMPANY, visible_brands: ['Alpha'], show_out_of_stock: false, only_with_sectors: false, session_token: 'tok',
     });
     // Database not migrated yet.
     state.invoke.mockResolvedValue({ data: { missing: null }, error: null });
-    await expect(KioskService.missingImageCount(COMPANY, [], true)).resolves.toBeNull();
+    await expect(KioskService.missingImageCount(COMPANY, [], true, false)).resolves.toBeNull();
     // Older kiosk function: unknown action.
     state.invoke.mockResolvedValue({ data: { error: 'Invalid action' }, error: null });
-    await expect(KioskService.missingImageCount(COMPANY, [], true)).resolves.toBeNull();
+    await expect(KioskService.missingImageCount(COMPANY, [], true, false)).resolves.toBeNull();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     state.invoke.mockResolvedValue({ data: null, error: new Error('Edge Function returned a non-2xx status code') });
-    await expect(KioskService.missingImageCount(COMPANY, [], true)).resolves.toBeNull();
+    await expect(KioskService.missingImageCount(COMPANY, [], true, false)).resolves.toBeNull();
   });
 });
 
