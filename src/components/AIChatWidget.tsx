@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { MessageSquare, X, Send, Loader2, ShoppingCart, FileText, ExternalLink, RotateCcw, Bot, AlertTriangle } from 'lucide-react';
+import { X, Send, Loader2, ShoppingCart, FileText, ExternalLink, RotateCcw, Bot, Mic, Square, Volume2, VolumeX, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
 import { useQuoteCart } from '../hooks/useQuoteCart';
@@ -10,6 +10,7 @@ import { SupabaseQuotesService } from '../utils/supabaseQuotes';
 import ReactMarkdown from 'react-markdown';
 import { getToken } from '../utils/session';
 import { supabase } from '@/integrations/supabase/client';
+import { VoiceRecorder, canRecord, canSpeak, speak, stopSpeaking, recognitionLang, MAX_RECORD_SECONDS } from '../utils/voice';
 
 type Msg = { role: 'user' | 'assistant'; content: string };
 type CreatedQuote = { id: string; quoteNumber: string };
@@ -108,6 +109,24 @@ async function streamChat({
     }
   }
   onDone();
+}
+
+// ─── Voice note → text (free audio model via the same edge function) ─────────
+async function transcribe(wavBase64: string): Promise<string> {
+  const accessToken = (await supabase.auth.getSession().catch(() => null))?.data.session?.access_token;
+  if (!accessToken) throw new Error('Session expirée : reconnectez-vous.');
+  const resp = await fetch(CHAT_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ mode: 'transcribe', audio: wavBase64, session_token: getToken() }),
+  });
+  const out = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(out.error || `Erreur ${resp.status}`);
+  return String(out.text || '').trim();
 }
 
 // ─── Product tag renderer ─────────────────────────────────────────────────────
@@ -212,6 +231,15 @@ export function AIChatWidget({ embedded = false, onClose }: { embedded?: boolean
   const [createdQuote, setCreatedQuote] = useState<CreatedQuote | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // ── voice ──
+  const recorderRef = useRef<VoiceRecorder | null>(null);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recSeconds, setRecSeconds] = useState(0);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
+  const [autoSpeak, setAutoSpeak] = useState(() => localStorage.getItem('ai-voice-autospeak') === '1');
+  const voiceSupported = canRecord();
+  const ttsSupported = canSpeak();
   const { state } = useAppContext();
   const { addToCart } = useQuoteCart();
   const { canCreateQuote, companyId, currentUser } = useAuth();
@@ -230,16 +258,101 @@ export function AIChatWidget({ embedded = false, onClose }: { embedded?: boolean
   };
 
   const resetChat = () => {
+    stopSpeaking();
+    setSpeakingIdx(null);
     setMessages([]);
     setCreatedQuote(null);
   };
 
-  const send = async () => {
-    if (!input.trim() || isLoading) return;
-    const userMsg: Msg = { role: 'user', content: input.trim() };
+  // Stop recording / speaking when the panel closes or unmounts.
+  useEffect(() => () => { recorderRef.current?.cancel(); stopSpeaking(); }, []);
+  useEffect(() => {
+    if (!embedded && !isOpen) { recorderRef.current?.cancel(); setIsRecording(false); stopSpeaking(); setSpeakingIdx(null); }
+  }, [isOpen, embedded]);
+
+  // Recording timer + auto-stop at the limit.
+  useEffect(() => {
+    if (!isRecording) return;
+    const t = setInterval(() => {
+      const s = recorderRef.current?.elapsed ?? 0;
+      setRecSeconds(s);
+      if (s >= MAX_RECORD_SECONDS) finishRecording();
+    }, 250);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isRecording]);
+
+  const toggleAutoSpeak = () => {
+    const next = !autoSpeak;
+    setAutoSpeak(next);
+    localStorage.setItem('ai-voice-autospeak', next ? '1' : '0');
+    if (!next) { stopSpeaking(); setSpeakingIdx(null); }
+  };
+
+  const speakMessage = (idx: number, content: string) => {
+    if (speakingIdx === idx) { stopSpeaking(); setSpeakingIdx(null); return; }
+    setSpeakingIdx(idx);
+    speak(content, () => setSpeakingIdx(cur => (cur === idx ? null : cur)));
+  };
+
+  const startRecording = async () => {
+    if (isRecording || isLoading || isTranscribing) return;
+    stopSpeaking(); setSpeakingIdx(null);
+    const rec = new VoiceRecorder();
+    try {
+      await rec.start(recognitionLang('auto'));
+    } catch {
+      setMessages(prev => [...prev, { role: 'assistant', content: '❌ Micro inaccessible : autorisez le microphone dans le navigateur.' }]);
+      return;
+    }
+    recorderRef.current = rec;
+    setRecSeconds(0);
+    setIsRecording(true);
+  };
+
+  const cancelRecording = () => {
+    recorderRef.current?.cancel();
+    recorderRef.current = null;
+    setIsRecording(false);
+  };
+
+  const finishRecording = async () => {
+    const rec = recorderRef.current;
+    if (!rec) return;
+    recorderRef.current = null;
+    setIsRecording(false);
+    setIsTranscribing(true);
+    try {
+      const result = await rec.stop();
+      if (!result) return;
+      let text = '';
+      try {
+        text = await transcribe(result.wavBase64);
+      } catch (e) {
+        // Server transcription failed: fall back to the browser's own.
+        text = result.browserTranscript;
+        if (!text) throw e;
+      }
+      if (!text) text = result.browserTranscript;
+      if (!text) {
+        setMessages(prev => [...prev, { role: 'assistant', content: "🎤 Je n'ai rien entendu, réessayez." }]);
+        return;
+      }
+      await send(text, true);
+    } catch (e) {
+      setMessages(prev => [...prev, { role: 'assistant', content: `❌ ${e instanceof Error ? e.message : 'Message vocal non compris.'}` }]);
+    } finally {
+      setIsTranscribing(false);
+    }
+  };
+
+  const send = async (override?: string, viaVoice = false) => {
+    const text = (override ?? input).trim();
+    if (!text || isLoading) return;
+    const userMsg: Msg = { role: 'user', content: text };
     const newMessages = [...messages, userMsg];
     setMessages(newMessages);
-    setInput('');
+    if (override === undefined) setInput('');
     setIsLoading(true);
 
     let assistantSoFar = '';
@@ -256,6 +369,12 @@ export function AIChatWidget({ embedded = false, onClose }: { embedded?: boolean
 
     const done = async () => {
       setIsLoading(false);
+      // Read the answer aloud (WhatsApp-style) after a voice note, or always when enabled.
+      if ((viaVoice || autoSpeak) && ttsSupported && assistantSoFar) {
+        const idx = newMessages.length; // index of the assistant reply
+        setSpeakingIdx(idx);
+        speak(assistantSoFar, () => setSpeakingIdx(cur => (cur === idx ? null : cur)));
+      }
       // Detect quote draft in completed response
       const draft = extractQuoteDraft(assistantSoFar);
       if (draft) {
@@ -322,6 +441,12 @@ export function AIChatWidget({ embedded = false, onClose }: { embedded?: boolean
               </div>
             </div>
             <div className="flex items-center gap-1">
+              {ttsSupported && (
+                <button onClick={toggleAutoSpeak} className="hover:bg-primary/80 rounded p-1"
+                  title={autoSpeak ? 'Lecture vocale automatique : activée' : 'Lecture vocale automatique : désactivée'}>
+                  {autoSpeak ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5 opacity-70" />}
+                </button>
+              )}
               {messages.length > 0 && (
                 <button onClick={resetChat} className="hover:bg-primary/80 rounded p-1" title="Nouvelle conversation">
                   <RotateCcw className="h-3.5 w-3.5" />
@@ -373,18 +498,28 @@ export function AIChatWidget({ embedded = false, onClose }: { embedded?: boolean
 
             {messages.map((msg, i) => (
               <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[92%] rounded-xl px-3 py-2 text-sm ${
+                <div dir="auto" className={`max-w-[92%] rounded-xl px-3 py-2 text-sm ${
                   msg.role === 'user'
                     ? 'bg-primary text-primary-foreground'
                     : 'bg-muted text-foreground'
                 }`}>
                   {msg.role === 'assistant' ? (
-                    <ProductMessage
-                      content={msg.content}
-                      products={state.products}
-                      canAdd={canCreateQuote()}
-                      onAdd={handleAddToQuote}
-                    />
+                    <>
+                      <ProductMessage
+                        content={msg.content}
+                        products={state.products}
+                        canAdd={canCreateQuote()}
+                        onAdd={handleAddToQuote}
+                      />
+                      {ttsSupported && !(isLoading && i === messages.length - 1) && !msg.content.startsWith('❌') && (
+                        <button onClick={() => speakMessage(i, msg.content)}
+                          className="mt-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors"
+                          title={speakingIdx === i ? 'Arrêter la lecture' : 'Écouter'}>
+                          {speakingIdx === i ? <Square className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
+                          {speakingIdx === i ? 'Arrêter' : 'Écouter'}
+                        </button>
+                      )}
+                    </>
                   ) : msg.content}
                 </div>
               </div>
@@ -394,6 +529,15 @@ export function AIChatWidget({ embedded = false, onClose }: { embedded?: boolean
               <div className="flex justify-start">
                 <div className="bg-muted rounded-xl px-3 py-2">
                   <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                </div>
+              </div>
+            )}
+
+            {isTranscribing && (
+              <div className="flex justify-end">
+                <div className="bg-primary/20 rounded-xl px-3 py-2 flex items-center gap-2 text-xs text-foreground">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Transcription du message vocal…
                 </div>
               </div>
             )}
@@ -412,21 +556,50 @@ export function AIChatWidget({ embedded = false, onClose }: { embedded?: boolean
 
           {/* Input */}
           <div className="border-t border-border p-3 shrink-0">
+            {isRecording ? (
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={cancelRecording} title="Annuler"
+                  className="text-muted-foreground hover:text-destructive rounded-lg p-2 transition-colors">
+                  <Trash2 className="h-4 w-4" />
+                </button>
+                <div className="flex-1 flex items-center gap-2 text-sm rounded-lg border border-red-500/40 bg-red-500/5 px-3 py-2 text-foreground">
+                  <span className="h-2.5 w-2.5 rounded-full bg-red-500 animate-pulse" />
+                  <span className="tabular-nums">
+                    {Math.floor(recSeconds / 60)}:{String(Math.floor(recSeconds % 60)).padStart(2, '0')}
+                  </span>
+                  <span className="text-xs text-muted-foreground truncate">Parlez… (FR / عربية / EN)</span>
+                </div>
+                <button type="button" onClick={finishRecording} title="Envoyer le message vocal"
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-full p-2 transition-colors">
+                  <Send className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
             <form onSubmit={(e) => { e.preventDefault(); send(); }} className="flex gap-2">
               <input
                 ref={inputRef}
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Produits, devis client…"
+                placeholder={voiceSupported ? 'Écrivez ou appuyez sur 🎤…' : 'Produits, devis client…'}
+                dir="auto"
                 className="flex-1 text-sm rounded-lg border border-border bg-background px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary text-foreground"
-                disabled={isLoading || isCreatingQuote}
+                disabled={isLoading || isCreatingQuote || isTranscribing}
               />
-              <button type="submit" disabled={isLoading || isCreatingQuote || !input.trim()}
-                className="bg-primary hover:bg-primary/90 disabled:opacity-50 text-primary-foreground rounded-lg p-2 transition-colors">
-                <Send className="h-4 w-4" />
-              </button>
+              {voiceSupported && !input.trim() ? (
+                <button type="button" onClick={startRecording} disabled={isLoading || isCreatingQuote || isTranscribing}
+                  title="Message vocal"
+                  className="bg-primary hover:bg-primary/90 disabled:opacity-50 text-primary-foreground rounded-full p-2 transition-colors">
+                  <Mic className="h-4 w-4" />
+                </button>
+              ) : (
+                <button type="submit" disabled={isLoading || isCreatingQuote || isTranscribing || !input.trim()}
+                  className="bg-primary hover:bg-primary/90 disabled:opacity-50 text-primary-foreground rounded-lg p-2 transition-colors">
+                  <Send className="h-4 w-4" />
+                </button>
+              )}
             </form>
+            )}
           </div>
         </div>
       )}
