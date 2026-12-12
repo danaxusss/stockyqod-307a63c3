@@ -1030,7 +1030,7 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
       {selectedProduct && <ProductDialog product={priced(selectedProduct)} quantity={cart[selectedProduct.barcode]?.quantity || 0} showPrice={showPrices} showAvailability={!agentMode && profile.show_availability}
         extra={agentMode ? <AgentProductLine info={agentInfo[selectedProduct.barcode]} compact /> : undefined} placeholderLogo={profile.logo_url} t={t} accent={accent} onClose={() => setSelectedProduct(null)} images={productImages[selectedProduct.barcode]} onZoom={image => setZoomProduct({ ...selectedProduct, image: image ?? selectedProduct.image })} onChange={delta => changeQuantity(selectedProduct, delta)} />}
 
-      {zoomProduct && <KioskImageViewer product={zoomProduct} t={t} onClose={() => setZoomProduct(null)} />}
+      {zoomProduct && <KioskImageViewer product={zoomProduct} images={productImages[zoomProduct.barcode]} t={t} onClose={() => setZoomProduct(null)} />}
 
       {reviewOpen && reviewUrl && <KioskReviewPage url={reviewUrl} language={language} accent={accent} onAccent={onAccent} onClose={() => setReviewOpen(false)} />}
 

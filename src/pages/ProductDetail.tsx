@@ -20,6 +20,8 @@ import { SectorPicker } from '../components/SectorPicker';
 import { TechnicalSheetButton } from '../components/TechnicalSheetButton';
 import { TechnicalSheetFinder } from '../components/TechnicalSheetFinder';
 import { ImageViewer } from '../components/ImageViewer';
+import { ImageNavArrows } from '../components/ImageNavArrows';
+import { nextIndex, prevIndex, useSwipe } from '../hooks/useSwipe';
 import { BusinessSectorsService, sectorNames, useBusinessSectors } from '../utils/businessSectors';
 import { KIOSK_CATEGORIES, KIOSK_CATEGORY_HELP } from '../utils/kioskCategories';
 import { isSubcategoryOf, subcategoriesOf } from '../utils/productSubcategories';
@@ -155,6 +157,12 @@ export function ProductDetail() {
       setBusyImage(null);
     }
   };
+
+  // Browse the gallery on the big image: ◀ ▶ and a swipe.
+  const galleryIndex = Math.max(0, gallery.findIndex(entry => entry.image === (shownImage && gallery.some(e => e.image === shownImage) ? shownImage : productMainImage)));
+  const showPrevImage = () => { if (gallery.length > 1) setShownImage(gallery[prevIndex(galleryIndex, gallery.length)].image); };
+  const showNextImage = () => { if (gallery.length > 1) setShownImage(gallery[nextIndex(galleryIndex, gallery.length)].image); };
+  const imageSwipe = useSwipe(showPrevImage, showNextImage, gallery.length > 1);
 
   const deleteGalleryImage = async (entry: ProductGalleryImage) => {
     if (!product) return;
@@ -453,7 +461,7 @@ export function ProductDetail() {
 
   return (
     <div className="mx-auto max-w-[110rem] pb-28 md:pb-0">
-      {viewerImage && <ImageViewer src={viewerImage.src} alt={viewerImage.alt} onClose={() => setViewerImage(null)} />}
+      {viewerImage && <ImageViewer src={viewerImage.src} alt={viewerImage.alt} sources={gallery.map(entry => resolveProductImageUrl(entry.image)).filter((url): url is string => !!url)} onClose={() => setViewerImage(null)} />}
 
       {/* Title */}
       <div className="mb-4">
@@ -488,7 +496,8 @@ export function ProductDetail() {
       <div className="grid items-start gap-5 lg:grid-cols-[22rem_minmax(0,1fr)]">
         {/* Image and gallery */}
         <div className="space-y-3">
-          <div className="mx-auto flex aspect-[4/5] max-h-[34vh] w-auto max-w-full items-center sm:max-h-none sm:w-full sm:max-w-[18rem] lg:max-w-[22rem] justify-center overflow-hidden rounded-xl border border-border bg-white">
+          <div className="relative mx-auto flex aspect-[4/5] max-h-[34vh] w-auto max-w-full touch-pan-y items-center sm:max-h-none sm:w-full sm:max-w-[18rem] lg:max-w-[22rem] justify-center overflow-hidden rounded-xl border border-border bg-white"
+            {...imageSwipe.handlers} onClickCapture={event => { if (imageSwipe.swiped()) event.stopPropagation(); }}>
             {imageUrl ? (
               <button type="button" onClick={() => setViewerImage({ src: imageUrl, alt: product.name })} aria-label="Agrandir l’image" className="h-full w-full cursor-zoom-in">
                 <ProductImg key={displayedImage || ''} image={displayedImage} size="full" eager alt={product.name} className="h-full w-full object-contain"
@@ -500,6 +509,7 @@ export function ProductDetail() {
                 <p className="mt-2 text-xs">Pas encore d’image</p>
               </div>
             )}
+            <ImageNavArrows index={galleryIndex} total={gallery.length} onPrev={showPrevImage} onNext={showNextImage} />
           </div>
           {(gallery.length > 1 || (canEditProducts && gallery.length > 0)) && (
             <div className="mx-auto max-w-[22rem]">
