@@ -58,7 +58,12 @@ async function completeOnce(
           "HTTP-Referer": "https://stockyqod.app",
           "X-Title": "Stocky QOD",
         },
-        body: JSON.stringify({ model, messages, max_tokens: maxTokens, temperature: 0 }),
+        // Reasoning models spend tokens thinking before answering: keep the
+        // thinking short and out of the reply, and leave room for it.
+        body: JSON.stringify({
+          model, messages, max_tokens: maxTokens, temperature: 0,
+          reasoning: { effort: "low", exclude: true },
+        }),
       });
       if (!r.ok) {
         const t = await r.text();
@@ -70,6 +75,7 @@ async function completeOnce(
       const out = await r.json();
       const text = out?.choices?.[0]?.message?.content;
       if (typeof text === "string" && text.trim()) return { text: text.trim(), quota: false };
+      console.log(`completeOnce ${model} -> empty answer`);
     } catch (e) {
       console.log(`completeOnce ${model} failed`, e);
     }
@@ -86,7 +92,7 @@ async function frenchKeywords(models: string[], text: string, apiKey: string): P
   const { text: out } = await completeOnce(models, [
     { role: "system", content: "Tu convertis une demande client (français, arabe, darija marocaine ou anglais) en mots-clés de recherche produit EN FRANÇAIS, tels qu'ils apparaissent dans les noms d'un catalogue de matériel professionnel CHR (restaurants, hôtels, cafés, boulangeries : armoires et vitrines réfrigérées, fours, friteuses, machines à café, vaisselle, inox…). Réponds UNIQUEMENT par 1 à 4 mots-clés séparés par des espaces, sans ponctuation, au singulier. Exemples: \"bghit chi frigo\" → \"refrigere armoire\" ; \"عندكم فران ديال البيتزا\" → \"four pizza\" ; \"coffee machine\" → \"machine cafe\"." },
     { role: "user", content: text },
-  ], apiKey, 40);
+  ], apiKey, 1000);
   if (!out) return [];
   return removeAccents(out.split("\n")[0]).toLowerCase()
     .replace(/[^a-z0-9\s-]/g, " ").split(/\s+/).filter((w) => w.length > 2).slice(0, 4);
@@ -151,7 +157,7 @@ serve(async (req) => {
           { type: "text", text: "Transcris exactement ce message vocal dans sa langue d'origine (français, arabe, darija marocaine ou anglais ; garde le darija tel quel). Réponds UNIQUEMENT par la transcription, sans commentaire. Si rien n'est audible, réponds par une chaîne vide." },
           { type: "input_audio", input_audio: { data: audio, format: "wav" } },
         ],
-      }], OPENROUTER_API_KEY, 500);
+      }], OPENROUTER_API_KEY, 2000);
       if (!text) {
         return new Response(JSON.stringify({ error: quota ? QUOTA_MSG : "Transcription indisponible." }), {
           status: quota ? 429 : 502, headers: { ...corsHeaders, "Content-Type": "application/json" },
