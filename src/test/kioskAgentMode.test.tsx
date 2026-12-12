@@ -18,6 +18,7 @@ vi.mock('../utils/kioskService', () => ({
     agentProductInfo: vi.fn(),
     agentSubmit: vi.fn(),
     imageUrl: vi.fn(() => null),
+    productImages: vi.fn(async () => []),
   },
 }));
 

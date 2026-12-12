@@ -316,6 +316,21 @@ export class KioskService {
     });
   }
 
+  /**
+   * Every image of a product, main image first. Falls back to the main image
+   * alone when the kiosk function has not been redeployed with this action.
+   */
+  static async productImages(token: string, barcode: string, main: string | null): Promise<string[]> {
+    const fallback = main && kioskHasImage(main) ? [main] : [];
+    try {
+      const result = await invoke<{ images?: unknown }>({ action: 'public_product_images', token, barcode });
+      const images = Array.isArray(result?.images) ? result.images.filter((image): image is string => typeof image === 'string' && kioskHasImage(image)) : [];
+      return images.length ? images : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
   static async submit(token: string, customer: {
     name: string;
     phone: string;

@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ImageViewer } from '../../components/ImageViewer';
 import { ProductImg } from '../../components/ProductImg';
 import { Check, Maximize2, Minus, Plus, SlidersHorizontal, Star, Trash2, X } from 'lucide-react';
@@ -155,13 +155,19 @@ export function ProductCard({ product, quantity, showPrice, showAvailability, pl
   );
 }
 
-export function ProductDialog({ product, quantity, showPrice, showAvailability, placeholderLogo, t, accent, extra, onClose, onZoom, onChange }: {
+export function ProductDialog({ product, quantity, showPrice, showAvailability, placeholderLogo, t, accent, extra, images, onClose, onZoom, onChange }: {
   product: KioskProduct; quantity: number; showPrice: boolean; showAvailability: boolean; placeholderLogo?: string | null;
-  t: KioskCopy; accent: string; onClose: () => void; onZoom: () => void; onChange: (delta: number) => void;
+  t: KioskCopy; accent: string; onClose: () => void; onZoom: (image?: string | null) => void; onChange: (delta: number) => void;
   /** Staff-only details under the price (sales mode). */
   extra?: ReactNode;
+  /** Every image of the product, main image first (extra views as thumbnails). */
+  images?: string[];
 }) {
-  const hasImage = !!KioskService.imageUrl(product.image);
+  const [shown, setShown] = useState<string | null>(null);
+  useEffect(() => { setShown(null); }, [product.barcode]);
+  const gallery = images && images.length ? images : [];
+  const image = shown && gallery.includes(shown) ? shown : product.image;
+  const hasImage = !!KioskService.imageUrl(image);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -179,9 +185,19 @@ export function ProductDialog({ product, quantity, showPrice, showAvailability, 
           {/* On a vertical screen the 4:5 frame is sized by height so the details stay in view. */}
           <div className={`relative w-full portrait:mx-auto portrait:max-w-full ${hasImage ? 'portrait:w-[36.8vh]' : 'portrait:w-[24vh]'}`}>
             {hasImage
-              ? <button onClick={onZoom} aria-label={t.zoom} className="block w-full"><ProductImage image={product.image} name={product.name} placeholderLogo={placeholderLogo} size="full" eager /></button>
-              : <ProductImage image={product.image} name={product.name} placeholderLogo={placeholderLogo} />}
+              ? <button onClick={() => onZoom(image)} aria-label={t.zoom} className="block w-full"><ProductImage key={image || ''} image={image} name={product.name} placeholderLogo={placeholderLogo} size="full" eager /></button>
+              : <ProductImage image={image} name={product.name} placeholderLogo={placeholderLogo} />}
             {hasImage && <span className="pointer-events-none absolute end-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/95 text-slate-700 shadow-md"><Maximize2 className="h-5 w-5" /></span>}
+            {gallery.length > 1 && (
+              <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label={product.name}>
+                {gallery.map((entry, index) => (
+                  <button key={entry} onClick={() => setShown(entry)} aria-label={`${product.name} ${index + 1}`} aria-pressed={entry === image}
+                    className={`h-16 w-14 shrink-0 overflow-hidden rounded-xl border-2 bg-white ${entry === image ? 'border-slate-900' : 'border-slate-200'}`}>
+                    <ProductImg image={entry} alt="" className="h-full w-full object-contain" />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <div className="flex flex-col">
             <h2 className="text-2xl font-black leading-tight md:text-3xl">{product.name}</h2>

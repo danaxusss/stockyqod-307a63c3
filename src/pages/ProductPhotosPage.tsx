@@ -13,7 +13,9 @@ import {
   analyzeProductImageFiles,
   PRODUCT_IMAGE_BATCH_LIMIT,
   type ProductImageBatchAnalysis,
-  removeStoredProductImages,
+  deleteProductPhoto,
+  removeProductImage,
+  setMainProductImage,
   uploadPrimaryProductImage,
 } from '../utils/productImages';
 import { ProductImg } from '../components/ProductImg';
@@ -166,17 +168,14 @@ export default function ProductPhotosPage() {
     if (!canDeletePhotos) return;
     if (!confirm(`Supprimer "${photo.title || photo.file_name}" ?`)) return;
     try {
-      await removeStoredProductImages([photo.storage_path]);
-      await (supabase as any).from('products').update({ image: null }).eq('image', photo.storage_path);
-      await (supabase as any).from('product_photo_products').delete().eq('photo_id', photo.id);
-      const { error } = await (supabase as any).from('product_photos').delete().eq('id', photo.id);
-      if (error) throw error;
+      await deleteProductPhoto(photo);
       showToast({ type: 'success', message: 'Photo supprimée' });
       if (lightbox?.id === photo.id) setLightbox(null);
       setSelected(prev => { const s = new Set(prev); s.delete(photo.id); return s; });
       await Promise.allSettled([fetchPhotos(), syncData(true)]);
-    } catch {
-      showToast({ type: 'error', message: 'Erreur lors de la suppression' });
+    } catch (error) {
+      console.error('Photo delete failed:', error);
+      showToast({ type: 'error', message: `Erreur lors de la suppression : ${error instanceof Error ? error.message : (error as { message?: string })?.message || 'inconnue'}` });
     }
   };
 
@@ -229,13 +228,9 @@ export default function ProductPhotosPage() {
     let ok = 0, fail = 0;
     for (const photo of toDelete) {
       try {
-        await removeStoredProductImages([photo.storage_path]);
-        await (supabase as any).from('products').update({ image: null }).eq('image', photo.storage_path);
-        await (supabase as any).from('product_photo_products').delete().eq('photo_id', photo.id);
-        const { error } = await (supabase as any).from('product_photos').delete().eq('id', photo.id);
-        if (error) throw error;
+        await deleteProductPhoto(photo);
         ok++;
-      } catch { fail++; }
+      } catch (error) { console.error('Photo delete failed:', error); fail++; }
     }
     setSelected(new Set());
     if (lightbox && selected.has(lightbox.id)) setLightbox(null);
@@ -303,6 +298,10 @@ export default function ProductPhotosPage() {
         .map(p => ({ photo_id: linkModal.id, barcode: p.barcode, product_name: p.name }));
       const { error } = await (supabase as any).from('product_photo_products').insert(toInsert);
       if (error) throw error;
+      // A product without an image gets this one as its main image.
+      const withoutImage = linkResults.filter(p => pendingLinks.has(p.barcode) && !(p.image || '').trim());
+      for (const p of withoutImage) await setMainProductImage(p.barcode, linkModal.storage_path);
+      if (withoutImage.length) syncData(true);
       const newLinks = toInsert.map(r => ({ barcode: r.barcode, product_name: r.product_name }));
       setLinkModal(prev => prev ? {
         ...prev,
@@ -321,14 +320,17 @@ export default function ProductPhotosPage() {
   const unlinkProduct = async (barcode: string) => {
     if (!linkModal) return;
     try {
-      await (supabase as any).from('product_photo_products').delete().eq('photo_id', linkModal.id).eq('barcode', barcode);
+      // A product that showed this photo as its main image falls back to its next one.
+      const currentMain = state.products.find(p => p.barcode === barcode)?.image ?? null;
+      await removeProductImage({ barcode, image: linkModal.storage_path, photoId: linkModal.id, currentMain, keepPhoto: true });
       setLinkModal(prev => prev ? {
         ...prev,
         product_photo_products: (prev.product_photo_products || []).filter(pp => pp.barcode !== barcode),
       } : null);
       showToast({ type: 'success', message: 'Lien supprimé' });
-      fetchPhotos();
-    } catch {
+      await Promise.allSettled([fetchPhotos(), syncData(true)]);
+    } catch (error) {
+      console.error('Unlink failed:', error);
       showToast({ type: 'error', message: 'Erreur' });
     }
   };

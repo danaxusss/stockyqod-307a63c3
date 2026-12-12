@@ -183,6 +183,18 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
   const [cart, setCart] = useState<Record<string, CartLine>>(saved?.cart || {});
   const [selectedProduct, setSelectedProduct] = useState<KioskProduct | null>(null);
   const [zoomProduct, setZoomProduct] = useState<KioskProduct | null>(null);
+  // Extra images of the open product (main image first), loaded on open.
+  const [productImages, setProductImages] = useState<Record<string, string[]>>({});
+  const selectedBarcode = selectedProduct?.barcode;
+  const selectedImage = selectedProduct?.image ?? null;
+  useEffect(() => {
+    if (!selectedBarcode || !token || productImages[selectedBarcode]) return;
+    let cancelled = false;
+    KioskService.productImages(token, selectedBarcode, selectedImage).then(images => {
+      if (!cancelled) setProductImages(current => ({ ...current, [selectedBarcode]: images }));
+    });
+    return () => { cancelled = true; };
+  }, [selectedBarcode, selectedImage, token, productImages]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [resetSecondsLeft, setResetSecondsLeft] = useState(0);
   // Two-column review only on a wide landscape screen; vertical screens get
@@ -1016,7 +1028,7 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
       )}
 
       {selectedProduct && <ProductDialog product={priced(selectedProduct)} quantity={cart[selectedProduct.barcode]?.quantity || 0} showPrice={showPrices} showAvailability={!agentMode && profile.show_availability}
-        extra={agentMode ? <AgentProductLine info={agentInfo[selectedProduct.barcode]} compact /> : undefined} placeholderLogo={profile.logo_url} t={t} accent={accent} onClose={() => setSelectedProduct(null)} onZoom={() => setZoomProduct(selectedProduct)} onChange={delta => changeQuantity(selectedProduct, delta)} />}
+        extra={agentMode ? <AgentProductLine info={agentInfo[selectedProduct.barcode]} compact /> : undefined} placeholderLogo={profile.logo_url} t={t} accent={accent} onClose={() => setSelectedProduct(null)} images={productImages[selectedProduct.barcode]} onZoom={image => setZoomProduct({ ...selectedProduct, image: image ?? selectedProduct.image })} onChange={delta => changeQuantity(selectedProduct, delta)} />}
 
       {zoomProduct && <KioskImageViewer product={zoomProduct} t={t} onClose={() => setZoomProduct(null)} />}
 

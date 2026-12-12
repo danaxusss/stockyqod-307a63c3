@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ImageFinderPage from '../pages/ImageFinderPage';
 import { ImageSearchNotConfiguredError, ImageSearchService } from '../utils/imageSearchService';
-import { uploadPrimaryProductImage } from '../utils/productImages';
+import { addProductImage } from '../utils/productImages';
 import {
   barcodeQuery, base64ToFile, buildImageQuery, imageQueue, pastedImageUrl,
 } from '../utils/imageSearch';
@@ -24,7 +24,7 @@ vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ companyId: 'company-1', c
 vi.mock('../hooks/useUserAuth', () => ({ useUserAuth: () => ({ authenticatedUser: null }) }));
 vi.mock('../utils/productImages', async importOriginal => ({
   ...(await importOriginal<typeof import('../utils/productImages')>()),
-  uploadPrimaryProductImage: vi.fn(),
+  addProductImage: vi.fn(),
 }));
 vi.mock('../utils/imageSearchService', () => ({
   ImageSearchNotConfiguredError: class ImageSearchNotConfiguredError extends Error {},
@@ -33,7 +33,7 @@ vi.mock('../utils/imageSearchService', () => ({
 
 const search = vi.mocked(ImageSearchService.search);
 const fetchImage = vi.mocked(ImageSearchService.fetchImage);
-const upload = vi.mocked(uploadPrimaryProductImage);
+const upload = vi.mocked(addProductImage);
 
 const RESULT = {
   url: 'https://shop.example/drill.jpg', thumbnail: 'https://thumbs.example/drill.jpg',
@@ -98,7 +98,7 @@ describe('ImageFinderPage', () => {
 
     await waitFor(() => expect(upload).toHaveBeenCalledWith(expect.objectContaining({
       product: expect.objectContaining({ barcode: '611000000001' }),
-      file, companyId: 'company-1', replaceExisting: false,
+      file, companyId: 'company-1', makeMain: true,
     })));
     expect(fetchImage).toHaveBeenCalledWith(RESULT.url, '611000000001', RESULT.page);
     // Next product without an image (the hammer already has one).

@@ -258,7 +258,7 @@ serve(async (req) => {
     if (!action) return json(req, { error: "action is required" }, 400);
 
     // ── Public tablet endpoints ─────────────────────────────────────────────
-    if (action === "public_profile" || action === "public_catalog" || action === "public_brands" || action === "public_submit") {
+    if (action === "public_profile" || action === "public_catalog" || action === "public_brands" || action === "public_product_images" || action === "public_submit") {
       const token = text(body.token, 80);
       if (!UUID_RE.test(token)) return json(req, { error: "Kiosk unavailable" }, 404);
 
@@ -345,6 +345,27 @@ serve(async (req) => {
             .filter(row => row.subcategory)
             .map(row => ({ kiosk_category: row.kiosk_category, name: row.subcategory, count: Number(row.product_count) || 0 })),
         });
+      }
+
+      if (action === "public_product_images") {
+        // Every image of one product, main image (products.image) first: the
+        // product dialog shows the others as extra views.
+        const barcode = text(body.barcode, 120);
+        if (!barcode) return json(req, { images: [] });
+        const [productResult, linksResult] = await Promise.all([
+          supabase.from("products").select("image").eq("barcode", barcode).maybeSingle(),
+          supabase.from("product_photo_products").select("photo:product_photos(storage_path, created_at)").eq("barcode", barcode).limit(30),
+        ]);
+        if (productResult.error) throw productResult.error;
+        if (linksResult.error) throw linksResult.error;
+        const main = typeof productResult.data?.image === "string" ? productResult.data.image.trim() : "";
+        const photos = ((linksResult.data || []) as Array<{ photo: { storage_path: string; created_at: string | null } | null }>)
+          .map(row => row.photo)
+          .filter((photo): photo is { storage_path: string; created_at: string | null } => !!photo?.storage_path)
+          .sort((a, b) => (a.created_at || "").localeCompare(b.created_at || ""))
+          .map(photo => photo.storage_path);
+        const images = Array.from(new Set([...(main ? [main] : []), ...photos]));
+        return json(req, { images });
       }
 
       if (action === "public_catalog") {

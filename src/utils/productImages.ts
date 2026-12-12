@@ -176,7 +176,9 @@ async function uploadThumbnail(storagePath: string, photo: Blob) {
 /** Remove photos and their thumbnails from storage. */
 export async function removeStoredProductImages(paths: string[]) {
   const all = paths.flatMap(path => (wantsThumb(path) ? [path, thumbPathFor(path)] : [path]));
-  if (all.length) await supabase.storage.from('product-photos').remove(all);
+  if (!all.length) return;
+  const { error } = await supabase.storage.from('product-photos').remove(all);
+  if (error) throw error;
 }
 
 async function removeUploadedImage(photoId: string, storagePath: string) {
@@ -280,4 +282,217 @@ export async function loadCurrentProductImages(barcodes: string[]): Promise<Map<
     for (const row of data || []) images.set(row.barcode, row.image || null);
   }
   return images;
+}
+
+// ── Product galleries ────────────────────────────────────────────────────────
+// A product can have several images: every photo linked to it in
+// product_photo_products, plus products.image. products.image is the MAIN
+// image, the one shown everywhere a single picture is shown (lists, catalogue,
+// quotes, both kiosks). The others are extra views.
+
+export type ProductGalleryPhoto = {
+  id: string;
+  storage_path: string;
+  title?: string | null;
+  file_name?: string | null;
+  created_at?: string | null;
+};
+
+export type ProductGalleryImage = {
+  /** products.image value: storage path, or bundled catalogue file name. */
+  image: string;
+  /** product_photos row, when there is one (bundled files have none). */
+  photoId: string | null;
+  isMain: boolean;
+  title: string;
+};
+
+/** The main image first, then the other photos, oldest first, without duplicates. */
+export function buildProductGallery(main: string | null | undefined, photos: ProductGalleryPhoto[]): ProductGalleryImage[] {
+  const mainImage = main && main.trim() ? main.trim() : null;
+  const sorted = [...photos].sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
+  const gallery: ProductGalleryImage[] = [];
+  const seen = new Set<string>();
+  if (mainImage) {
+    const photo = sorted.find(p => p.storage_path === mainImage);
+    gallery.push({ image: mainImage, photoId: photo?.id || null, isMain: true, title: photo?.title || photo?.file_name || '' });
+    seen.add(mainImage);
+  }
+  for (const photo of sorted) {
+    if (!photo.storage_path || seen.has(photo.storage_path)) continue;
+    seen.add(photo.storage_path);
+    gallery.push({ image: photo.storage_path, photoId: photo.id, isMain: false, title: photo.title || photo.file_name || '' });
+  }
+  return gallery;
+}
+
+async function linkedPhotos(barcode: string): Promise<ProductGalleryPhoto[]> {
+  const { data: links, error: linkError } = await supabase
+    .from('product_photo_products')
+    .select('photo_id')
+    .eq('barcode', barcode);
+  if (linkError) throw linkError;
+  const ids = (links || []).map((link: { photo_id: string }) => link.photo_id);
+  if (!ids.length) return [];
+  const { data, error } = await supabase
+    .from('product_photos')
+    .select('id, storage_path, title, file_name, created_at')
+    .in('id', ids);
+  if (error) throw error;
+  return (data || []) as ProductGalleryPhoto[];
+}
+
+export async function loadProductGallery(barcode: string, main: string | null | undefined): Promise<ProductGalleryImage[]> {
+  return buildProductGallery(main, await linkedPhotos(barcode));
+}
+
+/** Make `image` the product's main image (it must already be in its gallery). */
+export async function setMainProductImage(barcode: string, image: string | null) {
+  const { data, error } = await supabase
+    .from('products')
+    .update({ image })
+    .eq('barcode', barcode)
+    .select('barcode')
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error(`Produit ${barcode} introuvable dans Stocky`);
+}
+
+/**
+ * Add an image to a product's gallery. It becomes the main image when asked,
+ * or when the product has none yet. Returns the storage path.
+ */
+export async function addProductImage(args: {
+  product: Pick<Product, 'barcode' | 'name' | 'image'>;
+  file: File;
+  companyId: string;
+  createdBy?: string | null;
+  makeMain?: boolean;
+}): Promise<string> {
+  const { product, file, companyId, createdBy, makeMain = false } = args;
+  if (!companyId) throw new Error('Aucune société associée');
+  if (!isSupportedProductImage(file.name)) throw new Error('Format d\'image non reconnu (JPG, PNG, WEBP, GIF, BMP, SVG, AVIF… acceptés)');
+  if (file.size > PRODUCT_IMAGE_MAX_BYTES) throw new Error('Image trop volumineuse (maximum 10 Mo)');
+
+  const compressed = await compressProductImage(file);
+  const photoId = crypto.randomUUID();
+  const storagePath = `${companyId}/primary/${storageSafeCode(product.barcode)}-${Date.now()}-${photoId.slice(0, 8)}.jpg`;
+
+  const { error: uploadError } = await supabase.storage
+    .from('product-photos')
+    .upload(storagePath, compressed, { upsert: false, contentType: 'image/jpeg', cacheControl: PRODUCT_IMAGE_CACHE_SECONDS });
+  if (uploadError) throw uploadError;
+  await uploadThumbnail(storagePath, compressed);
+
+  try {
+    const { error: photoError } = await supabase.from('product_photos').insert({
+      id: photoId,
+      company_id: companyId,
+      title: product.name || product.barcode,
+      storage_path: storagePath,
+      file_name: compressed.name,
+      file_size: compressed.size,
+      created_by: createdBy || null,
+    });
+    if (photoError) throw photoError;
+    const { error: linkError } = await supabase.from('product_photo_products').insert({
+      photo_id: photoId,
+      barcode: product.barcode,
+      product_name: product.name || product.barcode,
+    });
+    if (linkError) throw linkError;
+    if (makeMain || !product.image) await setMainProductImage(product.barcode, storagePath);
+  } catch (error) {
+    await removeUploadedImage(photoId, storagePath).catch(() => undefined);
+    throw error;
+  }
+  return storagePath;
+}
+
+/**
+ * The image that should replace `removed` as a product's main image: the
+ * oldest other photo linked to it, or none.
+ */
+async function nextMainImage(barcode: string, removed: string): Promise<string | null> {
+  const others = buildProductGallery(null, await linkedPhotos(barcode)).filter(entry => entry.image !== removed);
+  return others[0]?.image || null;
+}
+
+/** Delete a photo's row and file when no product links to it or shows it any more. */
+async function deletePhotoIfUnused(photoId: string | null, image: string) {
+  if (photoId) {
+    const { count, error } = await supabase
+      .from('product_photo_products')
+      .select('id', { count: 'exact', head: true })
+      .eq('photo_id', photoId);
+    if (error) throw error;
+    if ((count || 0) > 0) return;
+  }
+  if (image.includes('/')) {
+    const { count, error } = await supabase
+      .from('products')
+      .select('barcode', { count: 'exact', head: true })
+      .eq('image', image);
+    if (error) throw error;
+    if ((count || 0) > 0) return;
+  }
+  if (photoId) {
+    const { error } = await supabase.from('product_photos').delete().eq('id', photoId);
+    if (error) throw error;
+  }
+  // Bundled catalogue files ship with the site: there is nothing to delete.
+  if (image.includes('/')) await removeStoredProductImages([image]);
+}
+
+/**
+ * Take an image out of a product's gallery. When it was the main image, the
+ * next image of the gallery becomes the main one. The photo itself is deleted
+ * only when no other product uses it. Returns the product's main image after.
+ */
+export async function removeProductImage(args: {
+  barcode: string;
+  image: string;
+  photoId: string | null;
+  currentMain: string | null | undefined;
+  /** Keep the photo in the library even when nothing uses it any more. */
+  keepPhoto?: boolean;
+}): Promise<string | null> {
+  const { barcode, image, photoId, keepPhoto = false } = args;
+  const currentMain = args.currentMain && args.currentMain.trim() ? args.currentMain.trim() : null;
+  let main = currentMain;
+
+  if (photoId) {
+    const { error } = await supabase.from('product_photo_products').delete().eq('photo_id', photoId).eq('barcode', barcode);
+    if (error) throw error;
+  }
+  if (currentMain === image) {
+    main = await nextMainImage(barcode, image);
+    await setMainProductImage(barcode, main);
+  }
+  if (!keepPhoto) await deletePhotoIfUnused(photoId, image);
+  return main;
+}
+
+/**
+ * Delete a photo from the photo library: every product that showed it as its
+ * main image falls back to its next image (or none), then the links, the row
+ * and the file go.
+ */
+export async function deleteProductPhoto(photo: { id: string; storage_path: string }) {
+  const { data: users, error: usersError } = await supabase
+    .from('products')
+    .select('barcode')
+    .eq('image', photo.storage_path);
+  if (usersError) throw usersError;
+
+  const { error: linkError } = await supabase.from('product_photo_products').delete().eq('photo_id', photo.id);
+  if (linkError) throw linkError;
+
+  for (const { barcode } of (users || []) as { barcode: string }[]) {
+    await setMainProductImage(barcode, await nextMainImage(barcode, photo.storage_path));
+  }
+
+  const { error } = await supabase.from('product_photos').delete().eq('id', photo.id);
+  if (error) throw error;
+  await removeStoredProductImages([photo.storage_path]);
 }
