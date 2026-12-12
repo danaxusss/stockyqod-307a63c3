@@ -84,6 +84,9 @@ export function computeAccess(f: AccessFlags): Access {
 
 export interface NavItem { to: string; label: string; }
 
+/** The kiosk in sales mode (staff with a client on a tablet or phone). */
+export const KIOSK_AGENT_PATH = '/kiosk-agent';
+
 /** The inventory valued at a date, in quantity and value. */
 export const STOCK_VALUATION_PATH = '/inventaire/stock-comptable';
 /** Supplier invoices and their reports (Documents menu, or Comptabilité for accountants). */
@@ -109,6 +112,7 @@ export function buildModules(a: Access): NavModule[] {
       prefixes: ['/quote-cart', '/quotes-history', '/clients', '/products', '/product/', '/catalogue', '/sheets', '/photos', '/search', '/kiosk-admin'],
       items: [
         ...(a.quotes ? [{ to: '/quotes-history', label: 'Devis' }, { to: '/quote-cart', label: 'Nouveau devis' }] : []),
+        ...(a.kioskRequests ? [{ to: KIOSK_AGENT_PATH, label: 'Kiosque vendeur' }] : []),
         { to: '/clients', label: 'Clients' },
         { to: '/products', label: 'Produits' },
         { to: '/catalogue', label: 'Catalogue' },

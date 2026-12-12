@@ -172,6 +172,72 @@ function publicProfile(row: Record<string, unknown>) {
   };
 }
 
+type Submission = {
+  name: string;
+  phone: string;
+  email: string;
+  note: string;
+  deferContact: boolean;
+  items: Array<{ barcode: string; quantity: number }>;
+};
+
+/** Customer details and products of a kiosk request, checked like the database does. */
+function parseSubmission(body: Record<string, unknown>, kiosk: Record<string, unknown>): Submission | { error: string } {
+  const customer = (body.customer || {}) as Record<string, unknown>;
+  const name = text(customer.name, 120);
+  const phone = text(customer.phone, 40);
+  const email = text(customer.email, 160);
+  const note = text(customer.note, 500);
+  const deferContact = body.defer_contact === true;
+  if (deferContact && kiosk.allow_deferred_contact === false) return { error: "Name and phone are required" };
+  if (!deferContact) {
+    if (name.length < 2 || !phone) return { error: "Name and phone are required" };
+    if (!isValidPhone(phone)) return { error: "Invalid phone number" };
+    if (kiosk.require_email === true && !email) return { error: "Email is required" };
+    if (email && !isValidEmail(email)) return { error: "Invalid email address" };
+  }
+  if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 100) {
+    return { error: "A request must contain 1 to 100 products" };
+  }
+  const items = body.items.map((item: Record<string, unknown>) => ({
+    barcode: text(item?.barcode, 200),
+    quantity: Math.floor(Number(item?.quantity)),
+  }));
+  if (items.some(item => !item.barcode || item.quantity < 1 || item.quantity > 999)) {
+    return { error: "Invalid product quantity" };
+  }
+  return { name, phone, email, note, deferContact, items };
+}
+
+// deno-lint-ignore no-explicit-any
+async function createRequest(supabase: any, profileId: string, s: Submission): Promise<{ request_id: string; request_number: string }> {
+  const { data, error } = await supabase.rpc("create_kiosk_request", {
+    p_profile_id: profileId,
+    p_customer_name: s.deferContact ? "" : s.name,
+    p_customer_phone: s.deferContact ? "" : s.phone,
+    p_customer_email: s.deferContact ? null : s.email || null,
+    p_customer_note: s.note || null,
+    p_items: s.items,
+    p_contact_details_pending: s.deferContact,
+  });
+  if (error) throw error;
+  return Array.isArray(data) ? data[0] : data;
+}
+
+/** Total of a product's stock_levels ({ depot: quantity }). */
+function totalStock(levels: unknown): number {
+  if (!levels || typeof levels !== "object") return 0;
+  return Object.values(levels as Record<string, unknown>).reduce<number>((sum, value) => {
+    const n = Number(value);
+    return Number.isFinite(n) ? sum + n : sum;
+  }, 0);
+}
+
+/** Sales mode of the kiosk: staff who make quotes, or review a company's requests. */
+function canUseAgentMode(user: StaffUser): boolean {
+  return !!user.can_create_quote || isCompanyReviewer(user);
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders(req) });
   if (req.method !== "POST") return json(req, { error: "POST required" }, 405);
@@ -311,53 +377,11 @@ serve(async (req) => {
         });
       }
 
-      const customer = body.customer || {};
-      const customerName = text(customer.name, 120);
-      const customerPhone = text(customer.phone, 40);
-      const customerEmail = text(customer.email, 160);
-      const customerNote = text(customer.note, 500);
-      const deferContact = body.defer_contact === true;
-      if (deferContact && kiosk.allow_deferred_contact === false) {
-        return json(req, { error: "Name and phone are required" }, 400);
-      }
-      if (!deferContact) {
-        if (customerName.length < 2 || !customerPhone) {
-          return json(req, { error: "Name and phone are required" }, 400);
-        }
-        if (!isValidPhone(customerPhone)) {
-          return json(req, { error: "Invalid phone number" }, 400);
-        }
-        if (kiosk.require_email === true && !customerEmail) {
-          return json(req, { error: "Email is required" }, 400);
-        }
-        if (customerEmail && !isValidEmail(customerEmail)) {
-          return json(req, { error: "Invalid email address" }, 400);
-        }
-      }
-      if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 100) {
-        return json(req, { error: "A request must contain 1 to 100 products" }, 400);
-      }
-      const items = body.items.map((item: Record<string, unknown>) => ({
-        barcode: text(item?.barcode, 200),
-        quantity: Math.floor(Number(item?.quantity)),
-      }));
-      if (items.some((item: { barcode: string; quantity: number }) => !item.barcode || item.quantity < 1 || item.quantity > 999)) {
-        return json(req, { error: "Invalid product quantity" }, 400);
-      }
-      const { data, error } = await supabase.rpc("create_kiosk_request", {
-        p_profile_id: kiosk.id,
-        p_customer_name: deferContact ? "" : customerName,
-        p_customer_phone: deferContact ? "" : customerPhone,
-        p_customer_email: deferContact ? null : customerEmail || null,
-        p_customer_note: customerNote || null,
-        p_items: items,
-        p_contact_details_pending: deferContact,
-      });
-      if (error) throw error;
-      const created = Array.isArray(data) ? data[0] : data;
+      const parsed = parseSubmission(body, kiosk);
+      if ("error" in parsed) return json(req, { error: parsed.error }, 400);
+      const created = await createRequest(supabase, kiosk.id, parsed);
       return json(req, { success: true, request_id: created.request_id, request_number: created.request_number });
     }
-
     // ── Staff endpoints ────────────────────────────────────────────────────
     const live = await verifySessionLive(supabase, body.session_token);
     if (!live) {
@@ -404,6 +428,93 @@ serve(async (req) => {
           is_superadmin: staff.is_superadmin,
         },
       });
+    }
+
+    // ── Sales mode (staff using the kiosk with a client) ───────────────────
+    if (action === "agent_product_info") {
+      if (!canUseAgentMode(staff)) return json(req, { error: "Quote access required" }, 403);
+      const barcodes = stringArray(body.barcodes, 100);
+      if (!barcodes.length) return json(req, { products: [] });
+      const { data, error } = await supabase.from("products")
+        .select("barcode, price, reseller_price, stock_levels")
+        .in("barcode", barcodes);
+      if (error) throw error;
+      return json(req, {
+        products: (data || []).map((row: Record<string, unknown>) => ({
+          barcode: row.barcode,
+          retail_price: Number(row.price) || 0,
+          reseller_price: Number(row.reseller_price) || 0,
+          stock: totalStock(row.stock_levels),
+        })),
+      });
+    }
+
+    if (action === "agent_submit") {
+      if (!canUseAgentMode(staff)) return json(req, { error: "Quote access required" }, 403);
+      const token = text(body.token, 80);
+      if (!UUID_RE.test(token)) return json(req, { error: "Kiosk unavailable" }, 404);
+      const { data: profile, error: profileError } = await supabase.from("kiosk_profiles")
+        .select("*").eq("public_token", token).eq("enabled", true).maybeSingle();
+      if (profileError) throw profileError;
+      if (!profile || !canUseCompany(staff, profile.company_id)) return json(req, { error: "Kiosk unavailable" }, 404);
+
+      const parsed = parseSubmission(body, profile);
+      if ("error" in parsed) return json(req, { error: parsed.error }, 400);
+      const convert = body.convert === true;
+      if (convert && parsed.deferContact) return json(req, { error: "Complete customer details before creating the quote" }, 400);
+
+      const clientId = text(body.client_id, 80);
+      let client: Record<string, unknown> | null = null;
+      if (clientId) {
+        if (!UUID_RE.test(clientId)) return json(req, { error: "Client not found" }, 404);
+        const { data, error } = await supabase.from("clients")
+          .select("id, full_name, phone_number, email, address, city, ice, client_code, is_individual")
+          .eq("id", clientId).maybeSingle();
+        if (error) throw error;
+        if (!data) return json(req, { error: "Client not found" }, 404);
+        client = data;
+      }
+
+      const created = await createRequest(supabase, profile.id, parsed);
+      // The request goes straight to the agent who took it, not the shared queue.
+      const clientLabel = client ? text(client.client_code, 40) || text(client.full_name, 120) : "";
+      const note = `Saisie par ${actorName} (mode vendeur)${clientLabel ? ` · Client ${clientLabel}` : ""}`;
+      const { error: assignError } = await supabase.from("kiosk_requests")
+        .update({ assigned_user_id: staff.id, status: "assigned", internal_notes: note })
+        .eq("id", created.request_id);
+      if (assignError) throw assignError;
+      await supabase.from("kiosk_request_events").insert({
+        request_id: created.request_id, event_type: "updated", actor_user_id: staff.id, actor_name: actorName,
+        details: { assigned_user_id: staff.id, agent_mode: true, ...(client ? { client_id: client.id } : {}) },
+      });
+
+      let quote: { quote_id: string; quote_number: string } | null = null;
+      if (convert) {
+        const { data, error } = await supabase.rpc("convert_kiosk_request", {
+          p_request_id: created.request_id,
+          p_actor_user_id: staff.id,
+          p_actor_name: actorName,
+        });
+        if (error) throw error;
+        quote = Array.isArray(data) ? data[0] : data;
+        // The chosen client's full card (address, ICE, code) on the quote.
+        if (client && quote?.quote_id) {
+          const { data: row } = await supabase.from("quotes").select("customer_info").eq("id", quote.quote_id).maybeSingle();
+          const info = (row?.customer_info || {}) as Record<string, unknown>;
+          await supabase.from("quotes").update({
+            customer_info: {
+              ...info,
+              address: client.address || info.address || "",
+              city: client.city || info.city || "",
+              ice: client.ice || "",
+              clientCode: client.client_code || undefined,
+              isIndividual: client.is_individual === true,
+              email: info.email || client.email || null,
+            },
+          }).eq("id", quote.quote_id);
+        }
+      }
+      return json(req, { success: true, request_id: created.request_id, request_number: created.request_number, quote });
     }
 
     if (action === "admin_company_options") {

@@ -214,6 +214,14 @@ export interface KioskRequestDetail extends KioskRequestSummary {
   }>;
 }
 
+/** What staff see on a product in the kiosk's sales mode. */
+export interface KioskAgentProductInfo {
+  barcode: string;
+  retail_price: number;
+  reseller_price: number;
+  stock: number;
+}
+
 export interface KioskAdminProduct {
   barcode: string;
   name: string;
@@ -306,6 +314,29 @@ export class KioskService {
     note?: string;
   }, items: Array<{ barcode: string; quantity: number }>, deferContact = false): Promise<{ request_id: string; request_number: string }> {
     return invoke({ action: 'public_submit', token, customer, items, defer_contact: deferContact });
+  }
+
+  /** Sales mode: stock and both prices of catalogue products, for staff only. */
+  static async agentProductInfo(barcodes: string[]): Promise<KioskAgentProductInfo[]> {
+    if (!barcodes.length) return [];
+    const data = await invoke<{ products: KioskAgentProductInfo[] }>({ action: 'agent_product_info', barcodes: barcodes.slice(0, 100) }, true);
+    return data.products || [];
+  }
+
+  /**
+   * Sales mode: send a request taken by a staff member with a client. It is
+   * assigned to them at once; with `convert`, it also becomes a quote.
+   */
+  static async agentSubmit(token: string, customer: { name: string; phone: string; email?: string; note?: string },
+    items: Array<{ barcode: string; quantity: number }>,
+    options: { deferContact?: boolean; clientId?: string | null; convert?: boolean } = {},
+  ): Promise<{ request_id: string; request_number: string; quote: { quote_id: string; quote_number: string } | null }> {
+    return invoke({
+      action: 'agent_submit', token, customer, items,
+      defer_contact: options.deferContact === true,
+      client_id: options.clientId || null,
+      convert: options.convert === true,
+    }, true);
   }
 
   static async adminBootstrap(): Promise<{

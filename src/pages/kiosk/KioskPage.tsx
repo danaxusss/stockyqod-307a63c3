@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import {
-  AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Expand, Languages, Loader2,
+  AlertTriangle, ArrowLeft, BadgeCheck, Check, FileText, History, ChevronDown, ChevronLeft, ChevronRight, Expand, Languages, Loader2,
   Package, RotateCcw, Search, ShoppingCart, Star, UserRound, WifiOff, X,
 } from 'lucide-react';
 import {
-  KioskRequestError, KioskService, type KioskCategory, type KioskLanguage, type KioskProduct, type KioskPublicProfile, type KioskSector,
+  KioskRequestError, KioskService, type KioskAgentProductInfo, type KioskCategory, type KioskLanguage, type KioskProduct, type KioskPublicProfile, type KioskSector,
 } from '../../utils/kioskService';
+import type { Client } from '../../utils/supabaseClients';
+import { AgentProductLine, ClientPicker, ProductRow, ViewToggle, type KioskView } from './KioskAgentParts';
 import { DEFAULT_KIOSK_ACCENT, isHexColor, readableTextOn } from '../../utils/kioskColors';
 import { sectorLabel } from '../../utils/sectorLabel';
 import { SHOWCASE_COPY } from '../../utils/kioskShowcase';
@@ -25,14 +27,33 @@ type Stage = 'welcome' | 'catalog' | 'review' | 'submitted';
 type CartLine = { product: KioskProduct; quantity: number };
 type FatalState = { kind: 'gone' | 'temporary'; message: string };
 type CustomerDetails = { name: string; phone: string; email: string; note: string };
+type PickedClient = Pick<Client, 'id' | 'full_name' | 'phone_number' | 'client_code'>;
 type SavedSession = {
   cart: Record<string, CartLine>;
+  client?: PickedClient | null;
   customer: CustomerDetails;
   deferContact: boolean;
   stage: Extract<Stage, 'welcome' | 'catalog' | 'review'>;
   language: KioskLanguage | null;
   expiresAt: number;
 };
+
+/**
+ * Sales mode: a signed-in staff member uses the kiosk with a client (see
+ * KioskAgentPage). No inactivity reset or showcase, stock and both prices on
+ * the products, a client picker, and the request goes to that staff member,
+ * or becomes a quote at once. The public kiosk is unchanged without it.
+ */
+export interface KioskAgentMode {
+  token: string;
+  userName: string;
+  onExit: () => void;
+  onOpenQuote: (quoteId: string) => void;
+  onOpenRequests: () => void;
+}
+// A selection in progress survives closing the app for a working day.
+const AGENT_SESSION_MS = 12 * 60 * 60_000;
+const VIEW_KEY = 'stocky-kiosk-agent-view';
 
 const EMPTY_CUSTOMER: CustomerDetails = { name: '', phone: '', email: '', note: '' };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -86,15 +107,17 @@ const scrollToY = (y: number) => window.scrollTo({ top: y });
 // An accidental reload (or the tablet browser discarding the tab) should not
 // lose a selection in progress. The copy lives in sessionStorage — this tab
 // only — and expires with the kiosk's inactivity timeout.
-const sessionKey = (token: string) => `stocky-kiosk-session:${token}`;
+// In sales mode it is kept on the device (localStorage), under its own key.
+const sessionKey = (token: string, agent: boolean) => `${agent ? 'stocky-kiosk-agent-session' : 'stocky-kiosk-session'}:${token}`;
+const sessionStore = (agent: boolean): Storage => (agent ? localStorage : sessionStorage);
 
-function readSavedSession(token: string): SavedSession | null {
+function readSavedSession(token: string, agent = false): SavedSession | null {
   try {
-    const raw = sessionStorage.getItem(sessionKey(token));
+    const raw = sessionStore(agent).getItem(sessionKey(token, agent));
     if (!raw) return null;
     const saved = JSON.parse(raw) as SavedSession;
     if (!saved || typeof saved.expiresAt !== 'number' || saved.expiresAt < Date.now()) {
-      sessionStorage.removeItem(sessionKey(token));
+      sessionStore(agent).removeItem(sessionKey(token, agent));
       return null;
     }
     return saved;
@@ -103,21 +126,32 @@ function readSavedSession(token: string): SavedSession | null {
   }
 }
 
-function writeSavedSession(token: string, session: SavedSession | null) {
+function writeSavedSession(token: string, session: SavedSession | null, agent = false) {
   try {
-    if (session) sessionStorage.setItem(sessionKey(token), JSON.stringify(session));
-    else sessionStorage.removeItem(sessionKey(token));
+    if (session) sessionStore(agent).setItem(sessionKey(token, agent), JSON.stringify(session));
+    else sessionStore(agent).removeItem(sessionKey(token, agent));
   } catch { /* storage full or disabled: the session simply is not kept */ }
 }
 
-export default function KioskPage() {
-  const { token = '' } = useParams();
-  const [saved] = useState(() => readSavedSession(token));
+function readView(): KioskView {
+  try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'; } catch { return 'grid'; }
+}
+
+export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
+  const params = useParams();
+  const token = agent?.token ?? params.token ?? '';
+  const agentMode = !!agent;
+  const [saved] = useState(() => readSavedSession(token, agentMode));
   const [profile, setProfile] = useState<KioskPublicProfile | null>(null);
   const [brands, setBrands] = useState<string[]>([]);
   const [sectors, setSectors] = useState<KioskSector[]>([]);
   const [featured, setFeatured] = useState<KioskProduct[]>([]);
-  const [stage, setStage] = useState<Stage>(saved?.stage || 'welcome');
+  // Sales mode skips the welcome screen: staff go straight to the products.
+  const [stage, setStage] = useState<Stage>(agentMode ? (saved?.stage === 'review' ? 'review' : 'catalog') : saved?.stage || 'welcome');
+  const [client, setClient] = useState<PickedClient | null>(saved?.client || null);
+  const [agentInfo, setAgentInfo] = useState<Record<string, KioskAgentProductInfo>>({});
+  const [view, setViewState] = useState<KioskView>(() => (agentMode ? readView() : 'grid'));
+  const setView = (value: KioskView) => { setViewState(value); try { localStorage.setItem(VIEW_KEY, value); } catch { /* not kept */ } };
   const [chosenLanguage, setChosenLanguage] = useState<KioskLanguage | null>(saved?.language || null);
   const [customer, setCustomer] = useState<CustomerDetails>(saved?.customer || EMPTY_CUSTOMER);
   const [deferContact, setDeferContact] = useState(saved?.deferContact || false);
@@ -155,7 +189,7 @@ export default function KioskPage() {
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState('');
   const [catalogReload, setCatalogReload] = useState(0);
-  const [submitting, setSubmitting] = useState(false);
+  const [submitting, setSubmitting] = useState<false | 'send' | 'quote'>(false);
   const [fatal, setFatal] = useState<FatalState | null>(null);
   const [requestNumber, setRequestNumber] = useState('');
   const [idleWarning, setIdleWarning] = useState(false);
@@ -168,7 +202,7 @@ export default function KioskPage() {
   const [kioskDevice] = useState(isKioskDevice);
   // A kiosk app added to an iPad home screen from this very page starts here:
   // this window is then the kiosk app (see kioskDeviceRedirect).
-  useEffect(() => { if (isAppLaunch()) markKioskAppWindow(token); }, [token]);
+  useEffect(() => { if (!agentMode && isAppLaunch()) markKioskAppWindow(token); }, [agentMode, token]);
   const [exitOpen, setExitOpen] = useState(false);
   const openExit = useCallback(() => setExitOpen(true), []);
   const closeExit = useCallback(() => setExitOpen(false), []);
@@ -196,7 +230,7 @@ export default function KioskPage() {
   const sessionDirty = cartLines.length > 0 || Object.values(customer).some(value => value.trim() !== '');
   const canDeferContact = profile?.allow_deferred_contact !== false;
   const deferring = canDeferContact && deferContact;
-  showcaseEnabled.current = profile?.showcase_enabled === true;
+  showcaseEnabled.current = !agentMode && profile?.showcase_enabled === true;
   const reviewUrl = profile?.google_review_url || null;
 
   const loadProfile = useCallback(async (quiet: boolean) => {
@@ -206,7 +240,7 @@ export default function KioskPage() {
       setProfile(data.profile);
       // Kiosk apps installed before the per-kiosk start address start on
       // /kiosk/app, which reopens this kiosk.
-      rememberKioskToken(token);
+      if (!agentMode) rememberKioskToken(token);
       setBrands(data.brands || []);
       setSectors(data.sectors || []);
       setBrandSeries(data.brand_series || {});
@@ -224,7 +258,7 @@ export default function KioskPage() {
     } finally {
       if (!quiet) setLoading(false);
     }
-  }, [token]);
+  }, [agentMode, token]);
 
   const clearIdleTimers = useCallback(() => {
     if (idleWarningTimer.current) clearTimeout(idleWarningTimer.current);
@@ -236,6 +270,7 @@ export default function KioskPage() {
     setCustomer(EMPTY_CUSTOMER);
     setDeferContact(false);
     setCart({});
+    setClient(null);
     setChosenLanguage(null);
     setFeaturedOnly(false);
     setSector(null);
@@ -260,15 +295,16 @@ export default function KioskPage() {
     setTotalProducts(0);
     loadedCatalogKey.current = null;
     catalogScroll.current = 0;
-    setStage('welcome');
+    setStage(agentMode ? 'catalog' : 'welcome');
     scrollToY(0);
     loadProfile(true);
-  }, [clearIdleTimers, loadProfile]);
+  }, [agentMode, clearIdleTimers, loadProfile]);
 
   const armIdleReset = useCallback(() => {
     clearIdleTimers();
     setIdleWarning(false);
-    if (!profile || stage === 'submitted') return;
+    // Staff with a client are never interrupted.
+    if (agentMode || !profile || stage === 'submitted') return;
     // The welcome screen is safe to leave alone only when nothing has been
     // entered yet; otherwise a customer who tapped back and walked away
     // would hand their selection to the next person.
@@ -280,7 +316,7 @@ export default function KioskPage() {
     idleResetTimer.current = setTimeout(resetSession, totalMs);
     const kept = readSavedSession(token);
     if (kept) writeSavedSession(token, { ...kept, expiresAt: idleDeadline.current });
-  }, [clearIdleTimers, profile, resetSession, sessionDirty, stage, token]);
+  }, [agentMode, clearIdleTimers, profile, resetSession, sessionDirty, stage, token]);
 
   useEffect(() => {
     if (!idleWarning) return;
@@ -292,13 +328,13 @@ export default function KioskPage() {
 
   useEffect(() => {
     if (!profile) return;
-    if (!sessionDirty || stage === 'submitted') { writeSavedSession(token, null); return; }
+    if (!sessionDirty || stage === 'submitted') { writeSavedSession(token, null, agentMode); return; }
     writeSavedSession(token, {
-      cart, customer, deferContact, language: chosenLanguage,
+      cart, customer, deferContact, language: chosenLanguage, client,
       stage: stage === 'review' || stage === 'catalog' ? stage : 'welcome',
-      expiresAt: Date.now() + profile.inactivity_timeout_seconds * 1000,
-    });
-  }, [cart, chosenLanguage, customer, deferContact, profile, sessionDirty, stage, token]);
+      expiresAt: Date.now() + (agentMode ? AGENT_SESSION_MS : profile.inactivity_timeout_seconds * 1000),
+    }, agentMode);
+  }, [agentMode, cart, chosenLanguage, client, customer, deferContact, profile, sessionDirty, stage, token]);
 
   useEffect(() => {
     const onOnline = () => setOnline(true);
@@ -314,7 +350,7 @@ export default function KioskPage() {
   // resumed) and stops as soon as it is turned off from the settings.
   useEffect(() => {
     if (!profile) return;
-    if (!profile.showcase_enabled) { setShowcase(false); return; }
+    if (!profile.showcase_enabled || agentMode) { setShowcase(false); return; }
     if (showcaseStarted.current) return;
     showcaseStarted.current = true;
     if (stage === 'welcome' && !sessionDirty) setShowcase(true);
@@ -324,7 +360,7 @@ export default function KioskPage() {
   // through a full reset: the language, search and filters picked by the
   // previous visitor must not greet the next one.
   const showcaseIdleSeconds = profile?.showcase_idle_seconds || 45;
-  const showcaseAllowed = profile?.showcase_enabled === true;
+  const showcaseAllowed = !agentMode && profile?.showcase_enabled === true;
   useEffect(() => {
     if (!showcaseAllowed || showcase || reviewOpen || stage !== 'welcome' || sessionDirty) return;
     let timer = setTimeout(resetSession, showcaseIdleSeconds * 1000);
@@ -419,7 +455,7 @@ export default function KioskPage() {
 
   const successSeconds = profile?.success_screen_seconds || 20;
   useEffect(() => {
-    if (stage !== 'submitted') return;
+    if (stage !== 'submitted' || agentMode) return;
     const deadline = Date.now() + successSeconds * 1000;
     const timer = setTimeout(resetSession, successSeconds * 1000);
     // Visible countdown, so the next customer knows the screen clears itself.
@@ -427,7 +463,36 @@ export default function KioskPage() {
     tick();
     const ticker = setInterval(tick, 1000);
     return () => { clearTimeout(timer); clearInterval(ticker); };
-  }, [successSeconds, resetSession, stage]);
+  }, [agentMode, successSeconds, resetSession, stage]);
+
+  // Sales mode: stock and both prices of the products on screen (and in the
+  // selection), fetched once per product.
+  const cartBarcodes = Object.keys(cart).join(',');
+  useEffect(() => {
+    if (!agentMode) return;
+    const missing = Array.from(new Set([...products.map(product => product.barcode), ...(cartBarcodes ? cartBarcodes.split(',') : [])]))
+      .filter(barcode => !agentInfo[barcode]);
+    if (!missing.length) return;
+    let cancelled = false;
+    KioskService.agentProductInfo(missing)
+      .then(rows => {
+        if (cancelled) return;
+        setAgentInfo(current => {
+          const next = { ...current };
+          rows.forEach(row => { next[row.barcode] = row; });
+          return next;
+        });
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [agentMode, products, cartBarcodes]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** A kiosk that hides prices still shows staff the retail price. */
+  const priced = (product: KioskProduct): KioskProduct => (
+    agentMode && product.price == null && agentInfo[product.barcode]
+      ? { ...product, price: agentInfo[product.barcode].retail_price }
+      : product
+  );
 
   const changeQuantity = (product: KioskProduct, delta: number) => {
     setCart(current => {
@@ -438,7 +503,7 @@ export default function KioskPage() {
         delete next[product.barcode];
         return next;
       }
-      return { ...current, [product.barcode]: { product, quantity } };
+      return { ...current, [product.barcode]: { product: priced(product), quantity } };
     });
   };
 
@@ -479,8 +544,12 @@ export default function KioskPage() {
     scrollToY(0);
   };
 
-  const submit = async () => {
+  const submit = async (convert = false) => {
     if (!cartLines.length || submitting) return;
+    if (convert && deferring) {
+      setFormError('Pour créer le devis, renseignez le nom et le téléphone du client.');
+      return;
+    }
     if (!deferring) {
       if (customer.name.trim().length < 2 || !customer.phone.trim()) {
         setFormError(t.required);
@@ -500,14 +569,26 @@ export default function KioskPage() {
       }
     }
     setFormError('');
-    setSubmitting(true);
+    setSubmitting(convert ? 'quote' : 'send');
     try {
       const submissionCustomer = deferring
         ? { name: '', phone: '', email: '', note: customer.note }
         : customer;
-      const result = await KioskService.submit(token, submissionCustomer, cartLines.map(line => ({
-        barcode: line.product.barcode, quantity: line.quantity,
-      })), deferring);
+      const items = cartLines.map(line => ({ barcode: line.product.barcode, quantity: line.quantity }));
+      if (agent) {
+        const result = await KioskService.agentSubmit(token, submissionCustomer, items, {
+          deferContact: deferring, clientId: deferring ? null : client?.id, convert,
+        });
+        if (result.quote?.quote_id) {
+          writeSavedSession(token, null, true);
+          agent.onOpenQuote(result.quote.quote_id);
+          return;
+        }
+        setRequestNumber(result.request_number);
+        setStage('submitted');
+        return;
+      }
+      const result = await KioskService.submit(token, submissionCustomer, items, deferring);
       setRequestNumber(result.request_number);
       setStage('submitted');
     } catch (error) {
@@ -541,14 +622,27 @@ export default function KioskPage() {
     );
   }
 
-  const sendButton = (
-    <button onClick={submit} disabled={!cartLines.length || submitting || !online} className="min-h-16 w-full rounded-2xl px-6 text-xl font-bold disabled:opacity-40 active:scale-[0.99]" style={{ backgroundColor: accent, color: onAccent }}>
+  const showPrices = agentMode || profile.show_prices;
+  const sendButton = agentMode ? (
+    <div className="grid gap-2 sm:grid-cols-2">
+      <button onClick={() => submit(true)} disabled={!cartLines.length || !!submitting || !online || deferring} className="min-h-16 w-full rounded-2xl px-4 text-lg font-bold disabled:opacity-40 active:scale-[0.99]" style={{ backgroundColor: accent, color: onAccent }}>
+        {submitting === 'quote' ? <Loader2 className="mx-auto h-7 w-7 animate-spin" /> : <><FileText className="inline h-5 w-5 me-2" />Créer le devis</>}
+      </button>
+      <button onClick={() => submit(false)} disabled={!cartLines.length || !!submitting || !online} className="min-h-16 w-full rounded-2xl border-2 border-slate-300 bg-white px-4 text-lg font-bold text-slate-800 disabled:opacity-40 active:scale-[0.99]">
+        {submitting === 'send' ? <Loader2 className="mx-auto h-7 w-7 animate-spin" /> : <><Check className="inline h-5 w-5 me-2" />Enregistrer la demande</>}
+      </button>
+    </div>
+  ) : (
+    <button onClick={() => submit()} disabled={!cartLines.length || !!submitting || !online} className="min-h-16 w-full rounded-2xl px-6 text-xl font-bold disabled:opacity-40 active:scale-[0.99]" style={{ backgroundColor: accent, color: onAccent }}>
       {submitting ? <Loader2 className="mx-auto h-7 w-7 animate-spin" /> : <><Check className="inline h-6 w-6 me-2" />{t.confirm}</>}
     </button>
   );
 
   const activeFilterCount = (sector ? 1 : 0) + (brand ? 1 : 0) + (series ? 1 : 0) + (onlyAvailable ? 1 : 0);
   const clearFilters = () => { selectCategory(null); setSector(null); chooseBrand(''); setOnlyAvailable(false); };
+  // "Clear all" under the header also empties the search.
+  const clearAll = () => { clearFilters(); setQuery(''); setDebouncedQuery(''); };
+  const categoryLabel = featuredOnly ? `★ ${t.featured}` : category ? t[category] : '';
   const sortOptions = KIOSK_SORTS.filter(value => profile.show_prices || !value.startsWith('price'));
   const sortLabel: Record<KioskSort, string> = {
     relevance: t.sortRelevance, price_asc: t.sortPriceAsc, price_desc: t.sortPriceDesc,
@@ -624,7 +718,9 @@ export default function KioskPage() {
               the other filters live in a panel so products fill the screen. */}
           <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
             <div className="mx-auto flex max-w-[1800px] items-center gap-2 px-3 pt-3 sm:gap-3">
-              <button onClick={() => setStage('welcome')} aria-label={t.home} className="h-14 w-14 shrink-0 rounded-2xl border-2 border-slate-200 bg-white flex items-center justify-center"><ArrowLeft className="h-6 w-6 rtl:rotate-180" /></button>
+              {agent
+                ? <button onClick={agent.onExit} aria-label="Quitter le mode vendeur" title="Retour à Stocky" className="h-14 w-14 shrink-0 rounded-2xl border-2 border-slate-200 bg-white flex items-center justify-center"><ArrowLeft className="h-6 w-6" /></button>
+                : <button onClick={() => setStage('welcome')} aria-label={t.home} className="h-14 w-14 shrink-0 rounded-2xl border-2 border-slate-200 bg-white flex items-center justify-center"><ArrowLeft className="h-6 w-6 rtl:rotate-180" /></button>}
               {profile.logo_url && <img src={profile.logo_url} alt="" className="hidden md:block h-10 w-24 object-contain" />}
               <div className="relative min-w-0 flex-1">
                 <Search className="absolute start-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
@@ -632,7 +728,9 @@ export default function KioskPage() {
                 {query && <button onClick={() => setQuery('')} aria-label={t.close} className="absolute end-2 top-1/2 h-10 w-10 -translate-y-1/2 flex items-center justify-center"><X className="h-5 w-5" /></button>}
               </div>
               <FiltersButton count={activeFilterCount} label={t.filters} onClick={() => setFiltersOpen(true)} />
-              <div className="hidden xl:block ps-2"><Steps current={0} t={t} accent={accent} onAccent={onAccent} /></div>
+              {agent
+                ? <span className="hidden lg:inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800"><BadgeCheck className="h-4 w-4" />Mode vendeur · {agent.userName}</span>
+                : <div className="hidden xl:block ps-2"><Steps current={0} t={t} accent={accent} onAccent={onAccent} /></div>}
             </div>
             {/* The product types scroll sideways; the brands button stays pinned
                 at the end, so it is never pushed off a portrait screen. */}
@@ -685,11 +783,13 @@ export default function KioskPage() {
           <main className="mx-auto max-w-[1800px] px-3 pt-3">
             <div className="mb-3 flex min-h-9 flex-wrap items-center gap-2">
               <p className="text-sm font-semibold text-slate-500">{totalProducts} {t.products}</p>
+              {debouncedQuery && <ActivePill label={`« ${debouncedQuery} »`} onRemove={() => { setQuery(''); setDebouncedQuery(''); }} removeLabel={t.remove} />}
+              {categoryLabel && <ActivePill label={categoryLabel} onRemove={() => selectCategory(null)} removeLabel={t.remove} />}
               {sector && <ActivePill label={sectorName(sector)} onRemove={() => setSector(null)} removeLabel={t.remove} />}
               {brand && !brandsOpen && <ActivePill label={brand} onRemove={() => chooseBrand('')} removeLabel={t.remove} />}
               {series && !brandsOpen && <ActivePill label={`${t.series} ${series}`} onRemove={() => setSeries(null)} removeLabel={t.remove} />}
               {onlyAvailable && <ActivePill label={t.availableOnly} onRemove={() => setOnlyAvailable(false)} removeLabel={t.remove} />}
-              {(category || featuredOnly || activeFilterCount > 0) && <button onClick={clearFilters} className="min-h-9 rounded-lg px-2 text-sm font-bold text-slate-500 underline-offset-2 active:bg-slate-100">{t.clearFilters}</button>}
+              {(category || featuredOnly || activeFilterCount > 0 || debouncedQuery) && <button onClick={clearAll} className="min-h-9 rounded-lg px-2 text-sm font-bold text-slate-500 underline-offset-2 active:bg-slate-100">{t.clearFilters}</button>}
               {catalogLoading && <Loader2 className="ms-auto h-5 w-5 animate-spin" style={{ color: accent }} />}
               <label className={`flex items-center gap-2 text-sm font-bold text-slate-500 ${catalogLoading ? '' : 'ms-auto'}`}>
                 <span className="hidden sm:inline">{t.sort}</span>
@@ -698,6 +798,7 @@ export default function KioskPage() {
                   {sortOptions.map(value => <option key={value} value={value}>{sortLabel[value]}</option>)}
                 </select>
               </label>
+              {agentMode && <ViewToggle view={view} onChange={setView} />}
             </div>
             {catalogError && (
               <div role="alert" className="mb-3 flex flex-col gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 text-amber-900 sm:flex-row sm:items-center sm:justify-between">
@@ -708,17 +809,36 @@ export default function KioskPage() {
             {!catalogLoading && !catalogError && products.length === 0 ? (
               <div className="rounded-3xl border-2 border-dashed border-slate-200 bg-white py-24 text-center"><Search className="mx-auto h-12 w-12 text-slate-300" /><p className="mt-4 text-xl font-semibold text-slate-500">{t.noProducts}</p></div>
             ) : (
-              <div data-testid="kiosk-grid" className={`grid gap-2 ${GRID_CLASSES[profile.grid_columns] || GRID_CLASSES[0]}`}>
-                {products.map((product, index) => (
-                  <ProductCard
-                    key={product.barcode} product={product} quantity={cart[product.barcode]?.quantity || 0}
-                    showPrice={profile.show_prices} showAvailability={profile.show_availability} placeholderLogo={profile.logo_url}
-                    t={t} accent={accent} eager={index < EAGER_CARDS}
-                    onOpen={() => setSelectedProduct(product)} onZoom={() => setZoomProduct(product)}
-                    onChange={delta => changeQuantity(product, delta)}
-                  />
-                ))}
-              </div>
+              agentMode && view === 'list' ? (
+                <div data-testid="kiosk-list" className="grid gap-2 lg:grid-cols-2">
+                  {products.map(item => {
+                    const product = priced(item);
+                    return (
+                      <ProductRow
+                        key={product.barcode} product={product} quantity={cart[product.barcode]?.quantity || 0}
+                        info={agentInfo[product.barcode]} placeholderLogo={profile.logo_url} t={t} accent={accent}
+                        onOpen={() => setSelectedProduct(product)} onChange={delta => changeQuantity(product, delta)}
+                      />
+                    );
+                  })}
+                </div>
+              ) : (
+                <div data-testid="kiosk-grid" className={`grid gap-2 ${GRID_CLASSES[profile.grid_columns] || GRID_CLASSES[0]}`}>
+                  {products.map((item, index) => {
+                    const product = priced(item);
+                    return (
+                      <ProductCard
+                        key={product.barcode} product={product} quantity={cart[product.barcode]?.quantity || 0}
+                        showPrice={showPrices} showAvailability={!agentMode && profile.show_availability} placeholderLogo={profile.logo_url}
+                        t={t} accent={accent} eager={index < EAGER_CARDS}
+                        extra={agentMode ? <AgentProductLine info={agentInfo[product.barcode]} /> : undefined}
+                        onOpen={() => setSelectedProduct(product)} onZoom={() => setZoomProduct(product)}
+                        onChange={delta => changeQuantity(product, delta)}
+                      />
+                    );
+                  })}
+                </div>
+              )
             )}
             {products.length < totalProducts && <button onClick={loadMore} disabled={catalogLoading} className="mx-auto mt-6 flex min-h-14 min-w-52 items-center justify-center rounded-2xl border-2 border-slate-300 bg-white px-8 text-lg font-bold disabled:opacity-50">{catalogLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : t.loadMore}</button>}
           </main>
@@ -752,7 +872,7 @@ export default function KioskPage() {
             </label>
           </FiltersPanel>
 
-          {cartQuantity > 0 && <button onClick={openReview} className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-50 mx-auto flex min-h-16 max-w-2xl items-center justify-between rounded-2xl px-5 shadow-2xl active:scale-[0.99]" style={{ backgroundColor: accent, color: onAccent }}><span className="flex items-center gap-3 text-lg font-bold"><span className="h-10 min-w-10 rounded-xl bg-white/20 px-2 flex items-center justify-center">{cartQuantity}</span><ShoppingCart className="h-6 w-6" />{t.cart}</span>{profile.show_prices && <strong className="text-lg tabular-nums">{fmt(cartTotal)} DH</strong>}</button>}
+          {cartQuantity > 0 && <button onClick={openReview} className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-50 mx-auto flex min-h-16 max-w-2xl items-center justify-between rounded-2xl px-5 shadow-2xl active:scale-[0.99]" style={{ backgroundColor: accent, color: onAccent }}><span className="flex items-center gap-3 text-lg font-bold"><span className="h-10 min-w-10 rounded-xl bg-white/20 px-2 flex items-center justify-center">{cartQuantity}</span><ShoppingCart className="h-6 w-6" />{t.cart}</span>{showPrices && <strong className="text-lg tabular-nums">{fmt(cartTotal)} DH</strong>}</button>}
         </div>
       )}
 
@@ -761,7 +881,9 @@ export default function KioskPage() {
           <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
             <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-3 px-4 py-3">
               <button onClick={() => setStage('catalog')} className="min-h-14 inline-flex items-center gap-2 rounded-2xl border-2 border-slate-200 bg-white px-4 text-base font-bold"><ArrowLeft className="h-5 w-5 rtl:rotate-180" /> {t.back}</button>
-              <div className="hidden sm:block"><Steps current={1} t={t} accent={accent} onAccent={onAccent} /></div>
+              {agent
+                ? <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800"><BadgeCheck className="h-4 w-4" />Mode vendeur</span>
+                : <div className="hidden sm:block"><Steps current={1} t={t} accent={accent} onAccent={onAccent} /></div>}
             </div>
           </header>
           {/* Landscape: selection on the left, details and sending on the right.
@@ -771,7 +893,7 @@ export default function KioskPage() {
               <h1 className="text-3xl md:text-4xl font-black">{t.review}</h1>
               <p className="mt-1 text-base font-semibold text-slate-500">{t.selection} · {cartQuantity} {t.items}</p>
               <div className="mt-5 space-y-2.5">
-                {cartLines.map(line => <ReviewLine key={line.product.barcode} line={line} showPrice={profile.show_prices} placeholderLogo={profile.logo_url} accent={accent} removeLabel={t.remove} zoomLabel={t.zoom} onSet={quantity => setQuantity(line.product, quantity)} onZoom={() => setZoomProduct(line.product)} />)}
+                {cartLines.map(line => <ReviewLine key={line.product.barcode} line={line} showPrice={showPrices} placeholderLogo={profile.logo_url} accent={accent} removeLabel={t.remove} zoomLabel={t.zoom} onSet={quantity => setQuantity(line.product, quantity)} onZoom={() => setZoomProduct(line.product)} />)}
               </div>
               {!cartLines.length && <div className="mt-5 rounded-2xl bg-white p-12 text-center text-lg text-slate-500">{t.empty}</div>}
             </section>
@@ -779,8 +901,21 @@ export default function KioskPage() {
             <aside className={wideReview ? 'sticky top-24 flex max-h-[calc(100dvh-7.5rem)] flex-col gap-4' : 'mt-6 space-y-4'}>
               <section className={`rounded-3xl border border-slate-200 bg-white p-5 ${wideReview ? 'min-h-0 overflow-y-auto' : ''}`}>
                 <div className="flex items-center gap-3"><div className="h-11 w-11 shrink-0 rounded-2xl bg-slate-900 text-white flex items-center justify-center"><UserRound className="h-5 w-5" /></div><h2 className="text-xl font-black">{t.details}</h2></div>
-                <p className="mt-2 text-sm leading-relaxed text-slate-500">{t.contactPrompt}</p>
-                <div className={`mt-4 grid gap-4 sm:grid-cols-2 ${deferring ? 'opacity-45' : ''}`}>
+                {agentMode ? (
+                  <div className={`mt-4 ${deferring ? 'opacity-45 pointer-events-none' : ''}`}>
+                    <ClientPicker
+                      selected={client}
+                      onSelect={picked => {
+                        setClient({ id: picked.id, full_name: picked.full_name, phone_number: picked.phone_number, client_code: picked.client_code });
+                        setCustomer(c => ({ ...c, name: picked.full_name || '', phone: picked.phone_number || '', email: picked.email || '' }));
+                        setFormError('');
+                      }}
+                      onClear={() => { setClient(null); setCustomer(c => ({ ...c, name: '', phone: '', email: '' })); }}
+                    />
+                    {!client && <p className="mt-3 text-sm font-bold text-slate-500">Ou nouveau client :</p>}
+                  </div>
+                ) : <p className="mt-2 text-sm leading-relaxed text-slate-500">{t.contactPrompt}</p>}
+                <div className={`mt-4 grid gap-4 sm:grid-cols-2 ${deferring ? 'opacity-45' : ''} ${client ? 'hidden' : ''}`}>
                   <KioskInput label={t.name} value={customer.name} onChange={name => { setCustomer(c => ({ ...c, name })); setFormError(''); }} required={!deferring} disabled={deferring} />
                   <KioskInput label={t.phone} value={customer.phone} onChange={phone => { setCustomer(c => ({ ...c, phone })); setFormError(''); }} required={!deferring} disabled={deferring} inputMode="tel" />
                   <div className={wideReview ? 'sm:col-span-2' : ''}><KioskInput label={t.email} value={customer.email} onChange={email => { setCustomer(c => ({ ...c, email })); setFormError(''); }} required={!deferring && profile.require_email} disabled={deferring} inputMode="email" /></div>
@@ -792,18 +927,18 @@ export default function KioskPage() {
                     <span><span className="block text-sm font-bold text-slate-700">{t.detailsLater}</span><span className="mt-0.5 block text-xs leading-relaxed text-slate-500">{t.detailsLaterHelp}</span></span>
                   </label>
                 )}
-                <p className="mt-4 text-xs leading-relaxed text-slate-400">{t.privacy}</p>
+                {!agentMode && <p className="mt-4 text-xs leading-relaxed text-slate-400">{t.privacy}</p>}
               </section>
 
               {wideReview ? (
                 <section className="shrink-0 rounded-3xl border border-slate-200 bg-white p-5">
-                  {profile.show_prices && <div className="flex items-center justify-between text-xl font-black"><span>{t.total}</span><span className="tabular-nums">{fmt(cartTotal)} DH</span></div>}
-                  <p className={`${profile.show_prices ? 'mt-2' : ''} text-xs leading-relaxed text-slate-500`}>{t.nonBinding}</p>
+                  {showPrices && <div className="flex items-center justify-between text-xl font-black"><span>{t.total}</span><span className="tabular-nums">{fmt(cartTotal)} DH</span></div>}
+                  {!agentMode && <p className={`${profile.show_prices ? 'mt-2' : ''} text-xs leading-relaxed text-slate-500`}>{t.nonBinding}</p>}
                   {formError && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 font-semibold text-red-700">{formError}</p>}
                   <div className="mt-4">{sendButton}</div>
                 </section>
               ) : (
-                <p className="px-1 text-xs leading-relaxed text-slate-500">{t.nonBinding}</p>
+                !agentMode && <p className="px-1 text-xs leading-relaxed text-slate-500">{t.nonBinding}</p>
               )}
             </aside>
           </main>
@@ -813,7 +948,7 @@ export default function KioskPage() {
               <div className="mx-auto max-w-3xl">
                 {formError && <p role="alert" className="mb-3 rounded-xl bg-red-50 p-3 font-semibold text-red-700">{formError}</p>}
                 <div className="flex items-center gap-4">
-                  {profile.show_prices && <div className="shrink-0"><p className="text-xs font-bold uppercase text-slate-500">{t.total}</p><p className="text-xl font-black tabular-nums">{fmt(cartTotal)} DH</p></div>}
+                  {showPrices && <div className="shrink-0"><p className="text-xs font-bold uppercase text-slate-500">{t.total}</p><p className="text-xl font-black tabular-nums">{fmt(cartTotal)} DH</p></div>}
                   <div className="flex-1">{sendButton}</div>
                 </div>
               </div>
@@ -830,22 +965,32 @@ export default function KioskPage() {
             <div>
               <div className="mx-auto mb-5 flex justify-center"><Steps current={2} t={t} accent={accent} onAccent={onAccent} /></div>
               <div className="mx-auto h-20 w-20 rounded-full flex items-center justify-center" style={{ backgroundColor: accent, color: onAccent }}><Check className="h-10 w-10" /></div>
-              <h1 className="mt-5 text-4xl font-black">{t.requestSent}</h1>
-              <p className="mt-3 text-xl leading-relaxed text-slate-600">{t.requestMessage}</p>
+              <h1 className="mt-5 text-4xl font-black">{agentMode ? 'Demande enregistrée' : t.requestSent}</h1>
+              <p className="mt-3 text-xl leading-relaxed text-slate-600">{agentMode ? 'Elle vous est assignée dans « Demandes kiosque ».' : t.requestMessage}</p>
               <div className="mx-auto mt-6 max-w-md rounded-2xl bg-slate-100 p-5"><p className="text-sm font-bold uppercase tracking-wider text-slate-500">{t.requestNumber}</p><p className="mt-2 text-3xl font-black tracking-wide">{requestNumber}</p></div>
               {reviewUrl && !landscape && <ReviewInvite url={reviewUrl} language={language} />}
-              <button onClick={resetSession} className="mt-6 min-h-14 rounded-2xl px-8 text-lg font-bold" style={{ backgroundColor: accent, color: onAccent }}><RotateCcw className="inline h-5 w-5 me-2" />{t.reset}</button>
-              <p className="mt-3 text-sm font-semibold text-slate-400" aria-live="off">{withCount(t.resetIn, resetSecondsLeft)}</p>
-              <div className="mx-auto mt-2 h-1 max-w-xs overflow-hidden rounded-full bg-slate-100">
-                <div className="h-full rounded-full bg-slate-300 transition-[width] duration-1000 ease-linear" style={{ width: `${(resetSecondsLeft / successSeconds) * 100}%` }} />
-              </div>
+              {agent ? (
+                <div className="mt-6 flex flex-wrap justify-center gap-3">
+                  <button onClick={resetSession} className="min-h-14 rounded-2xl px-8 text-lg font-bold" style={{ backgroundColor: accent, color: onAccent }}><RotateCcw className="inline h-5 w-5 me-2" />Nouvelle demande</button>
+                  <button onClick={agent.onOpenRequests} className="min-h-14 rounded-2xl border-2 border-slate-300 bg-white px-8 text-lg font-bold"><History className="inline h-5 w-5 me-2" />Mes demandes</button>
+                </div>
+              ) : (
+                <>
+                  <button onClick={resetSession} className="mt-6 min-h-14 rounded-2xl px-8 text-lg font-bold" style={{ backgroundColor: accent, color: onAccent }}><RotateCcw className="inline h-5 w-5 me-2" />{t.reset}</button>
+                  <p className="mt-3 text-sm font-semibold text-slate-400" aria-live="off">{withCount(t.resetIn, resetSecondsLeft)}</p>
+                  <div className="mx-auto mt-2 h-1 max-w-xs overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-full rounded-full bg-slate-300 transition-[width] duration-1000 ease-linear" style={{ width: `${(resetSecondsLeft / successSeconds) * 100}%` }} />
+                  </div>
+                </>
+              )}
             </div>
             {reviewUrl && landscape && <div className="flex"><ReviewInvite url={reviewUrl} language={language} aside /></div>}
           </section>
         </main>
       )}
 
-      {selectedProduct && <ProductDialog product={selectedProduct} quantity={cart[selectedProduct.barcode]?.quantity || 0} showPrice={profile.show_prices} showAvailability={profile.show_availability} placeholderLogo={profile.logo_url} t={t} accent={accent} onClose={() => setSelectedProduct(null)} onZoom={() => setZoomProduct(selectedProduct)} onChange={delta => changeQuantity(selectedProduct, delta)} />}
+      {selectedProduct && <ProductDialog product={priced(selectedProduct)} quantity={cart[selectedProduct.barcode]?.quantity || 0} showPrice={showPrices} showAvailability={!agentMode && profile.show_availability}
+        extra={agentMode ? <AgentProductLine info={agentInfo[selectedProduct.barcode]} compact /> : undefined} placeholderLogo={profile.logo_url} t={t} accent={accent} onClose={() => setSelectedProduct(null)} onZoom={() => setZoomProduct(selectedProduct)} onChange={delta => changeQuantity(selectedProduct, delta)} />}
 
       {zoomProduct && <KioskImageViewer product={zoomProduct} t={t} onClose={() => setZoomProduct(null)} />}
 
