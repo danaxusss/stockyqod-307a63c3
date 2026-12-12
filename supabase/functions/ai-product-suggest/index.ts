@@ -84,7 +84,7 @@ async function completeOnce(
  */
 async function frenchKeywords(models: string[], text: string, apiKey: string): Promise<string[]> {
   const { text: out } = await completeOnce(models, [
-    { role: "system", content: "Tu convertis une demande client (français, arabe, darija marocaine ou anglais) en mots-clés de recherche produit EN FRANÇAIS, tels qu'ils apparaîtraient dans le nom d'un produit d'électroménager / matériel. Réponds UNIQUEMENT par 1 à 4 mots-clés séparés par des espaces, sans ponctuation. Exemple: \"bghit chi frigo samsung\" → \"refrigerateur samsung\"." },
+    { role: "system", content: "Tu convertis une demande client (français, arabe, darija marocaine ou anglais) en mots-clés de recherche produit EN FRANÇAIS, tels qu'ils apparaissent dans les noms d'un catalogue de matériel professionnel CHR (restaurants, hôtels, cafés, boulangeries : armoires et vitrines réfrigérées, fours, friteuses, machines à café, vaisselle, inox…). Réponds UNIQUEMENT par 1 à 4 mots-clés séparés par des espaces, sans ponctuation, au singulier. Exemples: \"bghit chi frigo\" → \"refrigere armoire\" ; \"عندكم فران ديال البيتزا\" → \"four pizza\" ; \"coffee machine\" → \"machine cafe\"." },
     { role: "user", content: text },
   ], apiKey, 40);
   if (!out) return [];
@@ -254,10 +254,11 @@ serve(async (req) => {
         const { data } = await q.limit(15);
         if (data?.length) products = data;
         else {
-          const mainKw = [...frKw].sort((a, b) => b.length - a.length)[0];
+          // Any of the word stems ("refrigere" → "refrig") — names vary in form.
+          const stems = [...new Set(frKw.map((w) => w.slice(0, 6)))];
           const { data: d2 } = await supabase.from("products")
             .select("barcode, name, brand, price, reseller_price, stock_levels")
-            .ilike("name", `%${mainKw}%`).limit(15);
+            .or(stems.map((st) => `name.ilike.%${st}%`).join(",")).limit(15);
           if (d2) products = d2;
         }
       }
