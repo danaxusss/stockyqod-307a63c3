@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { clientIp, guard } from "../_shared/security.ts";
 import { verifySessionLive } from "../_shared/session.ts";
+import { audioModelChain, chatModelChain, isDailyFreeQuota } from "../_shared/freeModels.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -9,14 +10,10 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-// Fallback chain — tried in order if the primary model returns 404
-const FALLBACK_MODELS = [
-  "deepseek/deepseek-chat-v3-0324:free",
-  "nvidia/nemotron-3-super-120b-a12b:free",
-  "meta-llama/llama-3.3-70b-instruct:free",
-  "qwen/qwen3-8b:free",
-  "mistralai/mistral-small-3.1-24b-instruct:free",
-];
+const MAX_MODEL_ATTEMPTS = 6;
+const QUOTA_MSG = "Quota gratuit OpenRouter du jour atteint (50 requêtes/jour). Réessayez demain ou ajoutez du crédit OpenRouter.";
+
+const ARABIC_RE = /[\u0600-\u06FF]/;
 
 function removeAccents(str: string): string {
   return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -42,6 +39,57 @@ async function callOpenRouter(
       stream: true,
     }),
   });
+}
+
+/** One non-streamed completion, trying each model until one answers. */
+async function completeOnce(
+  models: string[],
+  messages: any[],
+  apiKey: string,
+  maxTokens = 400,
+): Promise<{ text: string | null; quota: boolean }> {
+  for (const model of models.slice(0, MAX_MODEL_ATTEMPTS)) {
+    try {
+      const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+          "HTTP-Referer": "https://stockyqod.app",
+          "X-Title": "Stocky QOD",
+        },
+        body: JSON.stringify({ model, messages, max_tokens: maxTokens, temperature: 0 }),
+      });
+      if (!r.ok) {
+        const t = await r.text();
+        console.log(`completeOnce ${model} -> ${r.status}`);
+        if (isDailyFreeQuota(r.status, t)) return { text: null, quota: true };
+        if (r.status === 401) return { text: null, quota: false };
+        continue;
+      }
+      const out = await r.json();
+      const text = out?.choices?.[0]?.message?.content;
+      if (typeof text === "string" && text.trim()) return { text: text.trim(), quota: false };
+    } catch (e) {
+      console.log(`completeOnce ${model} failed`, e);
+    }
+  }
+  return { text: null, quota: false };
+}
+
+/**
+ * Product names in the catalogue are in French. When the user writes in
+ * Arabic / Darija (or the literal words matched nothing), ask a free model
+ * for French search keywords.
+ */
+async function frenchKeywords(models: string[], text: string, apiKey: string): Promise<string[]> {
+  const { text: out } = await completeOnce(models, [
+    { role: "system", content: "Tu convertis une demande client (français, arabe, darija marocaine ou anglais) en mots-clés de recherche produit EN FRANÇAIS, tels qu'ils apparaîtraient dans le nom d'un produit d'électroménager / matériel. Réponds UNIQUEMENT par 1 à 4 mots-clés séparés par des espaces, sans ponctuation. Exemple: \"bghit chi frigo samsung\" → \"refrigerateur samsung\"." },
+    { role: "user", content: text },
+  ], apiKey, 40);
+  if (!out) return [];
+  return removeAccents(out.split("\n")[0]).toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, " ").split(/\s+/).filter((w) => w.length > 2).slice(0, 4);
 }
 
 // Chat costs AI credits per message — cap per-IP usage.
@@ -78,7 +126,7 @@ serve(async (req) => {
       });
     }
 
-    if (!messages || !Array.isArray(messages)) {
+    if (body?.mode !== "transcribe" && (!messages || !Array.isArray(messages))) {
       return new Response(JSON.stringify({ error: "messages array required" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -88,12 +136,39 @@ serve(async (req) => {
     const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY");
     if (!OPENROUTER_API_KEY) throw new Error("OPENROUTER_API_KEY not configured");
 
+    // ── Voice note → text ──────────────────────────────────────────────
+    if (body?.mode === "transcribe") {
+      const audio = typeof body.audio === "string" ? body.audio : "";
+      if (!audio || audio.length > 4_000_000) {
+        return new Response(JSON.stringify({ error: "Enregistrement vide ou trop long." }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const models = await audioModelChain(OPENROUTER_API_KEY);
+      const { text, quota } = await completeOnce(models, [{
+        role: "user",
+        content: [
+          { type: "text", text: "Transcris exactement ce message vocal dans sa langue d'origine (français, arabe, darija marocaine ou anglais ; garde le darija tel quel). Réponds UNIQUEMENT par la transcription, sans commentaire. Si rien n'est audible, réponds par une chaîne vide." },
+          { type: "input_audio", input_audio: { data: audio, format: "wav" } },
+        ],
+      }], OPENROUTER_API_KEY, 500);
+      if (!text) {
+        return new Response(JSON.stringify({ error: quota ? QUOTA_MSG : "Transcription indisponible." }), {
+          status: quota ? 429 : 502, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const cleaned = text.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^["«]|["»]$/g, "").trim();
+      return new Response(JSON.stringify({ text: cleaned }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseKey);
 
     // Load company AI settings if company_id provided
-    let aiModel = Deno.env.get("AI_MODEL") || "deepseek/deepseek-chat-v3-0324:free";
+    let aiModel = Deno.env.get("AI_MODEL") || "";
     let customSystemPrompt = "";
 
     if (company_id) {
@@ -137,6 +212,8 @@ serve(async (req) => {
       .filter((w: string) => w.length > 2 && !stopWords.has(w))
       .map((w: string) => w.replace(/s$/, ""));
 
+    const modelChain = await chatModelChain(OPENROUTER_API_KEY, aiModel);
+
     console.log("Search keywords:", keywords);
 
     let products: any[] = [];
@@ -165,6 +242,27 @@ serve(async (req) => {
       }
     }
 
+    // Arabic / Darija / English: the catalogue is in French. When the literal
+    // words found nothing, ask a free model for French keywords and retry.
+    if (products.length === 0 && (ARABIC_RE.test(lastUserMsg) || keywords.length > 0)) {
+      const fr = await frenchKeywords(modelChain, lastUserMsg, OPENROUTER_API_KEY);
+      console.log("Translated keywords:", fr);
+      const frKw = fr.filter((w) => !stopWords.has(w)).map((w) => w.replace(/s$/, ""));
+      if (frKw.length) {
+        let q = supabase.from("products").select("barcode, name, brand, price, reseller_price, stock_levels");
+        for (const kw of frKw) q = q.ilike("name", `%${kw}%`);
+        const { data } = await q.limit(15);
+        if (data?.length) products = data;
+        else {
+          const mainKw = [...frKw].sort((a, b) => b.length - a.length)[0];
+          const { data: d2 } = await supabase.from("products")
+            .select("barcode, name, brand, price, reseller_price, stock_levels")
+            .ilike("name", `%${mainKw}%`).limit(15);
+          if (d2) products = d2;
+        }
+      }
+    }
+
     console.log(`Found ${products.length} products`);
 
     const productCatalog = products.length > 0
@@ -179,7 +277,8 @@ serve(async (req) => {
     const systemPrompt = `Tu es un assistant commercial expert intégré à un logiciel de gestion de stock et de devis.
 Tu DOIS UNIQUEMENT travailler avec les produits présents dans la base de données ci-dessous.
 Tu ne consultes JAMAIS Internet, Google, ou une source externe. Tu n'inventes JAMAIS de produits, de barcodes ou de prix.
-Tu réponds TOUJOURS en français.
+LANGUE : réponds TOUJOURS dans la langue du dernier message de l'utilisateur (français, anglais, arabe ou darija marocaine — si l'utilisateur écrit en darija, réponds en darija, avec le même alphabet que lui). Les noms de produits restent tels qu'ils sont dans le catalogue. Le bloc QUOTE_DRAFT reste toujours identique (JSON).
+Réponses courtes et claires : elles peuvent être lues à voix haute.
 ${username ? `L'utilisateur connecté est : ${username}.` : ""}
 
 ═══════════════════════════════════════════════
@@ -234,13 +333,20 @@ Règles STRICTES pour le QUOTE_DRAFT :
 - "salesPerson" : toujours "IA"
 ${customSystemPrompt ? `\n━━━ INSTRUCTIONS SPÉCIALES DU SUPERADMIN ━━━\n${customSystemPrompt}` : ""}`;
 
-    // Try the configured model first, then fall through the fallback list on 404
-    const modelsToTry = [aiModel, ...FALLBACK_MODELS.filter(m => m !== aiModel)];
+    // Try the configured model first, then live free models. Free models
+    // vanish or get rate-limited upstream, so any failure moves on to the
+    // next one — except a bad key or the account's daily free quota.
     let finalResponse: Response | null = null;
     let lastErrorText = "";
 
-    for (const model of modelsToTry) {
-      const r = await callOpenRouter(model, messages, systemPrompt, OPENROUTER_API_KEY);
+    for (const model of modelChain.slice(0, MAX_MODEL_ATTEMPTS)) {
+      let r: Response;
+      try {
+        r = await callOpenRouter(model, messages, systemPrompt, OPENROUTER_API_KEY);
+      } catch (e) {
+        console.log(`Model ${model} fetch failed`, e);
+        continue;
+      }
 
       if (r.ok) {
         console.log(`Using model: ${model}`);
@@ -248,25 +354,19 @@ ${customSystemPrompt ? `\n━━━ INSTRUCTIONS SPÉCIALES DU SUPERADMIN ━━
         break;
       }
 
-      if (r.status === 429) {
-        return new Response(JSON.stringify({ error: "Trop de requêtes, réessayez dans quelques instants." }), {
+      const errText = await r.text();
+      console.log(`Model ${model} -> ${r.status}: ${errText.slice(0, 200)}`);
+      if (isDailyFreeQuota(r.status, errText)) {
+        return new Response(JSON.stringify({ error: QUOTA_MSG }), {
           status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      if (r.status === 402) {
-        return new Response(JSON.stringify({ error: "Crédits IA épuisés." }), {
-          status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      if (r.status === 401) {
+        return new Response(JSON.stringify({ error: "Clé OpenRouter invalide : vérifiez le secret OPENROUTER_API_KEY." }), {
+          status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      if (r.status === 404) {
-        console.log(`Model ${model} returned 404, trying next...`);
-        continue;
-      }
-
-      // Other error — capture and stop retrying
-      lastErrorText = await r.text();
-      console.error(`OpenRouter error (${model}):`, r.status, lastErrorText);
-      break;
+      lastErrorText = errText;
     }
 
     if (!finalResponse) {
