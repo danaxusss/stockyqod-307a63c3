@@ -8,6 +8,8 @@ export interface Product {
   sector_ids?: string[];
   /** Product line inside the brand (e.g. 600, 700, 900): a sub-filter of the brand on the kiosk. */
   series?: string | null;
+  /** Finer group inside the kiosk type (Ustensiles › Coutelerie, Mobilier › Chaises…). */
+  subcategory?: string | null;
   techsheet: string;
   price: number;
   buyprice: number;

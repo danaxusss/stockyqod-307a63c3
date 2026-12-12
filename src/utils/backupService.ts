@@ -1,6 +1,6 @@
 import { supabase } from './supabaseClient';
 import { readAll, type Pageable } from './readAll';
-import { PRODUCT_COLUMNS, costsSavedSeparately, loadProductCosts, saveProductCosts, withProductCosts } from './productCosts';
+import { PRODUCT_COLUMNS, PRODUCT_COLUMNS_WITHOUT_SUBCATEGORY, isMissingSubcategoryColumn, costsSavedSeparately, loadProductCosts, saveProductCosts, withProductCosts } from './productCosts';
 
 export interface BackupData {
   version: string;
@@ -58,7 +58,12 @@ async function fetchAllRows(table: string, key: string[]): Promise<unknown[] | n
     // (see productCosts.ts); it is read apart and put back in each row.
     if (table === 'products') {
       const [rows, costs] = await Promise.all([
-        readAll<{ barcode: string }>(() => supabase.from('products').select(PRODUCT_COLUMNS) as unknown as Pageable<{ barcode: string }>, 'barcode'),
+        readAll<{ barcode: string }>(() => supabase.from('products').select(PRODUCT_COLUMNS) as unknown as Pageable<{ barcode: string }>, 'barcode')
+          // A database without the subcategory migration yet: back up without it.
+          .catch(error => {
+            if (!isMissingSubcategoryColumn(error)) throw error;
+            return readAll<{ barcode: string }>(() => supabase.from('products').select(PRODUCT_COLUMNS_WITHOUT_SUBCATEGORY) as unknown as Pageable<{ barcode: string }>, 'barcode');
+          }),
         loadProductCosts(),
       ]);
       return withProductCosts(rows, costs);

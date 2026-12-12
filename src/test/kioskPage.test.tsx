@@ -203,6 +203,39 @@ describe('KioskPage', () => {
     await waitFor(() => expect(within(screen.getByRole('group', { name: 'Marques' })).getAllByRole('button').map(b => b.textContent)).toEqual(['Stocky']));
   });
 
+  it('offers subcategory chips once Ustensiles is chosen, and filters by them', async () => {
+    mockKiosk();
+    service.listPublicBrands.mockImplementation(async () => ({
+      brands: ['Stocky'], brand_series: {},
+      subcategories: [
+        { kiosk_category: 'utensils', name: 'Coutelerie', count: 12 },
+        { kiosk_category: 'utensils', name: 'Assiettes', count: 30 },
+        { kiosk_category: 'furniture', name: 'Chaises', count: 8 },
+      ],
+    }));
+    renderKiosk();
+    fireEvent.click(await screen.findByRole('button', { name: /Commencer/i }));
+    expect(await screen.findByText('Perceuse de test')).toBeInTheDocument();
+    // No type or sector chosen: no subcategory row.
+    expect(screen.queryByTestId('kiosk-subcategories')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ustensiles' }));
+    const row = await screen.findByTestId('kiosk-subcategories');
+    expect(within(row).getAllByRole('button').map(b => b.textContent)).toEqual(['Tous', 'Coutelerie', 'Assiettes']);
+
+    fireEvent.click(within(row).getByRole('button', { name: 'Coutelerie' }));
+    await waitFor(() => expect(service.listPublicProducts).toHaveBeenLastCalledWith(
+      TOKEN, expect.objectContaining({ category: 'utensils', subcategory: 'Coutelerie' }),
+    ));
+
+    // Another type clears the subcategory.
+    fireEvent.click(screen.getByRole('button', { name: 'Mobilier' }));
+    await waitFor(() => expect(service.listPublicProducts).toHaveBeenLastCalledWith(
+      TOKEN, expect.objectContaining({ category: 'furniture', subcategory: null }),
+    ));
+    expect(within(await screen.findByTestId('kiosk-subcategories')).getAllByRole('button').map(b => b.textContent)).toEqual(['Tous', 'Chaises']);
+  });
+
   it('filters the full Stocky product list by kiosk type, brand, and availability', async () => {
     mockKiosk();
     renderKiosk();

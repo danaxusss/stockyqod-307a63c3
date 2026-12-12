@@ -18,7 +18,16 @@ import type { Product, QuoteItem } from '../types';
 
 /** Every products column the app reads, purchase price excepted. */
 export const PRODUCT_COLUMNS =
-  'barcode, name, brand, image, kiosk_category, sector_ids, series, techsheet, price, reseller_price, provider, stock_levels, created_at, updated_at';
+  'barcode, name, brand, image, kiosk_category, sector_ids, series, subcategory, techsheet, price, reseller_price, provider, stock_levels, created_at, updated_at';
+
+/** The same without products.subcategory, for a database that has not run 20261214120000 yet. */
+export const PRODUCT_COLUMNS_WITHOUT_SUBCATEGORY = PRODUCT_COLUMNS.replace(' subcategory,', '');
+
+/** A read refused because products.subcategory does not exist yet. */
+export function isMissingSubcategoryColumn(error: unknown): boolean {
+  const e = error as { code?: string; message?: string } | null;
+  return !!e && (e.code === '42703' || e.code === 'PGRST204') && /subcategory/.test(e.message || '');
+}
 
 export type ProductCosts = Map<string, number>;
 

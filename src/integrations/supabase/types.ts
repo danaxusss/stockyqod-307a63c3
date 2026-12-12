@@ -338,6 +338,7 @@ export type Database = {
           reseller_price: number
           sector_ids: string[]
           series: string | null
+          subcategory: string | null
           stock_levels: Json
           techsheet: string
           updated_at: string
@@ -355,6 +356,7 @@ export type Database = {
           reseller_price?: number
           sector_ids?: string[]
           series?: string | null
+          subcategory?: string | null
           stock_levels?: Json
           techsheet?: string
           updated_at?: string
@@ -372,6 +374,7 @@ export type Database = {
           reseller_price?: number
           sector_ids?: string[]
           series?: string | null
+          subcategory?: string | null
           stock_levels?: Json
           techsheet?: string
           updated_at?: string

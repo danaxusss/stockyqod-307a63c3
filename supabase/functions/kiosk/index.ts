@@ -314,15 +314,23 @@ serve(async (req) => {
         const search = text(body.search, 100);
         const category = ["utensils", "furniture", "equipment", "decoration", "raw_materials"].includes(body.category) ? body.category : null;
         const sector = UUID_RE.test(text(body.sector, 80)) ? text(body.sector, 80) : null;
-        const { data, error } = await supabase.rpc("kiosk_filter_brands", {
+        const filterArgs = {
           p_profile_id: kiosk.id,
           p_search: search,
           p_category: category,
           p_sector: sector,
           p_only_available: body.only_available === true,
           p_featured_only: body.featured_only === true,
-        });
+        };
+        const [{ data, error }, subcategoriesResult] = await Promise.all([
+          supabase.rpc("kiosk_filter_brands", filterArgs),
+          supabase.rpc("kiosk_filter_subcategories", filterArgs),
+        ]);
         if (error) throw error;
+        // Subcategories are optional: a database without their migration yet
+        // keeps the brand filter working.
+        if (subcategoriesResult.error) console.warn("kiosk subcategories unavailable:", subcategoriesResult.error.message);
+        const subcategories = (subcategoriesResult.error ? [] : subcategoriesResult.data || []) as Array<{ kiosk_category: string | null; subcategory: string; product_count: number }>;
         const brands: string[] = [];
         const brandSeries: Record<string, string[]> = {};
         for (const row of (data || []) as Array<{ brand: string; series: string | null }>) {
@@ -330,7 +338,13 @@ serve(async (req) => {
           if (!brands.includes(row.brand)) brands.push(row.brand);
           if (row.series) (brandSeries[row.brand] ||= []).push(row.series);
         }
-        return json(req, { brands, brand_series: brandSeries });
+        return json(req, {
+          brands,
+          brand_series: brandSeries,
+          subcategories: subcategories
+            .filter(row => row.subcategory)
+            .map(row => ({ kiosk_category: row.kiosk_category, name: row.subcategory, count: Number(row.product_count) || 0 })),
+        });
       }
 
       if (action === "public_catalog") {
@@ -339,6 +353,7 @@ serve(async (req) => {
         const brand = text(body.brand, 200) || null;
         const sector = UUID_RE.test(text(body.sector, 80)) ? text(body.sector, 80) : null;
         const series = text(body.series, 40) || null;
+        const subcategory = text(body.subcategory, 60) || null;
         const sort = ["price_asc", "price_desc", "name", "available", "newest"].includes(body.sort) ? body.sort : null;
         const page = Math.max(0, Math.floor(Number(body.page) || 0));
         const pageSize = Math.min(72, Math.max(12, Math.floor(Number(body.page_size) || 48)));
@@ -357,6 +372,8 @@ serve(async (req) => {
           // Same for series and sort (kiosk sort/series migration).
           ...(series ? { p_series: series } : {}),
           ...(sort ? { p_sort: sort } : {}),
+          // Same for the subcategory (product subcategories migration).
+          ...(subcategory ? { p_subcategory: subcategory } : {}),
         });
         if (error) throw error;
         const rows = data || [];

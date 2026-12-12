@@ -19,6 +19,8 @@ import { TechnicalSheetFinder } from '../components/TechnicalSheetFinder';
 import { ImageViewer } from '../components/ImageViewer';
 import { BusinessSectorsService, sectorNames, useBusinessSectors } from '../utils/businessSectors';
 import { KIOSK_CATEGORIES, KIOSK_CATEGORY_HELP } from '../utils/kioskCategories';
+import { isSubcategoryOf, subcategoriesOf } from '../utils/productSubcategories';
+import { saveProductClassifications } from '../utils/productClassification';
 import { knownSeries, normalizeSeries } from '../utils/productSeries';
 import { formatMoney } from '../utils/format';
 
@@ -283,16 +285,31 @@ export function ProductDetail() {
     if (!product || !canEditProducts) return;
     const previous = product.kiosk_category || null;
     setProduct(current => current ? { ...current, kiosk_category: value } : current);
-    const { error: categoryError } = await supabase.from('products')
-      .update({ kiosk_category: value })
-      .eq('barcode', product.barcode);
-    if (categoryError) {
+    const result = await saveProductClassifications({ [product.barcode]: { kiosk_category: value } });
+    if (result.failed.length) {
       setProduct(current => current ? { ...current, kiosk_category: previous } : current);
-      showToast({ type: 'error', title: 'Classement impossible', message: categoryError.message });
+      showToast({ type: 'error', title: 'Classement impossible', message: result.failed[0].message });
       return;
     }
-    applyProductChanges({ [product.barcode]: { kiosk_category: value } });
+    // The database adds the type's sector and a subcategory (Ustensiles, Mobilier).
+    const saved = result.saved[product.barcode];
+    setProduct(current => current ? { ...current, ...saved } : current);
+    applyProductChanges(result.saved);
     showToast({ type: 'success', message: 'Type kiosque mis à jour' });
+  };
+
+  const updateSubcategory = async (value: string | null) => {
+    if (!product || !canEditProducts) return;
+    const previous = product.subcategory ?? null;
+    setProduct(current => current ? { ...current, subcategory: value } : current);
+    const result = await saveProductClassifications({ [product.barcode]: { subcategory: value } });
+    if (result.failed.length) {
+      setProduct(current => current ? { ...current, subcategory: previous } : current);
+      showToast({ type: 'error', title: 'Sous-catégorie non enregistrée', message: result.failed[0].message });
+      return;
+    }
+    applyProductChanges(result.saved);
+    showToast({ type: 'success', message: 'Sous-catégorie mise à jour' });
   };
 
   // Series: saved when the field is left (or Enter), not on every key.
@@ -636,6 +653,17 @@ export function ProductDetail() {
                 </select>
                 <span className="mt-1 block text-xs leading-snug text-muted-foreground">{KIOSK_CATEGORY_HELP}</span>
               </label>
+              {subcategoriesOf(product.kiosk_category).length > 0 && (
+                <label className="block">
+                  <span className="mb-1 block text-sm font-semibold text-foreground">Sous-catégorie</span>
+                  <select value={isSubcategoryOf(product.kiosk_category, product.subcategory) ? product.subcategory || '' : ''}
+                    onChange={event => updateSubcategory(event.target.value || null)}
+                    className="h-10 w-full max-w-xs rounded-lg border border-input bg-background px-3 text-sm text-foreground">
+                    <option value="">Non classée</option>
+                    {subcategoriesOf(product.kiosk_category).map(value => <option key={value} value={value}>{value}</option>)}
+                  </select>
+                </label>
+              )}
               <div>
                 <span className="mb-1 block text-sm font-semibold text-foreground">Secteur</span>
                 <div className="max-w-xs">
