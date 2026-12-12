@@ -41,9 +41,12 @@ jobs:
 
       - uses: actions/checkout@v4
 
+      # A fixed version: "latest" asks GitHub's API which release is newest,
+      # and that lookup is rate-limited on shared runners ("rate limit
+      # exceeded"). Raise it when a newer CLI is needed.
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.6.0
 
       - name: Deploy
         run: |
@@ -61,3 +64,6 @@ jobs:
             supabase functions deploy "$fn" --project-ref "$PROJECT_REF" --use-api --yes
             echo "::endgroup::"
           done
+        # A 401 "Invalid access token" means the SUPABASE_ACCESS_TOKEN secret
+        # has expired or was revoked: create a new token at
+        # https://supabase.com/dashboard/account/tokens and replace the secret.
