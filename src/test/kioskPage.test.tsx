@@ -5,6 +5,12 @@ import KioskPage from '../pages/kiosk/KioskPage';
 import { KioskRequestError, KioskService } from '../utils/kioskService';
 import { readableTextOn } from '../utils/kioskColors';
 
+// jsdom has no PointerEvent: without it the pointer events carry no coordinates.
+if (typeof window !== 'undefined' && !('PointerEvent' in window)) {
+  (window as unknown as { PointerEvent: typeof MouseEvent }).PointerEvent = class PointerEvent extends MouseEvent {} as typeof MouseEvent;
+}
+
+
 vi.mock('../utils/kioskService', () => ({
   KioskRequestError: class KioskRequestError extends Error {
     constructor(message: string, readonly status: number | null, readonly serverMessage: string | null) { super(message); }
@@ -443,7 +449,22 @@ describe('KioskPage', () => {
     expect(second).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(within(sheet).getByRole('button', { name: 'Agrandir l’image' }));
     const viewers = screen.getAllByRole('dialog', { name: 'Perceuse de test' });
-    expect(within(viewers[viewers.length - 1]).getByRole('img', { name: 'Perceuse de test' })).toHaveAttribute('src', 'https://cdn.test/c1/primary/side.jpg');
+    const viewer = viewers[viewers.length - 1];
+    expect(within(viewer).getByRole('img', { name: 'Perceuse de test' })).toHaveAttribute('src', 'https://cdn.test/c1/primary/side.jpg');
+    // The full-screen viewer browses the same images.
+    fireEvent.click(within(viewer).getByRole('button', { name: 'Image suivante' }));
+    expect(within(viewer).getByRole('img', { name: 'Perceuse de test' })).toHaveAttribute('src', 'https://cdn.test/drill.jpg');
+    fireEvent.click(within(viewer).getByRole('button', { name: 'Fermer' }));
+
+    // On the sheet: ◀ ▶ and a swipe switch the big image.
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Image précédente' }));
+    expect(within(sheet).getByRole('button', { name: 'Perceuse de test 1' })).toHaveAttribute('aria-pressed', 'true');
+    const zoom = within(sheet).getByRole('button', { name: 'Agrandir l’image' });
+    fireEvent.pointerDown(zoom, { clientX: 300, clientY: 100 });
+    fireEvent.pointerUp(zoom, { clientX: 100, clientY: 100 });
+    fireEvent.click(zoom);
+    expect(within(sheet).getByRole('button', { name: 'Perceuse de test 2' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getAllByRole('dialog', { name: 'Perceuse de test' })).toHaveLength(1);
   });
 
   it('has no zoom button for a product without a photo', async () => {

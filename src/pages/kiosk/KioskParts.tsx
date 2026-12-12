@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ImageViewer } from '../../components/ImageViewer';
 import { ProductImg } from '../../components/ProductImg';
+import { ImageNavArrows } from '../../components/ImageNavArrows';
+import { nextIndex, prevIndex, useSwipe } from '../../hooks/useSwipe';
 import { Check, Maximize2, Minus, Plus, SlidersHorizontal, Star, Trash2, X } from 'lucide-react';
 import { KioskService, type KioskProduct } from '../../utils/kioskService';
 import { fmt, type KioskCopy } from './kioskCopy';
@@ -168,6 +170,10 @@ export function ProductDialog({ product, quantity, showPrice, showAvailability, 
   const gallery = images && images.length ? images : [];
   const image = shown && gallery.includes(shown) ? shown : product.image;
   const hasImage = !!KioskService.imageUrl(image);
+  const shownIndex = Math.max(0, gallery.indexOf(image || ''));
+  const showPrev = () => setShown(gallery[prevIndex(shownIndex, gallery.length)]);
+  const showNext = () => setShown(gallery[nextIndex(shownIndex, gallery.length)]);
+  const swipe = useSwipe(showPrev, showNext, gallery.length > 1);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -184,10 +190,13 @@ export function ProductDialog({ product, quantity, showPrice, showAvailability, 
         <div className="grid gap-5 overflow-y-auto p-5 landscape:grid-cols-2">
           {/* On a vertical screen the 4:5 frame is sized by height so the details stay in view. */}
           <div className={`relative w-full portrait:mx-auto portrait:max-w-full ${hasImage ? 'portrait:w-[36.8vh]' : 'portrait:w-[24vh]'}`}>
-            {hasImage
-              ? <button onClick={() => onZoom(image)} aria-label={t.zoom} className="block w-full"><ProductImage key={image || ''} image={image} name={product.name} placeholderLogo={placeholderLogo} size="full" eager /></button>
-              : <ProductImage image={image} name={product.name} placeholderLogo={placeholderLogo} />}
-            {hasImage && <span className="pointer-events-none absolute end-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/95 text-slate-700 shadow-md"><Maximize2 className="h-5 w-5" /></span>}
+            <div className="relative touch-pan-y" {...swipe.handlers} onClickCapture={event => { if (swipe.swiped()) event.stopPropagation(); }}>
+              {hasImage
+                ? <button onClick={() => onZoom(image)} aria-label={t.zoom} className="block w-full"><ProductImage key={image || ''} image={image} name={product.name} placeholderLogo={placeholderLogo} size="full" eager /></button>
+                : <ProductImage image={image} name={product.name} placeholderLogo={placeholderLogo} />}
+              {hasImage && <span className="pointer-events-none absolute end-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/95 text-slate-700 shadow-md"><Maximize2 className="h-5 w-5" /></span>}
+              <ImageNavArrows index={shownIndex} total={gallery.length} onPrev={showPrev} onNext={showNext} prevLabel={t.prevImage} nextLabel={t.nextImage} size="lg" />
+            </div>
             {gallery.length > 1 && (
               <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label={product.name}>
                 {gallery.map((entry, index) => (
@@ -218,10 +227,15 @@ export function ProductDialog({ product, quantity, showPrice, showAvailability, 
 }
 
 /** Full-screen photo of a kiosk product (shared viewer). */
-export function KioskImageViewer({ product, t, onClose }: { product: KioskProduct; t: KioskCopy; onClose: () => void }) {
+export function KioskImageViewer({ product, images, t, onClose }: {
+  product: KioskProduct; t: KioskCopy; onClose: () => void;
+  /** Every image of the product (main first), to browse with ◀ ▶ or a swipe. */
+  images?: string[];
+}) {
   const url = KioskService.imageUrl(product.image);
   if (!url) return null;
-  return <ImageViewer src={url} alt={product.name} closeLabel={t.close} onClose={onClose} />;
+  const sources = (images || []).map(image => KioskService.imageUrl(image)).filter((source): source is string => !!source);
+  return <ImageViewer src={url} alt={product.name} closeLabel={t.close} prevLabel={t.prevImage} nextLabel={t.nextImage} sources={sources.includes(url) ? sources : undefined} onClose={onClose} />;
 }
 
 export function FiltersPanel({ open, title, closeLabel, onClose, onReset, resetLabel, showLabel, children }: {
