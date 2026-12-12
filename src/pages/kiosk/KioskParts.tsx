@@ -112,9 +112,11 @@ function ZoomButton({ label, onClick }: { label: string; onClick: () => void }) 
   );
 }
 
-export function ProductCard({ product, quantity, showPrice, showAvailability, placeholderLogo, t, accent, eager = false, onOpen, onZoom, onChange }: {
+export function ProductCard({ product, quantity, showPrice, showAvailability, placeholderLogo, t, accent, eager = false, extra, onOpen, onZoom, onChange }: {
   product: KioskProduct; quantity: number; showPrice: boolean; showAvailability: boolean; placeholderLogo?: string | null;
   t: KioskCopy; accent: string; eager?: boolean; onOpen: () => void; onZoom: () => void; onChange: (delta: number) => void;
+  /** Staff-only details under the name (sales mode). */
+  extra?: ReactNode;
 }) {
   const hasImage = !!KioskService.imageUrl(product.image);
   // 4:5 photo with the price as a badge on it; name, then availability and
@@ -136,6 +138,7 @@ export function ProductCard({ product, quantity, showPrice, showAvailability, pl
           {showAvailability && product.brand && <span className="text-slate-300">·</span>}
           {product.brand && <span className="truncate font-bold uppercase tracking-wide text-slate-400">{product.brand}</span>}
         </p>
+        {extra}
       </button>
       <div className="mt-auto px-1.5 pb-1.5">
         {quantity > 0
@@ -152,9 +155,11 @@ export function ProductCard({ product, quantity, showPrice, showAvailability, pl
   );
 }
 
-export function ProductDialog({ product, quantity, showPrice, showAvailability, placeholderLogo, t, accent, onClose, onZoom, onChange }: {
+export function ProductDialog({ product, quantity, showPrice, showAvailability, placeholderLogo, t, accent, extra, onClose, onZoom, onChange }: {
   product: KioskProduct; quantity: number; showPrice: boolean; showAvailability: boolean; placeholderLogo?: string | null;
   t: KioskCopy; accent: string; onClose: () => void; onZoom: () => void; onChange: (delta: number) => void;
+  /** Staff-only details under the price (sales mode). */
+  extra?: ReactNode;
 }) {
   const hasImage = !!KioskService.imageUrl(product.image);
   useEffect(() => {
@@ -183,6 +188,7 @@ export function ProductDialog({ product, quantity, showPrice, showAvailability, 
             <p className="mt-2 font-mono text-sm text-slate-400">{t.reference} {product.barcode}</p>
             {showAvailability && <p className="mt-3 text-base"><Availability available={product.available} t={t} /></p>}
             {showPrice && <p className="mt-4 text-3xl font-black tabular-nums text-slate-900">{fmt(product.price || 0)} DH</p>}
+            {extra && <div className="mt-2 text-base">{extra}</div>}
             <div className="mt-auto pt-6">
               {quantity
                 ? <QuantityStepper quantity={quantity} onMinus={() => onChange(-1)} onPlus={() => onChange(1)} accent={accent} tall />

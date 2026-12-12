@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Search, Plus, Receipt, Send, CircleAlert, Truck, Wrench, PackageX, ArrowRight, ChevronRight, MessageCircle,
-  ShoppingBag, Users, BookMarked, BookOpen, Package, RefreshCw, type LucideIcon,
+  ShoppingBag, Users, BookMarked, BookOpen, Package, RefreshCw, MonitorSmartphone, type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useAccess } from '../hooks/useAccess';
+import { KIOSK_AGENT_PATH } from '../lib/navigation';
 import { useHomeData } from '../hooks/useHomeData';
 import { useAccessibleLocations } from '../inventory/hooks/useAccessibleLocations';
 import { useAppContext } from '../context/AppContext';
@@ -327,6 +328,11 @@ export function Home() {
             <button type="button" onClick={newInvoice} disabled={creatingInvoice} className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2 text-sm font-semibold text-foreground hover:bg-secondary disabled:opacity-60 sm:flex-none">
               <Receipt className="h-4 w-4" aria-hidden="true" />Nouvelle facture
             </button>
+          )}
+          {access.kioskRequests && (
+            <Link to={KIOSK_AGENT_PATH} className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2 text-sm font-semibold text-foreground hover:bg-secondary sm:flex-none">
+              <MonitorSmartphone className="h-4 w-4" aria-hidden="true" />Kiosque vendeur
+            </Link>
           )}
           {access.quotes && (
             <Link to="/quote-cart" className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground shadow-sm hover:bg-primary/90 sm:flex-none">

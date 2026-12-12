@@ -23,5 +23,23 @@
       "purpose": "any maskable"
     }
   ],
-  "categories": ["business", "productivity"]
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "shortcuts": [
+    {
+      "name": "Kiosque vendeur",
+      "short_name": "Kiosque",
+      "description": "Préparer une demande ou un devis avec un client",
+      "url": "/kiosk-agent",
+      "icons": [
+        {
+          "src": "/kiosk-icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
 }

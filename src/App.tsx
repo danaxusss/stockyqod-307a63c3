@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AppProvider, useAppContext } from './context/AppContext';
 import { ToastProvider } from './context/ToastContext';
 import { Layout } from './components/Layout';
@@ -7,7 +7,7 @@ import { LoginModal } from './components/LoginModal';
 import { FloatingQuoteCart } from './components/FloatingQuoteCart';
 import { useAuth } from './hooks/useAuth';
 import { useAccess } from './hooks/useAccess';
-import { STOCK_VALUATION_PATH } from './lib/navigation';
+import { KIOSK_AGENT_PATH, STOCK_VALUATION_PATH } from './lib/navigation';
 import { useUserAuth } from './hooks/useUserAuth';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Toaster as SonnerToaster } from './components/ui/sonner';
@@ -97,6 +97,7 @@ const WhatsappAnalyticsPage = React.lazy(() => import('./pages/whatsapp/Analytic
 const ConverterPage = React.lazy(() => import('./pages/tools/ConverterPage'));
 const KioskPage = React.lazy(() => import('./pages/kiosk/KioskPage'));
 const KioskAdminPage = React.lazy(() => import('./pages/kiosk/KioskAdminPage'));
+const KioskAgentPage = React.lazy(() => import('./pages/kiosk/KioskAgentPage'));
 const KioskInstallPage = React.lazy(() => import('./pages/kiosk/KioskInstallPage'));
 const KioskAppLauncher = React.lazy(() => import('./pages/kiosk/KioskInstallPage').then(module => ({ default: module.KioskAppLauncher })));
 const KioskAppStart = React.lazy(() => import('./pages/kiosk/KioskInstallPage').then(module => ({ default: module.KioskAppStart })));
@@ -137,6 +138,7 @@ function AppContent() {
   // One access list for routes, menus, search and the home page.
   const { access } = useAccess();
   const { isAuthenticated: isUserAuthenticated } = useUserAuth();
+  const { pathname } = useLocation();
 
   const handleUserLoginSuccess = () => {};
 
@@ -185,6 +187,18 @@ function AppContent() {
           onLoginSuccess={handleUserLoginSuccess}
         />
       </div>
+    );
+  }
+
+  // The kiosk in sales mode: full screen, without the Stocky menus, for staff
+  // building a request or quote with a client on a tablet or phone.
+  if (pathname === KIOSK_AGENT_PATH && access.kioskRequests) {
+    return (
+      <ErrorBoundary>
+        <Suspense fallback={<PageLoader />}>
+          <KioskAgentPage />
+        </Suspense>
+      </ErrorBoundary>
     );
   }
 
