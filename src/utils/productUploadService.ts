@@ -2,7 +2,7 @@ import { supabase } from './supabaseClient';
 import { getCompanyContext } from './supabaseCompanyFilter';
 import { Product } from '../types';
 import { readAll, type Pageable } from './readAll';
-import { PRODUCT_COLUMNS, costsSavedSeparately, loadProductCosts, saveProductCosts, withProductCosts } from './productCosts';
+import { PRODUCT_COLUMNS, PRODUCT_COLUMNS_WITHOUT_SUBCATEGORY, isMissingSubcategoryColumn, costsSavedSeparately, loadProductCosts, saveProductCosts, withProductCosts } from './productCosts';
 
 export class ProductUploadService {
   static async uploadProducts(products: Product[]): Promise<void> {
@@ -250,12 +250,15 @@ export class ProductUploadService {
     // The purchase price is read apart (product_costs, empty for resellers):
     // the database no longer hands that column out with the products.
     const costsPromise = loadProductCosts();
-    const results = await Promise.all(Array.from({ length: pages }, (_, index) => supabase
+    const readPages = (columns: typeof PRODUCT_COLUMNS) => Promise.all(Array.from({ length: pages }, (_, index) => supabase
       .from('products')
-      .select(PRODUCT_COLUMNS)
+      .select(columns)
       .order('name')
       .order('barcode') // names repeat: a unique last key keeps the pages stable
       .range(index * BATCH_SIZE, index * BATCH_SIZE + BATCH_SIZE - 1)));
+    let results = await readPages(PRODUCT_COLUMNS);
+    // A database without the subcategory migration yet: read without it.
+    if (results.some(({ error }) => isMissingSubcategoryColumn(error))) results = await readPages(PRODUCT_COLUMNS_WITHOUT_SUBCATEGORY as typeof PRODUCT_COLUMNS);
 
     const allProducts: Product[] = [];
     for (const { data, error } of results) {
@@ -271,6 +274,7 @@ export class ProductUploadService {
           kiosk_category: row.kiosk_category as Product['kiosk_category'],
           sector_ids: row.sector_ids || [],
           series: row.series ?? null,
+          subcategory: row.subcategory ?? null,
           techsheet: row.techsheet,
           price: Number(row.price),
           buyprice: 0,

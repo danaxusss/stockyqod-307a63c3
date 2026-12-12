@@ -5,12 +5,13 @@ import {
   Package, RotateCcw, Search, ShoppingCart, Star, UserRound, WifiOff, X,
 } from 'lucide-react';
 import {
-  KioskRequestError, KioskService, type KioskAgentProductInfo, type KioskCategory, type KioskLanguage, type KioskProduct, type KioskPublicProfile, type KioskSector,
+  KioskRequestError, KioskService, type KioskAgentProductInfo, type KioskCategory, type KioskLanguage, type KioskProduct, type KioskPublicProfile, type KioskSector, type KioskSubcategory,
 } from '../../utils/kioskService';
 import type { Client } from '../../utils/supabaseClients';
 import { AgentProductLine, ClientPicker, ProductRow, ViewToggle, type KioskView } from './KioskAgentParts';
 import { DEFAULT_KIOSK_ACCENT, isHexColor, readableTextOn } from '../../utils/kioskColors';
 import { sectorLabel } from '../../utils/sectorLabel';
+import { subcategoryLabel } from '../../utils/productSubcategories';
 import { SHOWCASE_COPY } from '../../utils/kioskShowcase';
 import { KioskReviewPage, KioskShowcase, ReviewInvite } from './KioskShowcase';
 import { isAppLaunch, isKioskDevice, markKioskAppWindow, rememberKioskToken } from '../../utils/kioskApp';
@@ -169,6 +170,9 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
   // Brand → its series on this kiosk (empty until the kiosk migration runs).
   const [brandSeries, setBrandSeries] = useState<Record<string, string[]>>({});
   const [series, setSeries] = useState<string | null>(null);
+  // Subcategory inside Ustensiles / Mobilier; offered once a type or sector is chosen.
+  const [subcategory, setSubcategory] = useState<string | null>(null);
+  const [subcategories, setSubcategories] = useState<KioskSubcategory[]>([]);
   const [brandsOpen, setBrandsOpen] = useState(false);
   // Brands (and series) that still have products for the other filters;
   // null until known, or when the kiosk function is older: then all brands.
@@ -279,6 +283,7 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
     setCategory(null);
     setBrand('');
     setSeries(null);
+    setSubcategory(null);
     setBrandsOpen(false);
     setSort('relevance');
     setOnlyAvailable(false);
@@ -409,20 +414,27 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
     const timer = setTimeout(() => {
       Promise.resolve()
         .then(() => KioskService.listPublicBrands(token, { search: debouncedQuery, category, onlyAvailable, featuredOnly, sector }))
-        .then(result => { if (!cancelled) setFilteredBrands({ brands: result.brands || [], brand_series: result.brand_series || {} }); })
-        .catch(() => { if (!cancelled) setFilteredBrands(null); });
+        .then(result => {
+          if (cancelled) return;
+          setFilteredBrands({ brands: result.brands || [], brand_series: result.brand_series || {} });
+          setSubcategories(result.subcategories || []);
+        })
+        .catch(() => { if (!cancelled) { setFilteredBrands(null); setSubcategories([]); } });
     }, 150);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [profile, stage, token, debouncedQuery, category, onlyAvailable, featuredOnly, sector]);
 
-  const catalogKey = JSON.stringify([debouncedQuery, category, brand, series, effectiveSort, onlyAvailable, featuredOnly, sector, catalogReload]);
+  // A subcategory belongs to a type: changing the type or sector clears it.
+  useEffect(() => { setSubcategory(null); }, [category, sector]);
+
+  const catalogKey = JSON.stringify([debouncedQuery, category, brand, series, subcategory, effectiveSort, onlyAvailable, featuredOnly, sector, catalogReload]);
 
   useEffect(() => {
     if (!profile || stage !== 'catalog' || loadedCatalogKey.current === catalogKey) return;
     const requestId = ++catalogRequest.current;
     setCatalogLoading(true);
     setCatalogError('');
-    KioskService.listPublicProducts(token, { search: debouncedQuery, category, brand, series, sort: effectiveSort, onlyAvailable, featuredOnly, sector, page: 0, pageSize: PAGE_SIZE })
+    KioskService.listPublicProducts(token, { search: debouncedQuery, category, brand, series, subcategory, sort: effectiveSort, onlyAvailable, featuredOnly, sector, page: 0, pageSize: PAGE_SIZE })
       .then(data => {
         if (requestId !== catalogRequest.current) return;
         loadedCatalogKey.current = catalogKey;
@@ -433,7 +445,7 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
       .catch(error => { if (requestId === catalogRequest.current) setCatalogError(describeKioskError(error, t)); })
       .finally(() => { if (requestId === catalogRequest.current) setCatalogLoading(false); });
     // `t` only changes with the profile language, which already re-runs this.
-  }, [brand, catalogKey, category, debouncedQuery, effectiveSort, featuredOnly, onlyAvailable, profile, sector, series, stage, token]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [brand, catalogKey, category, debouncedQuery, effectiveSort, featuredOnly, onlyAvailable, profile, sector, series, subcategory, stage, token]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (stage === 'catalog') {
@@ -520,7 +532,7 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
     setCatalogError('');
     try {
       const data = await KioskService.listPublicProducts(token, {
-        search: debouncedQuery, category, brand, series, sort: effectiveSort, onlyAvailable, featuredOnly, sector, page: nextPage, pageSize: PAGE_SIZE,
+        search: debouncedQuery, category, brand, series, subcategory, sort: effectiveSort, onlyAvailable, featuredOnly, sector, page: nextPage, pageSize: PAGE_SIZE,
       });
       // Filters changed while this page was loading: it belongs to another list.
       if (requestId !== catalogRequest.current) return;
@@ -638,8 +650,10 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
     </button>
   );
 
-  const activeFilterCount = (sector ? 1 : 0) + (brand ? 1 : 0) + (series ? 1 : 0) + (onlyAvailable ? 1 : 0);
-  const clearFilters = () => { selectCategory(null); setSector(null); chooseBrand(''); setOnlyAvailable(false); };
+  const activeFilterCount = (sector ? 1 : 0) + (subcategory ? 1 : 0) + (brand ? 1 : 0) + (series ? 1 : 0) + (onlyAvailable ? 1 : 0);
+  const clearFilters = () => { selectCategory(null); setSector(null); setSubcategory(null); chooseBrand(''); setOnlyAvailable(false); };
+  // Subcategory chips: only once a type or a sector narrows the list down.
+  const shownSubcategories = category || sector ? subcategories.filter(item => !category || item.kiosk_category === category) : [];
   // "Clear all" under the header also empties the search.
   const clearAll = () => { clearFilters(); setQuery(''); setDebouncedQuery(''); };
   const categoryLabel = featuredOnly ? `★ ${t.featured}` : category ? t[category] : '';
@@ -752,6 +766,17 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
                 </div>
               )}
             </div>
+            {shownSubcategories.length > 0 && (
+              <div className="mx-auto max-w-[1800px] overflow-x-auto border-t border-slate-100 px-3 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <div role="group" aria-label={t.subcategories} data-testid="kiosk-subcategories" className="flex min-w-max gap-2">
+                  <Chip active={!subcategory} label={t.all} onClick={() => setSubcategory(null)} />
+                  {shownSubcategories.map(item => (
+                    <Chip key={`${item.kiosk_category}|${item.name}`} active={subcategory === item.name}
+                      label={subcategoryLabel(item.name, language)} onClick={() => setSubcategory(item.name)} />
+                  ))}
+                </div>
+              </div>
+            )}
             {/* One row: the brands, then once a brand is chosen, that brand and its series. */}
             {brandsOpen && shownBrands.length > 0 && (
               <div className="mx-auto max-w-[1800px] overflow-x-auto border-t border-slate-100 bg-slate-50 px-3 py-2.5">
@@ -786,6 +811,7 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
               {debouncedQuery && <ActivePill label={`« ${debouncedQuery} »`} onRemove={() => { setQuery(''); setDebouncedQuery(''); }} removeLabel={t.remove} />}
               {categoryLabel && <ActivePill label={categoryLabel} onRemove={() => selectCategory(null)} removeLabel={t.remove} />}
               {sector && <ActivePill label={sectorName(sector)} onRemove={() => setSector(null)} removeLabel={t.remove} />}
+              {subcategory && <ActivePill label={subcategoryLabel(subcategory, language)} onRemove={() => setSubcategory(null)} removeLabel={t.remove} />}
               {brand && !brandsOpen && <ActivePill label={brand} onRemove={() => chooseBrand('')} removeLabel={t.remove} />}
               {series && !brandsOpen && <ActivePill label={`${t.series} ${series}`} onRemove={() => setSeries(null)} removeLabel={t.remove} />}
               {onlyAvailable && <ActivePill label={t.availableOnly} onRemove={() => setOnlyAvailable(false)} removeLabel={t.remove} />}

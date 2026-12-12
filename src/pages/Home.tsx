@@ -21,6 +21,7 @@ import { openSearch } from '../utils/searchEvents';
 import { formatMoney, formatRelativeDay, daysSince } from '../utils/format';
 import { DOC_LABEL, docPath, docStatus, type HomeDoc, type Tone } from '../utils/homeData';
 import type { Product, ProductStockSetting } from '../types';
+import { greetingName } from '../utils/greetingName';
 
 const TONE: Record<Tone, string> = {
   red: 'bg-red-500/10 text-red-700 ring-red-600/20 dark:text-red-300',
@@ -109,7 +110,7 @@ export function Home() {
   const stock = useStockWatch(access.stock, state.products);
   const [creatingInvoice, setCreatingInvoice] = useState(false);
 
-  const firstName = (currentUser?.custom_seller_name?.trim() || currentUser?.username || '').split(' ')[0];
+  const firstName = greetingName(currentUser?.custom_seller_name) || greetingName(currentUser?.username);
   const today = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 
   const followUps = data?.followUps;

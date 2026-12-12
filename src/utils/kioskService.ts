@@ -91,6 +91,13 @@ export interface KioskPublicProfile extends Partial<KioskShowcaseSettings> {
   inactivity_timeout_seconds: number;
 }
 
+/** A subcategory with products for the filters in use (Ustensiles › Coutelerie…). */
+export interface KioskSubcategory {
+  kiosk_category: KioskCategory | null;
+  name: string;
+  count: number;
+}
+
 export interface KioskSector {
   id: string;
   name: string;
@@ -273,7 +280,7 @@ export class KioskService {
     onlyAvailable?: boolean;
     featuredOnly?: boolean;
     sector?: string | null;
-  } = {}): Promise<{ brands: string[]; brand_series: Record<string, string[]> }> {
+  } = {}): Promise<{ brands: string[]; brand_series: Record<string, string[]>; subcategories?: KioskSubcategory[] }> {
     return invoke({
       action: 'public_brands', token,
       search: options.search || '', category: options.category || null,
@@ -290,6 +297,7 @@ export class KioskService {
     featuredOnly?: boolean;
     sector?: string | null;
     series?: string | null;
+    subcategory?: string | null;
     sort?: KioskSort;
     page?: number;
     pageSize?: number;
@@ -302,6 +310,7 @@ export class KioskService {
       sector: options.sector || null,
       // Sent only when used, like the sector, for older kiosk functions.
       ...(options.series ? { series: options.series } : {}),
+      ...(options.subcategory ? { subcategory: options.subcategory } : {}),
       ...(options.sort && options.sort !== 'relevance' ? { sort: options.sort } : {}),
       page: options.page || 0, page_size: options.pageSize || 30,
     });

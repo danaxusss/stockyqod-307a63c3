@@ -23,6 +23,7 @@ import { TechnicalSheetFinder } from '../components/TechnicalSheetFinder';
 import { ImageViewer } from '../components/ImageViewer';
 import { loadSheetLinks, type SheetLink } from '../utils/technicalSheets';
 import { KIOSK_CATEGORIES, type KioskCategory } from '../utils/kioskCategories';
+import { PRODUCT_SUBCATEGORIES, isSubcategoryOf, subcategoriesOf } from '../utils/productSubcategories';
 import { PageHeader } from '../components/PageHeader';
 import { RowMenu } from '../components/lists/RowMenu';
 import { ColumnPicker } from '../components/lists/ColumnPicker';
@@ -80,6 +81,7 @@ export default function ProductsPage() {
   const [providerFilter, setProviderFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [sectorFilter, setSectorFilter] = useState('');
+  const [subcategoryFilter, setSubcategoryFilter] = useState('');
   const [managingSectors, setManagingSectors] = useState(false);
   // Phones get product cards instead of the wide table, and collapsed filters.
   const isMobile = useIsMobile();
@@ -151,7 +153,7 @@ export default function ProductsPage() {
   }, []);
 
   const pendingCount = Object.keys(pending).length;
-  const activeFilterCount = [brandFilter, providerFilter, categoryFilter, sectorFilter].filter(Boolean).length;
+  const activeFilterCount = [brandFilter, providerFilter, categoryFilter, sectorFilter, subcategoryFilter].filter(Boolean).length;
 
   // Values shown in a row: the pending bulk edit when there is one, else the saved value.
   const shownSeries = (product: Product) =>
@@ -160,6 +162,8 @@ export default function ProductsPage() {
   const [bulkSeries, setBulkSeries] = useState('');
   const shownKioskCategory = (product: Product) =>
     pending[product.barcode] && 'kiosk_category' in pending[product.barcode] ? pending[product.barcode].kiosk_category ?? null : product.kiosk_category ?? null;
+  const shownSubcategory = (product: Product) =>
+    pending[product.barcode] && 'subcategory' in pending[product.barcode] ? pending[product.barcode].subcategory ?? null : product.subcategory ?? null;
   const shownSectors = (product: Product): string[] =>
     pending[product.barcode] && 'sector_ids' in pending[product.barcode] ? pending[product.barcode].sector_ids ?? [] : product.sector_ids ?? [];
 
@@ -197,6 +201,7 @@ export default function ProductsPage() {
     if (normalizedProviderFilter) list = list.filter(p => getAllNames('provider', p.provider || '').some(name => name.toLowerCase() === normalizedProviderFilter));
     // Filters use saved values, so rows don't disappear while being edited.
     if (categoryFilter) list = list.filter(p => (p.kiosk_category ?? null) === categoryFilter);
+    if (subcategoryFilter) list = list.filter(p => subcategoryFilter === NO_SECTOR ? !p.subcategory : p.subcategory === subcategoryFilter);
     if (sectorFilter) {
       list = list.filter(p => {
         const ids = p.sector_ids || [];
@@ -211,7 +216,7 @@ export default function ProductsPage() {
       return 0;
     });
     return list;
-  }, [products, searchQuery, brandFilter, providerFilter, categoryFilter, sectorFilter, sortField, sortOrder, getAllNames]);
+  }, [products, searchQuery, brandFilter, providerFilter, categoryFilter, subcategoryFilter, sectorFilter, sortField, sortOrder, getAllNames]);
 
   const totalPages = Math.ceil(filtered.length / pageSize);
   const startIdx = (currentPage - 1) * pageSize;
@@ -227,6 +232,7 @@ export default function ProductsPage() {
     setEditForm({
       name: product.name, price: product.price, buyprice: product.buyprice, reseller_price: product.reseller_price, provider: product.provider,
       kiosk_category: product.kiosk_category ?? null, sector_ids: product.sector_ids || [], series: product.series ?? null,
+      subcategory: product.subcategory ?? null,
     });
   };
 
@@ -269,7 +275,7 @@ export default function ProductsPage() {
   // Row edit (pencil): kiosk type and sectors save as soon as they change;
   // the other fields wait for the ✓ button.
   const autoSaveClassification = async (product: Product, change: ClassificationChange) => {
-    const previous = { kiosk_category: editForm.kiosk_category ?? null, sector_ids: editForm.sector_ids || [] };
+    const previous = { kiosk_category: editForm.kiosk_category ?? null, sector_ids: editForm.sector_ids || [], subcategory: editForm.subcategory ?? null };
     setEditForm(f => ({ ...f, ...change }));
     const result = await saveProductClassifications({ [product.barcode]: change });
     if (result.failed.length) {
@@ -278,6 +284,9 @@ export default function ProductsPage() {
       return;
     }
     applyProductChanges(result.saved);
+    // A new kiosk type can bring its sector and a subcategory: show them.
+    const saved = result.saved[product.barcode];
+    if (saved) setEditForm(f => ({ ...f, ...saved }));
     showToast({ type: 'success', message: `${product.name} : enregistré` });
   };
 
@@ -384,7 +393,7 @@ export default function ProductsPage() {
   };
 
   // Cells shared by the desktop table and the phone cards.
-  const renderKioskType = (product: Product, isEditing: boolean, editable: boolean, kioskCategory: Product['kiosk_category']) => editable ? (
+  const renderTypeOnly = (product: Product, isEditing: boolean, editable: boolean, kioskCategory: Product['kiosk_category']) => editable ? (
     <select value={(isEditing ? editForm.kiosk_category : kioskCategory) || ''} aria-label={`Type kiosque de ${product.name}`}
       onChange={event => {
         const value = (event.target.value || null) as Product['kiosk_category'];
@@ -398,6 +407,33 @@ export default function ProductsPage() {
   ) : (
     <span className="whitespace-nowrap rounded-full bg-secondary px-2 py-1 text-[10px] text-muted-foreground">{kioskCategoryLabel(kioskCategory)}</span>
   );
+
+  // Kiosk type, then its subcategory when the type has some (Ustensiles, Mobilier).
+  const renderKioskType = (product: Product, isEditing: boolean, editable: boolean, kioskCategory: Product['kiosk_category']) => {
+    const category = isEditing ? editForm.kiosk_category ?? null : kioskCategory;
+    const options = subcategoriesOf(category);
+    const subcategory = isEditing ? editForm.subcategory ?? null : shownSubcategory(product);
+    const current = isSubcategoryOf(category, subcategory) ? subcategory : null;
+    return (
+      <span className="inline-flex flex-wrap items-center gap-1">
+        {renderTypeOnly(product, isEditing, editable, kioskCategory)}
+        {options.length > 0 && (editable ? (
+          <select value={current || ''} aria-label={`Sous-catégorie de ${product.name}`}
+            onChange={event => {
+              const value = event.target.value || null;
+              if (isEditing) autoSaveClassification(product, { subcategory: value });
+              else editPending(product, { subcategory: value });
+            }}
+            className="min-w-28 rounded-md border border-input bg-background px-2 py-1.5 text-xs text-foreground md:py-1 md:text-[11px]">
+            <option value="">Sous-catégorie…</option>
+            {options.map(value => <option key={value} value={value}>{value}</option>)}
+          </select>
+        ) : current && (
+          <span className="whitespace-nowrap rounded-full bg-secondary px-2 py-1 text-[10px] text-muted-foreground">{current}</span>
+        ))}
+      </span>
+    );
+  };
 
   const renderSectors = (product: Product, isEditing: boolean, editable: boolean, rowSectors: string[]) => editable ? (
     <SectorPicker sectors={sectors} value={isEditing ? editForm.sector_ids || [] : rowSectors}
@@ -585,11 +621,19 @@ export default function ProductsPage() {
             <option value="">Tous les fournisseurs</option>
             {providers.map(p => <option key={p} value={p}>{getDisplayName('provider', p)}</option>)}
           </select>
-          <select value={categoryFilter} onChange={e => { setCategoryFilter(e.target.value); setCurrentPage(1); }} aria-label="Type kiosque"
+          <select value={categoryFilter} onChange={e => { setCategoryFilter(e.target.value); setSubcategoryFilter(''); setCurrentPage(1); }} aria-label="Type kiosque"
             className="rounded-lg border border-input bg-background px-2.5 py-2 text-sm text-foreground">
             <option value="">Tous les types kiosque</option>
             {KIOSK_CATEGORIES.map(category => <option key={category.value} value={category.value}>{category.label}</option>)}
           </select>
+          {subcategoriesOf(categoryFilter).length > 0 && (
+            <select value={subcategoryFilter} onChange={e => { setSubcategoryFilter(e.target.value); setCurrentPage(1); }} aria-label="Sous-catégorie"
+              className="rounded-lg border border-input bg-background px-2.5 py-2 text-sm text-foreground">
+              <option value="">Toutes les sous-catégories</option>
+              {subcategoriesOf(categoryFilter).map(value => <option key={value} value={value}>{value}</option>)}
+              <option value={NO_SECTOR}>Sans sous-catégorie</option>
+            </select>
+          )}
           <select value={sectorFilter} onChange={e => { setSectorFilter(e.target.value); setCurrentPage(1); }} aria-label="Secteur"
             className="rounded-lg border border-input bg-background px-2.5 py-2 text-sm text-foreground">
             <option value="">Tous les secteurs</option>
@@ -610,8 +654,8 @@ export default function ProductsPage() {
           )}
           </>}
         </div>
-        {(searchQuery || brandFilter || providerFilter || categoryFilter || sectorFilter) && (
-          <button onClick={() => { setSearchQuery(''); setBrandFilter(''); setProviderFilter(''); setCategoryFilter(''); setSectorFilter(''); }}
+        {(searchQuery || brandFilter || providerFilter || categoryFilter || subcategoryFilter || sectorFilter) && (
+          <button onClick={() => { setSearchQuery(''); setBrandFilter(''); setProviderFilter(''); setCategoryFilter(''); setSubcategoryFilter(''); setSectorFilter(''); }}
             className="mt-2 flex items-center gap-1 px-1 text-xs text-muted-foreground hover:text-foreground">
             <X className="h-3 w-3" /><span>Effacer filtres</span>
           </button>
@@ -971,6 +1015,22 @@ export default function ProductsPage() {
               <option value="">Type kiosque…</option>
               <option value="none">Non classé</option>
               {KIOSK_CATEGORIES.map(category => <option key={category.value} value={category.value}>{category.label}</option>)}
+            </select>
+            {/* "Chaises" only goes to furniture, "Coutelerie" only to utensils:
+                products of another type in the selection are left as they are. */}
+            <select value="" disabled={!selected.size} aria-label="Sous-catégorie pour la sélection"
+              onChange={e => {
+                const [type, value] = e.target.value.split('|');
+                if (type) applyToSelection(product => (shownKioskCategory(product) === type ? { subcategory: value || null } : {}));
+              }}
+              className="shrink-0 rounded-md border border-input bg-background px-2 py-1.5 disabled:opacity-50 sm:py-1">
+              <option value="">Sous-catégorie…</option>
+              {Object.entries(PRODUCT_SUBCATEGORIES).map(([type, values]) => (
+                <optgroup key={type} label={KIOSK_CATEGORIES.find(category => category.value === type)?.label || type}>
+                  {values.map(value => <option key={value} value={`${type}|${value}`}>{value}</option>)}
+                  <option value={`${type}|`}>Aucune</option>
+                </optgroup>
+              ))}
             </select>
             <select value="" disabled={!selected.size} aria-label="Ajouter un secteur à la sélection"
               onChange={e => { const id = e.target.value; if (id) applyToSelection(product => ({ sector_ids: [...new Set([...shownSectors(product), id])] })); }}
