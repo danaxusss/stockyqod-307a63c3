@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { Product } from '../types';
+import { offlineStore } from './offlineStore';
 import {
   isSupportedProductImage,
   PRODUCT_IMAGE_MAX_BYTES,
@@ -342,7 +343,14 @@ async function linkedPhotos(barcode: string): Promise<ProductGalleryPhoto[]> {
   return (data || []) as ProductGalleryPhoto[];
 }
 
+/** Name of the galleries list kept by the offline photos download. */
+export const OFFLINE_GALLERIES = 'galleries';
+
 export async function loadProductGallery(barcode: string, main: string | null | undefined): Promise<ProductGalleryImage[]> {
+  if (!navigator.onLine) {
+    const kept = await offlineStore.getList<Record<string, ProductGalleryPhoto[]>>(OFFLINE_GALLERIES).catch(() => undefined);
+    return buildProductGallery(main, kept?.[barcode] || []);
+  }
   return buildProductGallery(main, await linkedPhotos(barcode));
 }
 

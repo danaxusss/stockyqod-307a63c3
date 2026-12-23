@@ -772,6 +772,7 @@ function RequestEventRow({ event, users, companies }: { event: KioskRequestDetai
     if (company) parts.push(company.name);
   }
   if (event.event_type === 'converted' && typeof details.quote_number === 'string') parts.push(details.quote_number);
+  if (typeof details.saved_at === 'string') parts.push(`Saisie sans internet le ${dateTime(details.saved_at)}`);
   if (details.contact_details_pending === true) parts.push('Coordonnées à compléter');
   return <li className="relative"><span className="absolute -start-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-primary" /><div className="text-sm font-medium">{EVENT_LABELS[event.event_type] || event.event_type}</div><div className="text-xs text-muted-foreground">{dateTime(event.created_at)}{event.actor_name ? ` · ${event.actor_name}` : ''}</div>{parts.length > 0 && <div className="mt-0.5 text-xs text-muted-foreground">{parts.join(' · ')}</div>}</li>;
 }

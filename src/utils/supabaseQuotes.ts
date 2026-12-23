@@ -25,6 +25,9 @@ type QuoteRow = {
   tva_rate?: number | string | null;
 };
 
+/** What the server holds for a quote, to compare with a version kept on a device. */
+export type QuoteServerState = Pick<QuoteRow, 'updated_at' | 'status' | 'customer_info' | 'items' | 'total_amount' | 'notes'>;
+
 type TemplateRow = {
   id: string;
   name: string;
@@ -107,6 +110,16 @@ export class SupabaseQuotesService {
     }
   }
 
+  /** Null when the server has no such quote. */
+  static async getServerState(id: string): Promise<QuoteServerState | null> {
+    const { data, error } = await (supabase.from('quotes') as any)
+      .select('updated_at, status, customer_info, items, total_amount, notes')
+      .eq('id', id)
+      .maybeSingle();
+    if (error) throw new Error(`Failed to read quote: ${error.message}`);
+    return (data as QuoteServerState) || null;
+  }
+
   static async updateQuoteStatus(id: string, status: string): Promise<void> {
     const { companyId, bypassFilter } = getCompanyContext();
     let q = (supabase.from('quotes') as any)
@@ -157,6 +170,29 @@ export class SupabaseQuotesService {
       throw new Error(`Failed to fetch quotes: ${(error as { message?: string })?.message || error}`);
     }
     return rows.map(row => mapQuoteRow(row));
+  }
+
+  /** The quotes of the account since `from`, as kept on the device (accountSync.ts). */
+  private static accountQuotes(columns: string, { from, ownedBy }: { from: string; ownedBy?: QuoteOwner }) {
+    const { companyId, bypassFilter } = getCompanyContext();
+    let query = (supabase.from('quotes') as any).select(columns)
+      .or('document_type.eq.quote,document_type.is.null')
+      .gte('created_at', from);
+    if (!bypassFilter && companyId) query = query.eq('company_id', companyId);
+    if (ownedBy) query = query.or(ownedQuotesFilter(ownedBy));
+    return query;
+  }
+
+  static async changedQuotes(options: { from: string; since: string | null; ownedBy?: QuoteOwner }): Promise<Quote[]> {
+    const rows = await readAll<QuoteRow>(() => {
+      const query = SupabaseQuotesService.accountQuotes('*', options);
+      return options.since ? query.gte('updated_at', options.since) : query;
+    });
+    return rows.map(row => mapQuoteRow(row));
+  }
+
+  static async quoteIds(options: { from: string; ownedBy?: QuoteOwner }): Promise<string[]> {
+    return (await readAll<{ id: string }>(() => SupabaseQuotesService.accountQuotes('id', options))).map(row => row.id);
   }
 
   static async deleteQuote(id: string): Promise<void> {

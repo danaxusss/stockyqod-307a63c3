@@ -1,3 +1,4 @@
+import { PHOTO_CACHE } from './offlineStore';
 /**
  * Force the browser onto the freshly deployed build.
  *
@@ -8,7 +9,8 @@
  * that cached assets can keep serving stale files too.
  *
  * Unregistering the service worker and clearing its caches before reloading
- * clears both cases.
+ * clears both cases. The product photos downloaded for offline use are kept:
+ * they do not depend on the build, and fetching them again is long.
  */
 export async function hardReloadApp(): Promise<void> {
   try {
@@ -21,7 +23,7 @@ export async function hardReloadApp(): Promise<void> {
   try {
     if ('caches' in window) {
       const keys = await caches.keys();
-      await Promise.all(keys.map(k => caches.delete(k).catch(() => false)));
+      await Promise.all(keys.filter(k => k !== PHOTO_CACHE).map(k => caches.delete(k).catch(() => false)));
     }
   } catch { /* not fatal */ }
 

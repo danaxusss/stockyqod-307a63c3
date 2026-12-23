@@ -224,6 +224,64 @@ async function createRequest(supabase: any, profileId: string, s: Submission): P
   return Array.isArray(data) ? data[0] : data;
 }
 
+type OfflineRef = { ref: string; savedAt: string | null };
+
+/** The device's own id for a request it may send twice (answer lost, or sent after a time offline). */
+function offlineRef(body: Record<string, unknown>): OfflineRef | null {
+  const ref = text(body.offline_ref, 80);
+  if (!UUID_RE.test(ref)) return null;
+  const saved = new Date(text(body.saved_at, 40));
+  return { ref, savedAt: Number.isNaN(saved.getTime()) ? null : saved.toISOString() };
+}
+
+/** Whether a kiosk shows this product: the rules of kiosk_product_search. */
+function kioskShows(kiosk: Record<string, unknown>, product: Record<string, unknown>): boolean {
+  const brands = (kiosk.visible_brands || []) as string[];
+  if (brands.length && !brands.includes(product.brand as string)) return false;
+  if (!kiosk.show_out_of_stock && totalStock(product.stock_levels) <= 0) return false;
+  if (kiosk.only_with_images && !/\S/.test(String(product.image ?? ""))) return false;
+  if (kiosk.only_with_sectors && !((product.sector_ids || []) as string[]).length) return false;
+  return true;
+}
+
+/**
+ * createRequest for a device that can work offline. The same `ref` gives the
+ * request created the first time. For one taken offline, products gone since
+ * are named in the note instead of losing the whole request.
+ */
+async function createRequestOnce(
+  // deno-lint-ignore no-explicit-any
+  supabase: any, kiosk: Record<string, unknown>, s: Submission, offline: OfflineRef | null,
+): Promise<{ request_id: string; request_number: string; repeated?: boolean }> {
+  const profileId = String(kiosk.id);
+  if (!offline) return createRequest(supabase, profileId, s);
+  const { data: earlier, error } = await supabase.from("kiosk_request_events")
+    .select("request_id, request:kiosk_requests!inner(request_number, kiosk_profile_id)")
+    .eq("details->>offline_ref", offline.ref).eq("request.kiosk_profile_id", profileId).limit(1);
+  if (error) throw error;
+  if (earlier?.length) return { request_id: earlier[0].request_id, request_number: earlier[0].request.request_number, repeated: true };
+
+  let submission = s;
+  if (offline.savedAt) {
+    const { data: rows, error: productsError } = await supabase.from("products")
+      .select("barcode, brand, image, stock_levels, sector_ids").in("barcode", s.items.map(item => item.barcode));
+    if (productsError) throw productsError;
+    const shown = new Set(((rows || []) as Array<Record<string, unknown>>).filter(row => kioskShows(kiosk, row)).map(row => row.barcode));
+    const gone = s.items.filter(item => !shown.has(item.barcode));
+    if (gone.length && gone.length < s.items.length) {
+      const lost = `Plus disponible à l'envoi : ${gone.map(item => `${item.barcode} x${item.quantity}`).join(", ")}`;
+      submission = { ...s, items: s.items.filter(item => shown.has(item.barcode)), note: [s.note, lost].filter(Boolean).join(" · ") };
+    }
+  }
+  const created = await createRequest(supabase, profileId, submission);
+  const { error: eventError } = await supabase.from("kiosk_request_events").insert({
+    request_id: created.request_id, event_type: "updated",
+    details: { offline_ref: offline.ref, ...(offline.savedAt ? { saved_at: offline.savedAt } : {}) },
+  });
+  if (eventError) console.warn("offline reference not kept:", eventError.message);
+  return created;
+}
+
 /** Total of a product's stock_levels ({ depot: quantity }). */
 function totalStock(levels: unknown): number {
   if (!levels || typeof levels !== "object") return 0;
@@ -258,7 +316,7 @@ serve(async (req) => {
     if (!action) return json(req, { error: "action is required" }, 400);
 
     // ── Public tablet endpoints ─────────────────────────────────────────────
-    if (action === "public_profile" || action === "public_catalog" || action === "public_brands" || action === "public_product_images" || action === "public_submit") {
+    if (action === "public_profile" || action === "public_catalog" || action === "public_brands" || action === "public_product_images" || action === "public_submit" || action === "public_snapshot") {
       const token = text(body.token, 80);
       if (!UUID_RE.test(token)) return json(req, { error: "Kiosk unavailable" }, 404);
 
@@ -368,6 +426,59 @@ serve(async (req) => {
         return json(req, { images });
       }
 
+      // Everything this kiosk shows, page by page, for a kiosk tablet to keep.
+      // Same rules and same fields as public_catalog, plus what its filters
+      // need; stock levels, suppliers and hidden prices are never sent.
+      if (action === "public_snapshot") {
+        const after = text(body.after, 200);
+        let version: string | undefined;
+        if (!after) {
+          const [latest, total, links] = await Promise.all([
+            supabase.from("products").select("updated_at").order("updated_at", { ascending: false, nullsFirst: false }).limit(1),
+            supabase.from("products").select("barcode", { count: "exact", head: true }),
+            supabase.from("product_photo_products").select("barcode", { count: "exact", head: true }),
+          ]);
+          if (latest.error) throw latest.error;
+          version = [latest.data?.[0]?.updated_at, total.count, links.count, kiosk.updated_at].join("|");
+          if (text(body.version, 300) === version) return json(req, { unchanged: true, version });
+        }
+        let productsQuery = supabase.from("products")
+          .select("barcode, name, brand, image, kiosk_category, price, reseller_price, stock_levels, sector_ids, series, subcategory, created_at")
+          .order("barcode").limit(1000);
+        if (after) productsQuery = productsQuery.gt("barcode", after);
+        const { data: rows, error } = await productsQuery;
+        if (error) throw error;
+        const page = (rows || []) as Array<Record<string, unknown>>;
+        const shown = page.filter(row => kioskShows(kiosk, row));
+
+        const photos: Record<string, string[]> = {};
+        if (page.length) {
+          const wanted = new Set(shown.map(row => row.barcode));
+          for (let from = 0; ; from += 1000) {
+            const { data: linked, error: linksError } = await supabase.from("product_photo_products")
+              .select("barcode, photo_id, photo:product_photos(storage_path)")
+              .gte("barcode", page[0].barcode).lte("barcode", page[page.length - 1].barcode)
+              .order("barcode").order("photo_id").range(from, from + 999);
+            if (linksError) throw linksError;
+            for (const link of (linked || []) as Array<{ barcode: string; photo: { storage_path: string } | null }>) {
+              if (link.photo?.storage_path && wanted.has(link.barcode)) (photos[link.barcode] ||= []).push(link.photo.storage_path);
+            }
+            if ((linked || []).length < 1000) break;
+          }
+        }
+        return json(req, {
+          ...(after ? {} : { version, featured: kiosk.featured_barcodes || [] }),
+          products: shown.map(row => ({
+            barcode: row.barcode, name: row.name, brand: row.brand, image: row.image, kiosk_category: row.kiosk_category,
+            price: kiosk.show_prices ? Number(kiosk.price_mode === "reseller" ? row.reseller_price : row.price) || 0 : null,
+            available: totalStock(row.stock_levels) > 0,
+            sector_ids: row.sector_ids || [], series: row.series || null, subcategory: row.subcategory || null, created_at: row.created_at,
+          })),
+          photos,
+          next: page.length ? page[page.length - 1].barcode : null,
+        });
+      }
+
       if (action === "public_catalog") {
         const search = text(body.search, 100);
         const category = ["utensils", "furniture", "equipment", "decoration", "raw_materials"].includes(body.category) ? body.category : null;
@@ -417,7 +528,7 @@ serve(async (req) => {
 
       const parsed = parseSubmission(body, kiosk);
       if ("error" in parsed) return json(req, { error: parsed.error }, 400);
-      const created = await createRequest(supabase, kiosk.id, parsed);
+      const created = await createRequestOnce(supabase, kiosk, parsed, offlineRef(body));
       return json(req, { success: true, request_id: created.request_id, request_number: created.request_number });
     }
     // ── Staff endpoints ────────────────────────────────────────────────────
@@ -513,7 +624,8 @@ serve(async (req) => {
         client = data;
       }
 
-      const created = await createRequest(supabase, profile.id, parsed);
+      const created = await createRequestOnce(supabase, profile, parsed, convert ? null : offlineRef(body));
+      if (created.repeated) return json(req, { success: true, request_id: created.request_id, request_number: created.request_number, quote: null });
       // The request goes straight to the agent who took it, not the shared queue.
       const clientLabel = client ? text(client.client_code, 40) || text(client.full_name, 120) : "";
       const note = `Saisie par ${actorName} (mode vendeur)${clientLabel ? ` · Client ${clientLabel}` : ""}`;

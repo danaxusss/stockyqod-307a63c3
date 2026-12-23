@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { AppState, Product } from '../types';
 import { StorageManager } from '../utils/storage';
 import { getProducts, saveProducts, updateCachedProducts } from '../utils/database';
+import { onPendingQuotesChange, pendingQuotes, sendPendingQuotes, startPendingQuotesSync } from '../utils/offlineQuotes';
+import { startPendingRequestsSync } from '../utils/offlineRequests';
 import { ProductUploadService } from '../utils/productUploadService';
 
 export type SyncState = 'idle' | 'syncing' | 'offline' | 'error';
@@ -117,6 +119,22 @@ export function useApp() {
     };
   }, [pullProducts]);
 
+  // Quotes saved without internet: count them for the menu and send them as
+  // soon as possible.
+  useEffect(() => {
+    let live = true;
+    const count = () => {
+      pendingQuotes()
+        .then(list => { if (live) setSyncInfo(prev => (prev.pendingChanges === list.length ? prev : { ...prev, pendingChanges: list.length })); })
+        .catch(() => undefined);
+    };
+    const stopListening = onPendingQuotesChange(count);
+    const stopSync = startPendingQuotesSync(count);
+    const stopRequests = startPendingRequestsSync();
+    count();
+    return () => { live = false; stopListening(); stopSync(); stopRequests(); };
+  }, []);
+
   // Role changes from other tabs
   useEffect(() => {
     const handleStorageChange = (e: StorageEvent) => {
@@ -130,6 +148,7 @@ export function useApp() {
 
   const syncData = useCallback(async (_forceSync = false): Promise<boolean> => {
     if (!state.isOnline) throw new Error('Sync requires internet connection');
+    await sendPendingQuotes();
     const products = await pullProducts();
     setState(prev => ({ ...prev, products, hasNewData: false }));
     return products.length > 0;
@@ -151,7 +170,7 @@ export function useApp() {
 
   const getSyncStats = async () => ({
     productCount: state.products.length,
-    pendingCount: 0,
+    pendingCount: syncInfo.pendingChanges,
   });
 
   const updateRole = (role: AppState['role']) => {

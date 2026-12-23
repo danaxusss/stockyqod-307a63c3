@@ -1,6 +1,7 @@
 import { supabase } from './supabaseClient';
 import { getToken } from './session';
 import { describeEdgeError } from './edgeError';
+import { isNetworkError } from './network';
 
 const FUNCTION_NAME = 'kiosk';
 const KIOSK_LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
@@ -41,6 +42,7 @@ export type KioskLanguage = 'fr' | 'en' | 'ar';
 export type KioskPriceMode = 'retail' | 'reseller';
 export type { KioskCategory } from './kioskCategories';
 
+import type { KioskSnapshotPage } from './kioskDeviceCopy';
 import type { KioskSort } from './kioskSort';
 export type { KioskSort } from './kioskSort';
 import type { KioskCategory } from './kioskCategories';
@@ -238,6 +240,36 @@ export interface KioskAdminProduct {
   reseller_price: number;
 }
 
+/**
+ * Without internet, the answer comes from this device (kioskOffline.ts).
+ * A visitor's own browser keeps no copy, so its error stands.
+ */
+async function orOffline<T>(server: () => Promise<T>, copy: (offline: typeof import('./kioskOffline')) => Promise<T | undefined>): Promise<T> {
+  const kept = async () => {
+    try { return await copy(await import('./kioskOffline')); } catch { return undefined; }
+  };
+  if (!navigator.onLine) {
+    const found = await kept();
+    if (found !== undefined) return found;
+  }
+  try {
+    return await server();
+  } catch (error) {
+    const unreachable = error instanceof KioskRequestError ? error.status === null : isNetworkError(error);
+    const found = unreachable ? await kept() : undefined;
+    if (found === undefined) throw error;
+    return found;
+  }
+}
+
+/** Names a request made by a device that can keep it: sent twice, it is created once. */
+export interface OfflineRef {
+  ref: string;
+  /** When it was taken, for one sent later. */
+  savedAt?: string;
+}
+const offlineFields = (offline?: OfflineRef) => (offline ? { offline_ref: offline.ref, ...(offline.savedAt ? { saved_at: offline.savedAt } : {}) } : {});
+
 async function invoke<T>(body: Record<string, unknown>, staff = false): Promise<T> {
   const payload = staff ? { ...body, session_token: getToken() } : body;
   if (staff && !payload.session_token) throw new Error('Reconnectez-vous pour accéder aux demandes kiosque.');
@@ -270,7 +302,7 @@ export class KioskService {
   }
 
   static async loadPublic(token: string): Promise<{ profile: KioskPublicProfile; brands: string[]; sectors?: KioskSector[]; brand_series?: Record<string, string[]> }> {
-    return invoke({ action: 'public_profile', token });
+    return orOffline(() => invoke({ action: 'public_profile', token }), offline => offline.offlineKiosk(token));
   }
 
   /** Brands (and their series) that still have products for these filters. */
@@ -281,12 +313,12 @@ export class KioskService {
     featuredOnly?: boolean;
     sector?: string | null;
   } = {}): Promise<{ brands: string[]; brand_series: Record<string, string[]>; subcategories?: KioskSubcategory[] }> {
-    return invoke({
+    return orOffline(() => invoke({
       action: 'public_brands', token,
       search: options.search || '', category: options.category || null,
       only_available: options.onlyAvailable === true, featured_only: options.featuredOnly === true,
       sector: options.sector || null,
-    });
+    }), offline => offline.offlineBrands(token, options));
   }
 
   static async listPublicProducts(token: string, options: {
@@ -302,7 +334,7 @@ export class KioskService {
     page?: number;
     pageSize?: number;
   } = {}): Promise<{ products: KioskProduct[]; total: number; page: number; page_size: number }> {
-    return invoke({
+    return orOffline(() => invoke({
       action: 'public_catalog', token,
       search: options.search || '', category: options.category || null,
       brand: options.brand || null, only_available: options.onlyAvailable === true,
@@ -313,7 +345,7 @@ export class KioskService {
       ...(options.subcategory ? { subcategory: options.subcategory } : {}),
       ...(options.sort && options.sort !== 'relevance' ? { sort: options.sort } : {}),
       page: options.page || 0, page_size: options.pageSize || 30,
-    });
+    }), offline => offline.offlineCatalog(token, options));
   }
 
   /**
@@ -327,8 +359,16 @@ export class KioskService {
       const images = Array.isArray(result?.images) ? result.images.filter((image): image is string => typeof image === 'string' && kioskHasImage(image)) : [];
       return images.length ? images : fallback;
     } catch {
-      return fallback;
+      try {
+        const kept = await (await import('./kioskOffline')).offlineProductImages(token, barcode, fallback[0] ?? null);
+        return kept.length ? kept : fallback;
+      } catch { return fallback; }
     }
+  }
+
+  /** One page of everything this kiosk shows, for a tablet to keep (kioskDeviceCopy.ts). */
+  static async snapshot(token: string, options: { version?: string; after?: string }): Promise<KioskSnapshotPage> {
+    return invoke({ action: 'public_snapshot', token, ...options });
   }
 
   static async submit(token: string, customer: {
@@ -336,15 +376,16 @@ export class KioskService {
     phone: string;
     email?: string;
     note?: string;
-  }, items: Array<{ barcode: string; quantity: number }>, deferContact = false): Promise<{ request_id: string; request_number: string }> {
-    return invoke({ action: 'public_submit', token, customer, items, defer_contact: deferContact });
+  }, items: Array<{ barcode: string; quantity: number }>, deferContact = false, offline?: OfflineRef): Promise<{ request_id: string; request_number: string }> {
+    return invoke({ action: 'public_submit', token, customer, items, defer_contact: deferContact, ...offlineFields(offline) });
   }
 
   /** Sales mode: stock and both prices of catalogue products, for staff only. */
   static async agentProductInfo(barcodes: string[]): Promise<KioskAgentProductInfo[]> {
     if (!barcodes.length) return [];
-    const data = await invoke<{ products: KioskAgentProductInfo[] }>({ action: 'agent_product_info', barcodes: barcodes.slice(0, 100) }, true);
-    return data.products || [];
+    return orOffline(async () => (
+      (await invoke<{ products: KioskAgentProductInfo[] }>({ action: 'agent_product_info', barcodes: barcodes.slice(0, 100) }, true)).products || []
+    ), offline => offline.offlineProductInfo(barcodes));
   }
 
   /**
@@ -353,13 +394,14 @@ export class KioskService {
    */
   static async agentSubmit(token: string, customer: { name: string; phone: string; email?: string; note?: string },
     items: Array<{ barcode: string; quantity: number }>,
-    options: { deferContact?: boolean; clientId?: string | null; convert?: boolean } = {},
+    options: { deferContact?: boolean; clientId?: string | null; convert?: boolean; offline?: OfflineRef } = {},
   ): Promise<{ request_id: string; request_number: string; quote: { quote_id: string; quote_number: string } | null }> {
     return invoke({
       action: 'agent_submit', token, customer, items,
       defer_contact: options.deferContact === true,
       client_id: options.clientId || null,
       convert: options.convert === true,
+      ...offlineFields(options.offline),
     }, true);
   }
 

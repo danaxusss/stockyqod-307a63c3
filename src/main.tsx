@@ -16,6 +16,8 @@ import { hardReloadApp } from "./utils/appReload";
 const RELOAD_GUARD = "stocky_chunk_reload_at";
 
 window.addEventListener("vite:preloadError", (event) => {
+  // Without internet, reloading would drop the stored app for nothing.
+  if (!navigator.onLine) return;
   const last = Number(sessionStorage.getItem(RELOAD_GUARD) || 0);
   if (Date.now() - last < 60_000) {
     console.error("[app] chunk load failed again after reloading; letting the error surface", event);

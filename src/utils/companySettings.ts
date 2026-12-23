@@ -234,6 +234,30 @@ export function vatSettingsPayload(settings: Partial<CompanySettings>): Record<s
   };
 }
 
+// The letterhead kept on the device, to print quotes without internet.
+const keptKey = (companyId: string) => `stocky.letterhead.${companyId}`;
+
+function keepSettings(companyId: string, settings: CompanySettings): void {
+  // The special PIN has no use on a document and stays off the device.
+  try { localStorage.setItem(keptKey(companyId), JSON.stringify({ ...settings, special_pin: '' })); } catch { /* storage full */ }
+}
+
+function keptSettings(companyId: string): CompanySettings | null {
+  try { return JSON.parse(localStorage.getItem(keptKey(companyId)) || 'null'); } catch { return null; }
+}
+
+let letterheadReady = '';
+
+/** Keep the company's letterhead, logo and stamp on the device, once per visit. */
+export async function keepLetterhead(companyId: string | null | undefined): Promise<void> {
+  if (!companyId || letterheadReady === companyId || !navigator.onLine) return;
+  const settings = await CompanySettingsService.getSettings(companyId);
+  if (!settings) return;
+  // Reading an image is enough: the service worker keeps it (public/sw.js).
+  await Promise.all([settings.logo_url, settings.stamp_url].filter(Boolean).map(url => fetch(url as string)));
+  if (navigator.serviceWorker?.controller) letterheadReady = companyId;
+}
+
 export class CompanySettingsService {
   /**
    * Load settings for a specific company (from `companies` table).
@@ -241,10 +265,13 @@ export class CompanySettingsService {
    */
   static async getSettings(companyId?: string): Promise<CompanySettings | null> {
     if (companyId) {
+      if (!navigator.onLine) return keptSettings(companyId);
       // Same shared, short-lived cache as the rest of the app's company reads.
       const data = await SupabaseCompaniesService.getCompanyById(companyId).catch(() => null);
       if (data) {
-        return this.mapCompanyRow(data as any);
+        const settings = this.mapCompanyRow(data as any);
+        keepSettings(companyId, settings);
+        return settings;
       }
     }
     // Fall back to legacy global company_settings

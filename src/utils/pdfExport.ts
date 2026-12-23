@@ -1025,7 +1025,8 @@ export class PdfExportService {
     if (showProductImages) {
       let currentImages = new Map<string, string | null>();
       try {
-        currentImages = await loadCurrentProductImages(quote.items.map(item => item.product?.barcode || ''));
+        // Offline the photos named in the quote are used at once.
+        if (navigator.onLine) currentImages = await loadCurrentProductImages(quote.items.map(item => item.product?.barcode || ''));
       } catch {
         // Fall back to the product snapshot stored in the quote.
       }

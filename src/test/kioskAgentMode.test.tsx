@@ -138,7 +138,7 @@ describe('Kiosk sales mode', () => {
     expect(screen.getByRole('heading', { name: 'Demande enregistrée' })).toBeInTheDocument();
     expect(screen.queryByText(/Nouvelle demande dans/)).not.toBeInTheDocument();
     expect(service.agentSubmit).toHaveBeenCalledWith(TOKEN, expect.objectContaining({ name: 'Nouveau Client' }), expect.any(Array),
-      { deferContact: false, clientId: undefined, convert: false });
+      { deferContact: false, clientId: undefined, convert: false, offline: { ref: expect.any(String) } });
     fireEvent.click(screen.getByRole('button', { name: /Mes demandes/ }));
     expect(agent.onOpenRequests).toHaveBeenCalled();
   });

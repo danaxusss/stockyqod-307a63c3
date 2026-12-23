@@ -5,6 +5,9 @@ import { FileText, Search, Edit, Trash2, FileDown, Plus, SortAsc, SortDesc, Aler
 import { Quote } from '../types';
 import { quoteCompanyId, SupabaseQuotesService } from '../utils/supabaseQuotes';
 import { SupabaseDocumentsService } from '../utils/supabaseDocuments';
+import { discardPendingQuote, onPendingQuotesChange, pendingQuote, pendingQuotes } from '../utils/offlineQuotes';
+import { copiedQuote, copiedQuotes } from '../utils/accountCopy';
+import { orDeviceCopy } from '../utils/network';
 import { ActivityLogger } from '../utils/activityLogger';
 import { PdfExportService } from '../utils/pdfExport';
 import { CompanySettingsService, CompanySettings, DEFAULT_SHARE_TEMPLATES } from '../utils/companySettings';
@@ -23,7 +26,8 @@ import { useCompactList, useIsMobile } from '../hooks/use-mobile';
 import { formatMoney } from '../utils/format';
 
 /** Quote status, the same words and colours as in the quote editor. */
-function QuoteStatus({ status }: { status: Quote['status'] }) {
+function QuoteStatus({ status, waiting }: { status: Quote['status']; waiting?: { error?: string } }) {
+  if (waiting) return <span title={waiting.error || 'Enregistré sur cet appareil, envoyé dès le retour de la connexion'}><StatusPill tone={waiting.error ? 'danger' : 'neutral'}>{waiting.error ? 'Envoi refusé' : 'À envoyer'}</StatusPill></span>;
   if (status === 'final') return <StatusPill tone="success">Confirmé</StatusPill>;
   if (status === 'pending') return <StatusPill tone="info">Envoyé</StatusPill>;
   return <StatusPill tone="warning">En attente</StatusPill>;
@@ -42,6 +46,8 @@ export function QuotesHistoryPage() {
   const owner = quoteOwnerOf(currentUser?.username ? currentUser : authenticatedUser);
   const ownerKey = access.ownQuotesOnly ? JSON.stringify(owner) : 'all';
   const [quotes, setQuotes] = useState<Quote[]>([]);
+  // Quotes still on this device only (or edited here), by id.
+  const [waiting, setWaiting] = useState<Record<string, { error?: string }>>({});
   const [filteredQuotes, setFilteredQuotes] = useState<Quote[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -65,18 +71,37 @@ export function QuotesHistoryPage() {
 
   const loadQuotes = useCallback(async () => {
     setIsLoading(true); setMessage(null);
+    const queued = await pendingQuotes().catch(() => []);
+    setWaiting(Object.fromEntries(queued.map(entry => [entry.id, { error: entry.error }])));
+    const local = queued.map(entry => entry.quote);
     try {
       // A salesperson without a username sees nothing rather than everyone's quotes.
       const ownedBy = access.ownQuotesOnly ? owner : undefined;
-      const allQuotes = access.ownQuotesOnly && !owner ? [] : await SupabaseQuotesService.getAllQuotes(undefined, { ownedBy: ownedBy || undefined });
+      const serverQuotes = access.ownQuotesOnly && !owner ? [] : await orDeviceCopy(() => SupabaseQuotesService.getAllQuotes(undefined, { ownedBy: ownedBy || undefined }), copiedQuotes);
+      const localIds = new Set(local.map(quote => quote.id));
+      const allQuotes = [...local, ...serverQuotes.filter(quote => !localIds.has(quote.id))];
       setQuotes(allQuotes); setFilteredQuotes(allQuotes);
     } catch (error) {
+      setQuotes(local); setFilteredQuotes(local);
       setMessage({ type: 'error', text: 'Erreur lors du chargement des devis' });
     } finally { setIsLoading(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ownerKey stands for owner and access
   }, [ownerKey]);
 
   useEffect(() => { loadQuotes(); }, [loadQuotes]);
+  // A quote was sent, or the connection changed.
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const refresh = () => { setOnline(navigator.onLine); loadQuotes(); };
+    const stop = onPendingQuotesChange(refresh);
+    window.addEventListener('online', refresh);
+    window.addEventListener('offline', refresh);
+    return () => { stop(); window.removeEventListener('online', refresh); window.removeEventListener('offline', refresh); };
+  }, [loadQuotes]);
+
+  /** The latest version for a PDF: the device's while it waits, else the server's. */
+  const latestQuote = async (id: string) => (await pendingQuote(id).catch(() => undefined))?.quote
+    ?? await orDeviceCopy<Quote | null>(() => SupabaseQuotesService.getQuote(id), () => copiedQuote(id));
 
   // Fallback letterhead: the user's own company (never the legacy global row,
   // which carries another company's logo).
@@ -117,8 +142,15 @@ export function QuotesHistoryPage() {
   const handleSort = (field: SortField) => { if (sortField === field) setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc'); else { setSortField(field); setSortOrder('asc'); } };
 
   const handleDelete = async (quote: Quote) => {
-    if (!window.confirm(`Supprimer le devis ${quote.quoteNumber} ?`)) return;
+    if (!window.confirm(waiting[quote.id]
+      ? `Supprimer la version de ${quote.quoteNumber} enregistrée sur cet appareil et pas encore envoyée ?`
+      : `Supprimer le devis ${quote.quoteNumber} ?`)) return;
     try {
+      if (waiting[quote.id]) {
+        await discardPendingQuote(quote.id);
+        setMessage({ type: 'success', text: 'Version non envoyée supprimée' });
+        return;
+      }
       await SupabaseQuotesService.deleteQuote(quote.id);
       await ActivityLogger.log('quote_deleted', `Quote ${quote.quoteNumber} deleted`, 'quote', quote.id);
       setMessage({ type: 'success', text: 'Devis supprimé' });
@@ -130,7 +162,7 @@ export function QuotesHistoryPage() {
     setIsExporting(quote.id);
     try {
       const [freshQuote, freshSettings] = await Promise.all([
-        SupabaseQuotesService.getQuote(quote.id),
+        latestQuote(quote.id),
         CompanySettingsService.getSettings(quoteCompanyId(quote)),
       ]);
 
@@ -244,7 +276,7 @@ export function QuotesHistoryPage() {
   const handlePrintPreview = async (quote: Quote) => {
     try {
       const [freshQuote, freshSettings] = await Promise.all([
-        SupabaseQuotesService.getQuote(quote.id),
+        latestQuote(quote.id),
         CompanySettingsService.getSettings(quoteCompanyId(quote)),
       ]);
       const { blob, filename } = await PdfExportService.generatePdfBlob(freshQuote || quote, freshSettings || companySettings);
@@ -269,9 +301,9 @@ export function QuotesHistoryPage() {
     ...((isCompta || isSuperAdmin) ? [{
       label: 'Créer un BL', icon: isCreatingBL === quote.id ? <Loader className="h-4 w-4 animate-spin" /> : <Truck className="h-4 w-4 text-sky-600" />,
       onSelect: () => handleCreateBL(quote),
-      disabled: isCreatingBL === quote.id || quote.status === 'final' || (!!quote.document_type && quote.document_type !== 'quote'),
+      disabled: !!waiting[quote.id] || isCreatingBL === quote.id || quote.status === 'final' || (!!quote.document_type && quote.document_type !== 'quote'),
     }] : []),
-    { label: 'Dupliquer', icon: <Copy className="h-4 w-4 text-muted-foreground" />, onSelect: () => handleDuplicate(quote) },
+    { label: 'Dupliquer', icon: <Copy className="h-4 w-4 text-muted-foreground" />, onSelect: () => handleDuplicate(quote), disabled: !!waiting[quote.id] },
     { label: 'Supprimer', icon: <Trash2 className="h-4 w-4" />, onSelect: () => handleDelete(quote), danger: true, separated: true },
   ];
 
@@ -318,6 +350,11 @@ export function QuotesHistoryPage() {
             {message.type === 'success' ? <Check className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
             <span>{message.text}</span>
           </div>
+        )}
+        {!online && (
+          <p role="status" className="mb-3 rounded-lg border border-border bg-secondary/60 p-2 text-sm text-foreground">
+            Hors ligne : vous voyez les devis des 12 derniers mois gardés sur cet appareil.
+          </p>
         )}
         <div className="rounded-xl border border-border bg-card p-3 shadow-sm">
           <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 lg:grid-cols-4">
@@ -373,7 +410,7 @@ export function QuotesHistoryPage() {
                 {currentQuotes.map(quote => (
                   <DocumentCard key={quote.id} to={`/quote-cart/${quote.id}`}
                     number={quote.quoteNumber}
-                    status={<QuoteStatus status={quote.status} />}
+                    status={<QuoteStatus status={quote.status} waiting={waiting[quote.id]} />}
                     title={quote.customer.fullName || '—'}
                     subtitle={[quote.customer.phoneNumber, quote.customer.city, isAdmin && quote.customer.salesPerson].filter(Boolean).join(' · ')}
                     date={formatDate(quote.createdAt)}
@@ -408,7 +445,7 @@ export function QuotesHistoryPage() {
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-muted-foreground">{formatDate(quote.createdAt)}</td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums text-foreground">{formatMoney(quote.totalAmount)}</td>
-                      <td className="px-3 py-2.5"><QuoteStatus status={quote.status} /></td>
+                      <td className="px-3 py-2.5"><QuoteStatus status={quote.status} waiting={waiting[quote.id]} /></td>
                       {isAdmin && <td className="px-3 py-2.5 text-foreground">{quote.customer.salesPerson}</td>}
                       {isSuperAdmin && <td className="px-3 py-2.5 text-muted-foreground">{quote.createdBy || '—'}</td>}
                       <td className="px-3 py-2.5">

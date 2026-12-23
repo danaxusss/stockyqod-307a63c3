@@ -2,6 +2,8 @@ import { supabase } from './supabaseClient';
 import { getCompanyContext } from './supabaseCompanyFilter';
 import { readAll, type Pageable } from './readAll';
 import { ilikePattern } from './commandSearch';
+import { copiedClients, fold } from './accountCopy';
+import { orDeviceCopy } from './network';
 import { writeTolerant } from './schemaFallback';
 
 // clients.is_individual comes with 20261125120000_billing_compliance.sql:
@@ -57,25 +59,54 @@ export interface UpdateClientRequest {
 export class SupabaseClientsService {
   static async getAllClients(): Promise<Client[]> {
     const { companyId, isSuperAdmin } = getCompanyContext();
-    return readAll<Client>(() => {
+    return orDeviceCopy(() => readAll<Client>(() => {
       let query = supabase.from('clients').select('*').order('created_at', { ascending: false });
       if (!isSuperAdmin && companyId) query = query.eq('company_id', companyId);
       return query as unknown as Pageable<Client>;
+    }), copiedClients);
+  }
+
+  /** For the copy kept on the device: clients changed since then (all without a date). */
+  static async changedClients(since: string | null): Promise<Client[]> {
+    const { companyId, isSuperAdmin } = getCompanyContext();
+    return readAll<Client>(() => {
+      let query = supabase.from('clients').select('*');
+      if (!isSuperAdmin && companyId) query = query.eq('company_id' as never, companyId as never);
+      if (since) query = query.gte('updated_at', since);
+      return query as unknown as Pageable<Client>;
     });
+  }
+
+  static async clientIds(): Promise<string[]> {
+    const { companyId, isSuperAdmin } = getCompanyContext();
+    const rows = await readAll<{ id: string }>(() => {
+      let query = supabase.from('clients').select('id');
+      if (!isSuperAdmin && companyId) query = query.eq('company_id' as never, companyId as never);
+      return query as unknown as Pageable<{ id: string }>;
+    });
+    return rows.map(row => row.id);
   }
 
   // Client base is shared globally — search across all companies to avoid duplicates
   static async searchClients(query: string): Promise<Client[]> {
     const q = query.trim();
     if (!q) return [];
-    const { data, error } = await supabase
-      .from('clients')
-      .select('*')
-      .or(clientSearchFilter(q))
-      .order('full_name')
-      .limit(10);
-    if (error) throw error;
-    return data || [];
+    return orDeviceCopy(async () => {
+      const { data, error } = await supabase
+        .from('clients')
+        .select('*')
+        .or(clientSearchFilter(q))
+        .order('full_name')
+        .limit(10);
+      if (error) throw error;
+      return (data || []) as Client[];
+    }, async () => {
+      const wanted = fold(q);
+      return (await copiedClients())
+        ?.filter(client => [client.full_name, client.phone_number, client.client_code].some(value => fold(value).includes(wanted)))
+        .sort((a, b) => a.full_name.localeCompare(b.full_name, 'fr'))
+        .slice(0, 10);
+    });
   }
 
   // Global phone lookup — phone numbers are unique across the entire client base
