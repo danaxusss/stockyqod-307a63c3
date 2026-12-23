@@ -35,6 +35,7 @@ import { ExcelExportService } from '../utils/excelExport';
 const loadPdfExport = () => import('../utils/pdfExport').then(m => m.PdfExportService);
 import { CompanySettingsService, CompanySettings, DEFAULT_SHARE_TEMPLATES } from '../utils/companySettings';
 import { quoteCompanyId, SupabaseQuotesService } from '../utils/supabaseQuotes';
+import { pendingQuote, saveQuoteAnywhere } from '../utils/offlineQuotes';
 import { attachmentsSummary, createAttachmentsLink, findQuoteAttachments, NO_ATTACHMENTS, quoteBundleSections, type QuoteAttachments } from '../utils/quoteAttachments';
 import { buildSheetBundle, bundleFileName, companyFromSettings, downloadBundle } from '../utils/sheetBundle';
 import { ActivityLogger } from '../utils/activityLogger';
@@ -75,6 +76,8 @@ export function QuoteCartPage() {
 
   // Quote state
   const [quote, setQuote] = useState<Quote | null>(null);
+  // When the server's copy last changed, as this page knows it (null: not there yet).
+  const serverBaseRef = useRef<string | null>(null);
   const [items, setItems] = useState<QuoteItem[]>([]);
   const [customer, setCustomer] = useState<CustomerInfo>({
     fullName: '',
@@ -223,7 +226,15 @@ export function QuoteCartPage() {
 
       setIsLoading(true);
       try {
-        const loadedQuote = await SupabaseQuotesService.getQuote(quoteId!);
+        // A version waiting on this device is newer than the server's.
+        const waiting = await pendingQuote(quoteId!).catch(() => undefined);
+        if (!waiting && !navigator.onLine) {
+          showToast({ type: 'warning', title: 'Hors ligne', message: 'Ce devis n’est pas sur cet appareil. Il s’ouvrira dès le retour de la connexion.' });
+          navigate('/quotes-history');
+          return;
+        }
+        const loadedQuote = waiting?.quote ?? await SupabaseQuotesService.getQuote(quoteId!);
+        serverBaseRef.current = waiting ? waiting.base : loadedQuote?.updatedAt?.toISOString() ?? null;
         if (loadedQuote) {
           setQuote(loadedQuote);
           setItems(loadedQuote.items);
@@ -316,7 +327,7 @@ export function QuoteCartPage() {
 
   /** Share link for the joined sheets and photos, when the option is on. */
   const attachmentsLink = async () => {
-    if (!attachTechSheets || !hasAttachments) return null;
+    if (!attachTechSheets || !hasAttachments || !navigator.onLine) return null;
     const link = await createAttachmentsLink(quoteNumber, attachments, techSheetsExpiry === 'never' ? null : parseInt(techSheetsExpiry, 10), quoteCompanyId(quote) || companyId || null);
     if (link.imagesDropped) {
       showToast({ type: 'warning', title: 'Photos non jointes', message: 'Exécutez la migration 20261109120000_share_link_product_images.sql pour partager aussi les photos.' });
@@ -724,12 +735,15 @@ export function QuoteCartPage() {
         tva_rate: savedTvaRate,
       };
 
-      await SupabaseQuotesService.saveQuote(quoteData);
-      await ActivityLogger.log('quote_created', `Quote ${quoteNumber} saved`, 'quote', quoteData.id);
+      const saved = await saveQuoteAnywhere(quoteData, serverBaseRef.current);
+      serverBaseRef.current = saved.base;
+      const onServer = saved.where === 'server';
+      // Without internet, the log and the client file follow when the quote is sent.
+      if (onServer) await ActivityLogger.log('quote_created', `Quote ${quoteNumber} saved`, 'quote', quoteData.id);
       setQuote(quoteData);
 
       // Save custom seller name to admin profile if using "Autre"
-      if (useCustomSeller && isAdmin && customer.salesPerson.trim()) {
+      if (onServer && useCustomSeller && isAdmin && customer.salesPerson.trim()) {
         const adminUser = currentUser || authenticatedUser;
         if (adminUser && adminUser.custom_seller_name !== customer.salesPerson.trim()) {
           try {
@@ -741,7 +755,7 @@ export function QuoteCartPage() {
       }
 
       // Upsert client record if phone number provided
-      if (customer.phoneNumber.trim()) {
+      if (onServer && customer.phoneNumber.trim()) {
         try {
           const phone = customer.phoneNumber.trim();
           const name = customer.fullName.trim();
@@ -779,10 +793,10 @@ export function QuoteCartPage() {
       if (!isAutoSave) {
         showToast({
           type: 'success',
-          title: 'Sauvegarde réussie',
-          message: navigator.onLine 
-            ? 'Devis sauvegardé localement et synchronisé avec le serveur'
-            : 'Devis sauvegardé localement (sera synchronisé quand vous serez en ligne)'
+          title: onServer ? 'Sauvegarde réussie' : 'Enregistré sur cet appareil',
+          message: onServer
+            ? 'Devis enregistré sur le serveur'
+            : 'Devis enregistré sur cet appareil. Il sera envoyé dès que Stocky sera ouvert avec internet.'
         });
         // Clear cart if this was a new quote created from cart
         if (!isEditing && cart.items.length > 0) {
@@ -817,6 +831,10 @@ export function QuoteCartPage() {
       showToast({ type: 'error', title: 'Erreurs de validation', message: 'Veuillez corriger les erreurs avant de continuer' });
       return;
     }
+    if (!navigator.onLine) {
+      showToast({ type: 'warning', title: 'Hors ligne', message: 'La création d’un BL demande une connexion. Enregistrez le devis en attendant.' });
+      return;
+    }
     setIsCreatingBL(true);
     try {
       const { totalAmount } = calculateTotals();
@@ -839,7 +857,7 @@ export function QuoteCartPage() {
         notes,
         tva_rate: savedTvaRate,
       };
-      await SupabaseQuotesService.saveQuote(quoteData);
+      serverBaseRef.current = (await saveQuoteAnywhere(quoteData, serverBaseRef.current)).base;
       setQuote(quoteData);
       setIsDirty(false);
 

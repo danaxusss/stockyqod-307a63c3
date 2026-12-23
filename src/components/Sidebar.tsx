@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Package, RefreshCw, LogOut, ChevronLeft, ChevronRight, ChevronDown, X, Sun, Moon, Home, Search, EllipsisVertical, Bot, Menu,
+  Package, RefreshCw, LogOut, ChevronLeft, ChevronRight, ChevronDown, X, Sun, Moon, Home, Search, EllipsisVertical, Bot, Menu, CloudOff,
 } from 'lucide-react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '../hooks/useTheme';
@@ -11,6 +11,7 @@ import { useHomeData } from '../hooks/useHomeData';
 import { useAppContext } from '../context/AppContext';
 import { useToast } from '../context/ToastContext';
 import { moduleForPath, activeItem, type NavModule } from '../lib/navigation';
+import { OfflineDialog } from './OfflineDialog';
 import { openSearch } from '../utils/searchEvents';
 import { useIsTouch, useMediaQuery } from '../hooks/useMediaQuery';
 
@@ -53,6 +54,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose, onRequestOpen, onOp
   const menuRef = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const [offlineOpen, setOfflineOpen] = useState(false);
 
   const { theme, toggle: toggleTheme } = useTheme();
   const { isAdmin, isSuperAdmin, companyName, currentUser, newRole, tasksRole, logout: adminLogout } = useAuth();
@@ -285,6 +287,8 @@ export function Sidebar({ mobileOpen = false, onMobileClose, onRequestOpen, onOp
         })}
       </nav>
 
+      {offlineOpen && <OfflineDialog onClose={() => setOfflineOpen(false)} />}
+
       {/* Account */}
       <div ref={menuRef} className="relative shrink-0 border-t border-border p-3">
         {menuOpen && (
@@ -292,6 +296,11 @@ export function Sidebar({ mobileOpen = false, onMobileClose, onRequestOpen, onOp
             {isOnline && (
               <button role="menuitem" onClick={() => { setMenuOpen(false); handleSync(); }} disabled={isSyncing} className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-secondary disabled:opacity-50 touch:min-h-11">
                 <RefreshCw className={`h-4 w-4 text-muted-foreground ${isSyncing ? 'animate-spin' : ''}`} aria-hidden="true" />Synchroniser les données
+              </button>
+            )}
+            {!access.tasksOnly && (
+              <button role="menuitem" onClick={() => { setMenuOpen(false); setOfflineOpen(true); }} className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-secondary touch:min-h-11">
+                <CloudOff className="h-4 w-4 text-muted-foreground" aria-hidden="true" />Mode hors ligne
               </button>
             )}
             {assistantInMenu && onOpenAssistant && (

@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react-swc";
 import fs from "fs";
 import path from "path";
 import { kioskManifestMiddleware } from "./kiosk-manifest.js";
+import { offlineBuild } from "./offline-build";
 
 // Same per-kiosk manifest as server.js serves in production, for `vite` and `vite preview`.
 function kioskManifest(): Plugin {
@@ -22,7 +23,7 @@ export default defineConfig({
       overlay: false,
     },
   },
-  plugins: [react(), kioskManifest()],
+  plugins: [react(), kioskManifest(), offlineBuild()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

@@ -25,6 +25,9 @@ type QuoteRow = {
   tva_rate?: number | string | null;
 };
 
+/** What the server holds for a quote, to compare with a version kept on a device. */
+export type QuoteServerState = Pick<QuoteRow, 'updated_at' | 'status' | 'customer_info' | 'items' | 'total_amount' | 'notes'>;
+
 type TemplateRow = {
   id: string;
   name: string;
@@ -105,6 +108,16 @@ export class SupabaseQuotesService {
     if (error) {
       throw new Error(`Failed to save quote: ${error.message}`);
     }
+  }
+
+  /** Null when the server has no such quote. */
+  static async getServerState(id: string): Promise<QuoteServerState | null> {
+    const { data, error } = await (supabase.from('quotes') as any)
+      .select('updated_at, status, customer_info, items, total_amount, notes')
+      .eq('id', id)
+      .maybeSingle();
+    if (error) throw new Error(`Failed to read quote: ${error.message}`);
+    return (data as QuoteServerState) || null;
   }
 
   static async updateQuoteStatus(id: string, status: string): Promise<void> {
