@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
 import {
   ArrowDown, ArrowLeft, ArrowUp, Check, ChevronLeft, ChevronRight, Clipboard, Download, ExternalLink, History, ImageOff,
-  Film, Link2, Loader2, MonitorSmartphone, PackagePlus, Plus, QrCode, RefreshCw, RotateCw,
+  Film, LayoutGrid, Link2, Loader2, Map as MapIcon, MonitorSmartphone, PackagePlus, Plus, QrCode, RefreshCw, RotateCw,
   Save, Search, Settings2, ShoppingCart, Sparkles, Star, Trash2, Upload, UserRound, X,
 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
@@ -18,8 +18,10 @@ import { DEFAULT_KIOSK_ACCENT, isHexColor, readableTextOn } from '../../utils/ki
 import { useQrCode } from '../../hooks/useQrCode';
 import { KioskDeviceSetupDialog } from './KioskDeviceSetupDialog';
 import { ProductImg } from '../../components/ProductImg';
+import { KioskConfiguratorPanel } from './KioskConfiguratorPanel';
+import { KioskCustomItems, KioskRequestPlan } from './KioskRequestPlan';
 
-type Tab = 'requests' | 'settings';
+type Tab = 'requests' | 'settings' | 'configurator';
 
 const STATUS_LABELS: Record<KioskRequestStatus, string> = {
   new: 'Nouvelle', assigned: 'Assignée', reviewing: 'En révision', prepared: 'Préparée',
@@ -144,6 +146,11 @@ export default function KioskAdminPage() {
   const [savingRequest, setSavingRequest] = useState(false);
   const [editingProfile, setEditingProfile] = useState<KioskAdminProfile | null>(null);
   const [qrProfile, setQrProfile] = useState<KioskAdminProfile | null>(null);
+  const [configuratorDirty, setConfiguratorDirty] = useState(false);
+  const openTab = (next: Tab) => {
+    if (next !== tab && configuratorDirty && !window.confirm('Quitter sans enregistrer les produits du configurateur ?')) return;
+    setTab(next);
+  };
 
   const loadBootstrap = useCallback(async () => {
     setError('');
@@ -216,6 +223,10 @@ export default function KioskAdminPage() {
       showToast({ type: 'error', title: 'Coordonnées invalides', message: 'Vérifiez le nom, le téléphone et l’adresse e-mail du client.' });
       return false;
     }
+    if (request.custom_items?.some(item => !item.name.trim())) {
+      showToast({ type: 'error', title: 'Informations manquantes', message: 'Donnez un nom à chaque produit hors catalogue.' });
+      return false;
+    }
     setSavingRequest(true);
     try {
       await KioskService.updateRequest(request.id, request);
@@ -236,6 +247,10 @@ export default function KioskAdminPage() {
     if (!selectedRequest || selectedRequest.quote_id) return;
     if (selectedRequest.contact_details_pending || !hasCompleteContact(selectedRequest)) {
       showToast({ type: 'error', title: 'Coordonnées à compléter', message: 'Complétez et vérifiez les coordonnées du client avant de créer le devis.' });
+      return;
+    }
+    if (selectedRequest.custom_items?.some(item => item.unit_price === null)) {
+      showToast({ type: 'error', title: 'Prix à compléter', message: 'Donnez un prix à chaque produit hors catalogue, ou retirez-le, avant de créer le devis.' });
       return;
     }
     if (!window.confirm('Enregistrer les modifications et créer un devis brouillon à partir de cette demande ?')) return;
@@ -296,9 +311,10 @@ export default function KioskAdminPage() {
         <button onClick={refreshAll} disabled={refreshing} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border bg-card px-4 text-sm font-medium hover:bg-accent disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />Actualiser</button>
       </div>
 
-      <div className="inline-flex rounded-xl border bg-muted/40 p-1">
-        <TabButton active={tab === 'requests'} onClick={() => setTab('requests')} icon={<ShoppingCart className="h-4 w-4" />} label={`Demandes (${total})`} />
-        <TabButton active={tab === 'settings'} onClick={() => setTab('settings')} icon={<Settings2 className="h-4 w-4" />} label="Liens & réglages" />
+      <div className="flex w-fit max-w-full flex-wrap rounded-xl border bg-muted/40 p-1">
+        <TabButton active={tab === 'requests'} onClick={() => openTab('requests')} icon={<ShoppingCart className="h-4 w-4" />} label={`Demandes (${total})`} />
+        <TabButton active={tab === 'settings'} onClick={() => openTab('settings')} icon={<Settings2 className="h-4 w-4" />} label="Liens & réglages" />
+        {canManageProfiles && <TabButton active={tab === 'configurator'} onClick={() => openTab('configurator')} icon={<LayoutGrid className="h-4 w-4" />} label="Configurateur" />}
       </div>
 
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
@@ -308,6 +324,8 @@ export default function KioskAdminPage() {
           requests={requests} total={total} page={page} search={search} status={status} loading={refreshing || requestLoading}
           onSearch={setSearch} onStatus={value => { setStatus(value); setPage(0); }} onPage={setPage} onOpen={openRequest}
         />
+      ) : tab === 'configurator' ? (
+        <KioskConfiguratorPanel profiles={profiles} companies={companies} onDirtyChange={setConfiguratorDirty} />
       ) : (
         <ProfilesPanel profiles={profiles} companies={companies} canManage={canManageProfiles} onEdit={beginProfile} onCopy={copyLink} onShowQr={setQrProfile} onRotate={async profile => {
           if (!profile.id || !window.confirm('L’ancien lien cessera immédiatement de fonctionner. Générer un nouveau lien ?')) return;
@@ -504,11 +522,14 @@ function RequestEditor({ request, loading, companies, users, isSuperadmin, canAs
                   <Field label="Notes internes"><textarea rows={3} value={request.internal_notes || ''} onChange={e => patch({ internal_notes: e.target.value })} className="field py-2" placeholder="Instructions de suivi, disponibilité, remise…" /></Field>
                 </Section>
 
-                <Section title={`Produits (${request.items.length})`} icon={<ShoppingCart className="h-4 w-4" />}>
+                {request.plan_details && <Section title="Plan du client" icon={<MapIcon className="h-4 w-4" />}><KioskRequestPlan plan={request.plan_details} items={request.items} custom={request.custom_items || []} /></Section>}
+
+                <Section title={`Produits (${request.items.length + (request.custom_items?.length || 0)})`} icon={<ShoppingCart className="h-4 w-4" />}>
                   <div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><input value={productSearch} onChange={e => setProductSearch(e.target.value)} placeholder="Ajouter par nom, marque ou référence…" className="field pl-10" />{searching && <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin" />}</div>
                   {productResults.length > 0 && <div className="max-h-64 overflow-y-auto rounded-lg border">{productResults.map(product => <button key={product.barcode} type="button" onClick={() => addProduct(product)} className="flex w-full items-center gap-3 border-b p-3 text-left last:border-0 hover:bg-accent"><ProductImage image={product.image} name={product.name} size="sm" /><div className="min-w-0 flex-1"><div className="truncate text-sm font-medium">{product.name}</div><div className="text-xs text-muted-foreground">{product.brand} · {product.barcode}</div></div><Plus className="h-4 w-4" /></button>)}</div>}
                   <div className="space-y-3">{request.items.map((item, index) => <div key={item.product_barcode} className="grid items-center gap-3 rounded-xl border p-3 md:grid-cols-[56px_minmax(0,1fr)_90px_130px_40px]"><ProductImage image={item.product_image} name={item.product_name} /><div className="min-w-0"><div className="font-medium leading-tight">{item.product_name}</div><div className="mt-1 text-xs text-muted-foreground">{item.product_brand} · {item.product_barcode}</div></div><Field label="Qté" compact><input type="number" min={1} max={999} value={item.quantity} onChange={e => patchItem(index, { quantity: Math.max(1, Math.min(999, Number(e.target.value) || 1)) })} className="field" /></Field><Field label="Prix unitaire" compact><div className="relative"><input type="number" min={0} step="0.01" value={item.unit_price} onChange={e => patchItem(index, { unit_price: Math.max(0, Number(e.target.value) || 0) })} className="field pr-9" /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">DH</span></div></Field><button type="button" onClick={() => patch({ items: request.items.filter((_, i) => i !== index) })} className="mt-5 rounded-lg p-2 text-red-600 hover:bg-red-50"><Trash2 className="h-4 w-4" /></button></div>)}</div>
-                  <div className="flex justify-end border-t pt-4 text-lg font-bold">Total : {money(request.items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0))} DH</div>
+                  {!!request.custom_items?.length && <KioskCustomItems items={request.custom_items} onChange={custom_items => patch({ custom_items })} />}
+                  <div className="flex justify-end border-t pt-4 text-lg font-bold">Total : {money(request.items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0) + (request.custom_items || []).reduce((sum, item) => sum + item.quantity * (item.unit_price || 0), 0))} DH</div>
                 </Section>
               </fieldset>
 
