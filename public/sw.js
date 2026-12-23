@@ -7,7 +7,8 @@
 //    Online, pages still come from the network first and ask for the newest
 //    files; the stored page is only used offline, with the files of its own
 //    build, so versions never mix.
-//  • product photos downloaded with "Mode hors ligne" (src/utils/offlinePhotos.ts).
+//  • product photos downloaded with "Mode hors ligne" or from the kiosk app, with
+//    the kiosk's logo and showcase (src/utils/offlinePhotos.ts).
 
 const BUILD = { version: 'dev', files: [] };
 
@@ -35,8 +36,8 @@ async function storeApp() {
     for (let url = queue.shift(); url; url = queue.shift()) {
       // File names carry a hash of their content: one already stored for an
       // earlier build is the same file.
-      const known = await caches.match(url);
-      const response = known || await fetch(url);
+      const known = url.startsWith('/assets/') && await caches.match(url);
+      const response = known || await fetch(url, { cache: url.startsWith('/assets/') ? 'default' : 'no-cache' });
       // The server answers an unknown address with the app's page.
       if (!response.ok || isHtml(response)) throw new Error(`${url} unavailable`);
       await cache.put(url, response);
@@ -87,7 +88,7 @@ async function productPhoto(request, url) {
   const cache = await caches.open(PHOTO_CACHE);
   const address = url.origin + url.pathname;
   const hit = await cache.match(address, { ignoreVary: true });
-  if (hit) return hit;
+  if (hit) return withRange(request, hit);
   try {
     return await fetch(request);
   } catch (error) {
@@ -95,6 +96,23 @@ async function productPhoto(request, url) {
     if (small) return small;
     throw error;
   }
+}
+
+// A stored video, in the slices the browser asks for (Safari plays nothing else).
+async function withRange(request, response) {
+  const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.get('range') || '');
+  if (!range) return response;
+  const body = await response.blob();
+  const start = Number(range[1]);
+  const end = Math.min(range[2] ? Number(range[2]) : body.size - 1, body.size - 1);
+  if (start > end) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${body.size}` } });
+  return new Response(body.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      'Content-Type': response.headers.get('content-type') || 'application/octet-stream',
+      'Content-Length': String(end - start + 1), 'Content-Range': `bytes ${start}-${end}/${body.size}`, 'Accept-Ranges': 'bytes',
+    },
+  });
 }
 
 async function companyImage(request, url) {
@@ -119,7 +137,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin === self.location.origin) {
     if (BUILD_FILES.has(url.pathname)) event.respondWith(appFile(request, url.pathname));
-    else if (url.pathname.startsWith('/catalogue-images/')) event.respondWith(productPhoto(request, url));
+    else if (url.pathname.startsWith('/catalogue-images/') || url.pathname.startsWith('/kiosk-showcase/')) event.respondWith(productPhoto(request, url));
     return;
   }
   if (url.pathname.startsWith('/storage/v1/object/public/product-photos/')) event.respondWith(productPhoto(request, url));

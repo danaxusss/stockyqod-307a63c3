@@ -78,10 +78,21 @@ async function loadGalleries(): Promise<Galleries> {
 
 const storedUrls = async () => new Set((await (await caches.open(PHOTO_CACHE)).keys()).map(request => request.url));
 
-const allUrls = (products: Pick<Product, 'image'>[], galleries: Galleries) => wantedPhotoUrls([
-  ...products.map(product => product.image),
-  ...Object.values(galleries).flat().map(photo => photo.storage_path),
-]);
+/** What to keep: the app's products (galleries are read from the server), or a kiosk's own list. */
+export interface PhotoSource {
+  /** Product and gallery photos, as stored in the database. */
+  images: Array<string | null | undefined>;
+  /** Other files, by address (logo, showcase). */
+  files: string[];
+}
+type Wanted = Pick<Product, 'image'>[] | PhotoSource;
+
+const isKiosk = (wanted: Wanted): wanted is PhotoSource => !Array.isArray(wanted);
+const allUrls = (wanted: Wanted, galleries: Galleries) => (isKiosk(wanted)
+  ? [...new Set([...wanted.files.map(absolute), ...wantedPhotoUrls(wanted.images)])]
+  : wantedPhotoUrls([...wanted.map(product => product.image), ...Object.values(galleries).flat().map(photo => photo.storage_path)]));
+/** A kiosk's own files (logo, showcase), which the Stocky app does not list. */
+const kioskFile = (url: string) => /\/kiosk(-showcase)?\//.test(url);
 
 /** Photos among these files: a small and a large version count once. */
 const photosIn = (urls: string[]) => new Set(urls.map(url => url.replace(/(\.thumb)?\.[^./]+$/, ''))).size;
@@ -95,13 +106,14 @@ async function compare(wanted: string[]) {
 
 let checked = { images: '', at: 0 };
 /** Count the photos this device lacks (state.missing). Cheap when nothing changed. */
-export async function checkForPhotos(products: Pick<Product, 'image'>[], force = false): Promise<void> {
-  if (state.running || !products.length || !offlinePhotosSupported()) return;
-  const images = products.map(product => product.image || '').sort().join('|');
+export async function checkForPhotos(products: Wanted, force = false): Promise<void> {
+  const list = isKiosk(products) ? [...products.files, ...products.images] : products.map(product => product.image);
+  if (state.running || !list.length || !offlinePhotosSupported()) return;
+  const images = list.map(image => image || '').sort().join('|');
   const due = Date.now() - checked.at > GALLERIES_EVERY_MS;
   if (!force && images === checked.images && !due) return;
   let galleries = await offlineStore.getList<Galleries>(OFFLINE_GALLERIES);
-  if (navigator.onLine && (!galleries || due || images !== checked.images)) {
+  if (!isKiosk(products) && navigator.onLine && (!galleries || due || images !== checked.images)) {
     galleries = await loadGalleries();
     await offlineStore.putList(OFFLINE_GALLERIES, galleries);
   }
@@ -129,17 +141,17 @@ export function stopPhotoDownload(): void { stopped?.abort(); }
 const isFull = (error: unknown) => (error as { name?: string })?.name === 'QuotaExceededError';
 
 /** Fetch the missing photos. Only ever started from the button. */
-export async function downloadPhotos(products: Pick<Product, 'image'>[]): Promise<void> {
+export async function downloadPhotos(products: Wanted): Promise<void> {
   if (state.running || !offlinePhotosSupported()) return;
-  if (!products.length) { update({ message: 'La liste des produits n’est pas encore chargée.' }); return; }
+  if (!isKiosk(products) && !products.length) { update({ message: 'La liste des produits n’est pas encore chargée.' }); return; }
   const controller = stopped = new AbortController();
   update({ running: true, done: 0, total: 0, bytes: 0, failed: 0, message: null });
   let awake: { release(): Promise<void> } | null = null;
   try {
     // Ask the system not to clear this app's storage on its own.
     await navigator.storage?.persist?.().catch(() => false);
-    const galleries = await loadGalleries();
-    await offlineStore.putList(OFFLINE_GALLERIES, galleries);
+    const galleries = isKiosk(products) ? {} : await loadGalleries();
+    if (!isKiosk(products)) await offlineStore.putList(OFFLINE_GALLERIES, galleries);
     const wanted = allUrls(products, galleries);
     const { have, absent, missing } = await compare(wanted);
     update({ total: missing.length });
@@ -158,7 +170,7 @@ export async function downloadPhotos(products: Pick<Product, 'image'>[]): Promis
           const response = await fetch(url, { signal: controller.signal, mode: 'cors', credentials: 'omit' });
           // A photo without a small version answers 400/404 and is shown from
           // the large one; the site answers a missing file with its own page.
-          if (response.ok && (response.headers.get('content-type') || '').startsWith('image/')) {
+          if (response.ok && /^(image|video)\//.test(response.headers.get('content-type') || '')) {
             const body = await response.blob();
             bytes = body.size;
             await cache.put(url, new Response(body, { headers: { 'Content-Type': response.headers.get('content-type')! } }));
@@ -181,8 +193,9 @@ export async function downloadPhotos(products: Pick<Product, 'image'>[]): Promis
     else if (controller.signal.aborted) update({ message: 'Téléchargement arrêté. Il reprendra où il s’est arrêté.' });
     else {
       // Complete: photos no longer used by any product make room.
+      // (A kiosk leaves them: the Stocky app on the same tablet may use them.)
       const keep = new Set(wanted);
-      await Promise.all([...have].filter(url => !keep.has(url)).map(url => cache.delete(url)));
+      if (!isKiosk(products)) await Promise.all([...have].filter(url => !keep.has(url) && !kioskFile(url)).map(url => cache.delete(url)));
       update({ message: state.failed ? `${state.failed} fichier(s) non téléchargé(s). Relancez pour réessayer.` : null });
     }
   } catch (error) {

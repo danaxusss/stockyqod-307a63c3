@@ -3,6 +3,7 @@ import { AppState, Product } from '../types';
 import { StorageManager } from '../utils/storage';
 import { getProducts, saveProducts, updateCachedProducts } from '../utils/database';
 import { onPendingQuotesChange, pendingQuotes, sendPendingQuotes, startPendingQuotesSync } from '../utils/offlineQuotes';
+import { startPendingRequestsSync } from '../utils/offlineRequests';
 import { ProductUploadService } from '../utils/productUploadService';
 
 export type SyncState = 'idle' | 'syncing' | 'offline' | 'error';
@@ -129,8 +130,9 @@ export function useApp() {
     };
     const stopListening = onPendingQuotesChange(count);
     const stopSync = startPendingQuotesSync(count);
+    const stopRequests = startPendingRequestsSync();
     count();
-    return () => { live = false; stopListening(); stopSync(); };
+    return () => { live = false; stopListening(); stopSync(); stopRequests(); };
   }, []);
 
   // Role changes from other tabs

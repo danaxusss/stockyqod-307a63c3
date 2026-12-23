@@ -16,6 +16,9 @@ import { SHOWCASE_COPY } from '../../utils/kioskShowcase';
 import { KioskReviewPage, KioskShowcase, ReviewInvite } from './KioskShowcase';
 import { isAppLaunch, isKioskDevice, markKioskAppWindow, rememberKioskToken } from '../../utils/kioskApp';
 import { KioskExitDialog, KioskExitLink, KioskExitTapZone } from './KioskExit';
+import { KioskOfflineStatus, KioskPhotoPrompt } from './KioskOffline';
+import { keepsKiosk, refreshKioskCopy } from '../../utils/kioskDeviceCopy';
+import { keepRequest, serverUnreachable } from '../../utils/offlineRequests';
 import { KIOSK_CATEGORY_VALUES } from '../../utils/kioskCategories';
 import { KIOSK_SORTS, sortSeries, type KioskSort } from '../../utils/kioskSort';
 import { copy, fmt, LANGUAGE_NAMES, withCount, type KioskCopy } from './kioskCopy';
@@ -219,6 +222,11 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
   // A kiosk app added to an iPad home screen from this very page starts here:
   // this window is then the kiosk app (see kioskDeviceRedirect).
   useEffect(() => { if (!agentMode && isAppLaunch()) markKioskAppWindow(token); }, [agentMode, token]);
+  // A kiosk tablet works without internet; a visitor's own browser does not.
+  const [kioskTablet] = useState(() => !agentMode && keepsKiosk());
+  const worksOffline = agentMode || kioskTablet;
+  /** Goes up when the tablet's copy was brought up to date. */
+  const [copyReady, setCopyReady] = useState(0);
   const [exitOpen, setExitOpen] = useState(false);
   const openExit = useCallback(() => setExitOpen(true), []);
   const closeExit = useCallback(() => setExitOpen(false), []);
@@ -257,6 +265,11 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
       // Kiosk apps installed before the per-kiosk start address start on
       // /kiosk/app, which reopens this kiosk.
       if (!agentMode) rememberKioskToken(token);
+      if (kioskTablet && navigator.onLine) {
+        refreshKioskCopy(token, data.profile, data.sectors || [], KioskService.snapshot)
+          .then(() => setCopyReady(value => value + 1))
+          .catch(error => console.warn('[offline] kiosk copy not updated:', error));
+      }
       setBrands(data.brands || []);
       setSectors(data.sectors || []);
       setBrandSeries(data.brand_series || {});
@@ -274,7 +287,7 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
     } finally {
       if (!quiet) setLoading(false);
     }
-  }, [agentMode, token]);
+  }, [agentMode, kioskTablet, token]);
 
   const clearIdleTimers = useCallback(() => {
     if (idleWarningTimer.current) clearTimeout(idleWarningTimer.current);
@@ -599,20 +612,34 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
         ? { name: '', phone: '', email: '', note: customer.note }
         : customer;
       const items = cartLines.map(line => ({ barcode: line.product.barcode, quantity: line.quantity }));
+      const offline = worksOffline ? { ref: crypto.randomUUID() } : undefined;
+      const keep = async () => {
+        await keepRequest({ id: offline!.ref, token, customer: submissionCustomer, items, deferContact: deferring, clientId: deferring ? null : client?.id }, agentMode);
+        setRequestNumber('');
+        setStage('submitted');
+      };
+      if (worksOffline && !convert && !navigator.onLine) { await keep(); return; }
       if (agent && !navigator.onLine) {
-        // Sales mode without internet: the quote is made on the device. A
-        // request needs the server (the button says so).
-        if (!convert) return;
+        // Sales mode without internet: the quote is made on the device.
         const { createQuoteOffline } = await import('../../utils/kioskOffline');
         const quoteId = await createQuoteOffline(token, agent.userName, customer, items, client?.id);
         writeSavedSession(token, null, true);
         agent.onOpenQuote(quoteId);
         return;
       }
+      // The connection can fail while sending: a tablet then keeps the request.
+      const send = async <T,>(work: Promise<T>): Promise<T | null> => {
+        try { return await work; } catch (error) {
+          if (!worksOffline || convert || !serverUnreachable(error)) throw error;
+          await keep();
+          return null;
+        }
+      };
       if (agent) {
-        const result = await KioskService.agentSubmit(token, submissionCustomer, items, {
-          deferContact: deferring, clientId: deferring ? null : client?.id, convert,
-        });
+        const result = await send(KioskService.agentSubmit(token, submissionCustomer, items, {
+          deferContact: deferring, clientId: deferring ? null : client?.id, convert, ...(offline && !convert ? { offline } : {}),
+        }));
+        if (!result) return;
         if (result.quote?.quote_id) {
           writeSavedSession(token, null, true);
           agent.onOpenQuote(result.quote.quote_id);
@@ -622,7 +649,8 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
         setStage('submitted');
         return;
       }
-      const result = await KioskService.submit(token, submissionCustomer, items, deferring);
+      const result = await send(KioskService.submit(token, submissionCustomer, items, deferring, ...(offline ? [offline] : [])));
+      if (!result) return;
       setRequestNumber(result.request_number);
       setStage('submitted');
     } catch (error) {
@@ -662,12 +690,12 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
       <button onClick={() => submit(true)} disabled={!cartLines.length || !!submitting || deferring} className="min-h-16 w-full rounded-2xl px-4 text-lg font-bold disabled:opacity-40 active:scale-[0.99]" style={{ backgroundColor: accent, color: onAccent }}>
         {submitting === 'quote' ? <Loader2 className="mx-auto h-7 w-7 animate-spin" /> : <><FileText className="inline h-5 w-5 me-2" />Créer le devis</>}
       </button>
-      <button onClick={() => submit(false)} disabled={!cartLines.length || !!submitting || !online} className="min-h-16 w-full rounded-2xl border-2 border-slate-300 bg-white px-4 text-lg font-bold text-slate-800 disabled:opacity-40 active:scale-[0.99]">
-        {submitting === 'send' ? <Loader2 className="mx-auto h-7 w-7 animate-spin" /> : <><Check className="inline h-5 w-5 me-2" />{online ? 'Enregistrer la demande' : 'Demande : connexion requise'}</>}
+      <button onClick={() => submit(false)} disabled={!cartLines.length || !!submitting} className="min-h-16 w-full rounded-2xl border-2 border-slate-300 bg-white px-4 text-lg font-bold text-slate-800 disabled:opacity-40 active:scale-[0.99]">
+        {submitting === 'send' ? <Loader2 className="mx-auto h-7 w-7 animate-spin" /> : <><Check className="inline h-5 w-5 me-2" />Enregistrer la demande</>}
       </button>
     </div>
   ) : (
-    <button onClick={() => submit()} disabled={!cartLines.length || !!submitting || !online} className="min-h-16 w-full rounded-2xl px-6 text-xl font-bold disabled:opacity-40 active:scale-[0.99]" style={{ backgroundColor: accent, color: onAccent }}>
+    <button onClick={() => submit()} disabled={!cartLines.length || !!submitting || (!online && !worksOffline)} className="min-h-16 w-full rounded-2xl px-6 text-xl font-bold disabled:opacity-40 active:scale-[0.99]" style={{ backgroundColor: accent, color: onAccent }}>
       {submitting ? <Loader2 className="mx-auto h-7 w-7 animate-spin" /> : <><Check className="inline h-6 w-6 me-2" />{t.confirm}</>}
     </button>
   );
@@ -698,10 +726,10 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
   );
 
   return (
-    <div dir={dir} className="min-h-dvh bg-slate-50 text-slate-900 select-none" style={{ '--kiosk-accent': accent, '--kiosk-on-accent': onAccent } as CSSProperties}>
+    <div dir={dir} className={`min-h-dvh bg-slate-50 text-slate-900 select-none ${online ? '' : 'pt-9'}`} style={{ '--kiosk-accent': accent, '--kiosk-on-accent': onAccent } as CSSProperties}>
       {!online && (
-        <div className="fixed inset-x-0 top-0 z-[70] flex items-center justify-center gap-2 bg-amber-500 px-4 py-2 text-sm font-semibold text-white">
-          <WifiOff className="h-4 w-4" /> {agentMode ? 'Hors ligne : créez le devis, il sera envoyé dès le retour de la connexion.' : t.offline}
+        <div className="fixed inset-x-0 top-0 z-[70] flex h-9 items-center justify-center gap-2 bg-amber-500 px-4 text-xs sm:text-sm font-semibold text-white">
+          <WifiOff className="h-4 w-4" /> {agentMode ? 'Hors ligne : devis et demandes seront envoyés dès le retour de la connexion.' : worksOffline ? t.offlineKept : t.offline}
         </div>
       )}
 
@@ -726,7 +754,7 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
               {customerLanguages.map(code => <button key={code} lang={code} onClick={() => setChosenLanguage(code)} aria-pressed={language === code} className={`min-h-11 rounded-xl px-3 text-base font-bold ${language === code ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>{LANGUAGE_NAMES[code]}</button>)}
             </div>
           )}
-          {kioskDevice ? <KioskExitTapZone onTrigger={openExit}>{brandBlock}</KioskExitTapZone> : brandBlock}
+          {kioskDevice || kioskTablet ? <KioskExitTapZone onTrigger={openExit}>{brandBlock}</KioskExitTapZone> : brandBlock}
           <h1 className="max-w-3xl text-4xl md:text-6xl font-black tracking-tight">{profile.greeting_title}</h1>
           <p className="mt-5 max-w-2xl text-xl md:text-2xl leading-relaxed text-slate-600">{profile.greeting_message}</p>
           <ol className="mt-10 grid w-full max-w-3xl gap-3 text-start sm:grid-cols-3">
@@ -752,7 +780,7 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
         <div className="min-h-dvh pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
           {/* Compact sticky header: search and product type stay at hand,
               the other filters live in a panel so products fill the screen. */}
-          <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+          <header className={`sticky ${online ? 'top-0' : 'top-9'} z-40 border-b border-slate-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur`}>
             <div className="mx-auto flex max-w-[1800px] items-center gap-2 px-3 pt-3 sm:gap-3">
               {agent
                 ? <button onClick={agent.onExit} aria-label="Quitter le mode vendeur" title="Retour à Stocky" className="h-14 w-14 shrink-0 rounded-2xl border-2 border-slate-200 bg-white flex items-center justify-center"><ArrowLeft className="h-6 w-6" /></button>
@@ -926,7 +954,7 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
 
       {stage === 'review' && (
         <div className="min-h-dvh">
-          <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+          <header className={`sticky ${online ? 'top-0' : 'top-9'} z-40 border-b border-slate-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur`}>
             <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-3 px-4 py-3">
               <button onClick={() => setStage('catalog')} className="min-h-14 inline-flex items-center gap-2 rounded-2xl border-2 border-slate-200 bg-white px-4 text-base font-bold"><ArrowLeft className="h-5 w-5 rtl:rotate-180" /> {t.back}</button>
               {agent
@@ -1013,9 +1041,9 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
             <div>
               <div className="mx-auto mb-5 flex justify-center"><Steps current={2} t={t} accent={accent} onAccent={onAccent} /></div>
               <div className="mx-auto h-20 w-20 rounded-full flex items-center justify-center" style={{ backgroundColor: accent, color: onAccent }}><Check className="h-10 w-10" /></div>
-              <h1 className="mt-5 text-4xl font-black">{agentMode ? 'Demande enregistrée' : t.requestSent}</h1>
-              <p className="mt-3 text-xl leading-relaxed text-slate-600">{agentMode ? 'Elle vous est assignée dans « Demandes kiosque ».' : t.requestMessage}</p>
-              <div className="mx-auto mt-6 max-w-md rounded-2xl bg-slate-100 p-5"><p className="text-sm font-bold uppercase tracking-wider text-slate-500">{t.requestNumber}</p><p className="mt-2 text-3xl font-black tracking-wide">{requestNumber}</p></div>
+              <h1 className="mt-5 text-4xl font-black">{agentMode ? 'Demande enregistrée' : requestNumber ? t.requestSent : t.requestKept}</h1>
+              <p className="mt-3 text-xl leading-relaxed text-slate-600">{!requestNumber ? (agentMode ? 'Elle sera envoyée dès le retour de la connexion, puis visible dans « Demandes kiosque ».' : t.requestKeptMessage) : agentMode ? 'Elle vous est assignée dans « Demandes kiosque ».' : t.requestMessage}</p>
+              {requestNumber && <div className="mx-auto mt-6 max-w-md rounded-2xl bg-slate-100 p-5"><p className="text-sm font-bold uppercase tracking-wider text-slate-500">{t.requestNumber}</p><p className="mt-2 text-3xl font-black tracking-wide">{requestNumber}</p></div>}
               {reviewUrl && !landscape && <ReviewInvite url={reviewUrl} language={language} />}
               {agent ? (
                 <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -1044,7 +1072,12 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
 
       {reviewOpen && reviewUrl && <KioskReviewPage url={reviewUrl} language={language} accent={accent} onAccent={onAccent} onClose={() => setReviewOpen(false)} />}
 
-      {exitOpen && <KioskExitDialog t={t} onClose={closeExit} />}
+      {exitOpen && (
+        <KioskExitDialog t={t} onClose={closeExit} canLeave={kioskDevice}>
+          {kioskTablet && <KioskOfflineStatus token={token} ready={copyReady} />}
+        </KioskExitDialog>
+      )}
+      {kioskTablet && <KioskPhotoPrompt token={token} ready={copyReady} />}
 
       {idleWarning && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/65 p-5 backdrop-blur-sm">

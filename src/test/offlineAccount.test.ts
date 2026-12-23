@@ -3,6 +3,7 @@ import type { Product, Quote } from '../types';
 
 const h = vi.hoisted(() => ({
   lists: new Map<string, unknown>(), rows: { clients: new Map<string, never>(), copies: new Map<string, never>() } as Record<string, Map<string, unknown>>,
+  requests: new Map<string, { id: string }>(),
   products: [] as unknown[], saved: [] as unknown[],
   changedClients: vi.fn(), clientIds: vi.fn(), changedQuotes: vi.fn(), quoteIds: vi.fn(),
 }));
@@ -21,6 +22,9 @@ vi.mock('../utils/offlineStore', () => ({
     },
     forgetCopies: async () => { h.rows.clients.clear(); h.rows.copies.clear(); },
     forgetOthers: async () => undefined,
+    allRequests: async () => [...h.requests.values()],
+    putRequest: async (entry: { id: string }) => { h.requests.set(entry.id, entry); },
+    deleteRequest: async (id: string) => { h.requests.delete(id); },
   },
 }));
 vi.mock('../utils/session', () => ({ readSession: () => ({ user: { id: 'u1', username: 'ali' } }), getToken: () => 'tok' }));
@@ -34,7 +38,9 @@ vi.mock('../utils/supabaseClient', () => ({ supabase: { functions: { invoke: vi.
 import { syncAccount } from '../utils/accountSync';
 import { copiedClients, copiedQuotes, kioskKey } from '../utils/accountCopy';
 import { createQuoteOffline, eligibleProducts, sortCatalog } from '../utils/kioskOffline';
-import { KioskService } from '../utils/kioskService';
+import { KioskRequestError, KioskService } from '../utils/kioskService';
+import { kioskPhotoSource, refreshKioskCopy, type KioskDeviceCopy } from '../utils/kioskDeviceCopy';
+import { keepRequest, pendingRequests, sendPendingRequests } from '../utils/offlineRequests';
 
 const online = (value: boolean) => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(value);
 const client = (id: string, updated: string) => ({ id, full_name: `Client ${id}`, phone_number: id, created_at: updated, updated_at: updated });
@@ -42,7 +48,7 @@ const quote = (id: string, day: string) => ({ id, createdAt: new Date(day), upda
 const product = (over: Partial<Product>): Product => ({ barcode: 'A', name: 'Four électrique', brand: 'Unox', price: 100, reseller_price: 80, buyprice: 50, provider: 'P', stock_levels: { D: 2 }, image: 'a.jpg', kiosk_category: 'equipment', sector_ids: ['s1'], ...over } as Product);
 
 beforeEach(() => {
-  h.lists.clear(); h.rows.clients.clear(); h.rows.copies.clear(); h.saved.length = 0;
+  h.lists.clear(); h.requests.clear(); h.rows.clients.clear(); h.rows.copies.clear(); h.saved.length = 0;
   for (const mock of [h.changedClients, h.clientIds, h.changedQuotes, h.quoteIds]) mock.mockReset();
 });
 afterEach(() => vi.restoreAllMocks());
@@ -106,5 +112,61 @@ describe('sales kiosk without internet', () => {
 
     const id = await createQuoteOffline('t1', 'Sara', { name: 'Hotel', phone: '0600' }, [{ barcode: 'A', quantity: 3 }]);
     expect(h.saved[0]).toMatchObject({ id, company_id: 'c9', totalAmount: 240, status: 'draft', customer: { fullName: 'Hotel', salesPerson: 'Sara' }, items: [{ quantity: 3, unitPrice: 80, priceType: 'reseller' }] });
+  });
+});
+
+describe('client kiosk tablet without internet', () => {
+  const profile = { name: 'K', price_mode: 'retail', show_prices: true, logo_url: '/logo.png', showcase_enabled: true, showcase_builtin: true, showcase_slides: [] } as never;
+  const row = (barcode: string, over = {}) => ({ barcode, name: `Four ${barcode}`, brand: 'Unox', image: `c/${barcode}.jpg`, kiosk_category: 'equipment' as const, price: 10, available: true, sector_ids: ['s1'], series: null, subcategory: null, created_at: null, ...over });
+
+  it('keeps every page of the catalogue, then only asks again when something changed', async () => {
+    const page = vi.fn()
+      .mockResolvedValueOnce({ version: 'v1', featured: ['B'], products: [row('A')], photos: { A: ['c/A2.jpg'] }, next: 'A' })
+      .mockResolvedValueOnce({ products: [row('B', { available: false })], photos: {}, next: null });
+    await refreshKioskCopy('t9', profile, [], page);
+    await refreshKioskCopy('t9', profile, [], page);
+    expect(page.mock.calls).toEqual([['t9', { version: undefined }], ['t9', { after: 'A' }]]);
+
+    online(false);
+    expect((await KioskService.listPublicProducts('t9', {})).products).toMatchObject([{ barcode: 'B', price: 10, available: false, featured: true }, { barcode: 'A', available: true }]);
+    expect(await KioskService.listPublicProducts('t9', { onlyAvailable: true })).toMatchObject({ total: 1 });
+    expect(await KioskService.productImages('t9', 'A', 'c/A.jpg')).toEqual(['c/A.jpg', 'c/A2.jpg']);
+    const copy = h.lists.get('kiosk-copy:t9') as KioskDeviceCopy;
+    expect(kioskPhotoSource(copy).files).toEqual(expect.arrayContaining(['/logo.png', '/kiosk-showcase/intro.mp4']));
+
+    h.lists.set('kiosk-copy:t9', { ...copy, at: 0 });
+    page.mockResolvedValueOnce({ unchanged: true, version: 'v1' });
+    await refreshKioskCopy('t9', profile, [], page);
+    expect(page).toHaveBeenLastCalledWith('t9', { version: 'v1' });
+    expect((h.lists.get('kiosk-copy:t9') as KioskDeviceCopy).products).toHaveLength(2);
+  });
+
+  it('keeps nothing from a kiosk function without the snapshot', async () => {
+    await refreshKioskCopy('t8', profile, [], async () => ({}));
+    expect(h.lists.has('kiosk-copy:t8')).toBe(false);
+  });
+
+  it('sends waiting requests once each, and keeps those it could not send', async () => {
+    const entry = (id: string) => ({ id, token: 't9', customer: { name: 'Sara', phone: '0600000000' }, items: [{ barcode: 'A', quantity: 1 }], deferContact: false });
+    await keepRequest(entry('r1'), false);
+    await keepRequest(entry('r2'), true);
+    h.requests.set('r3', { ...entry('r3'), userId: 'someone else', savedAt: 'x' } as never);
+    expect((await pendingRequests()).map(r => r.id)).toEqual(['r1', 'r2']);
+
+    online(true);
+    const submit = vi.spyOn(KioskService, 'submit').mockRejectedValueOnce(new KioskRequestError('down', null, null));
+    const agent = vi.spyOn(KioskService, 'agentSubmit').mockRejectedValueOnce(new KioskRequestError('no', 400, 'no'));
+    await sendPendingRequests();
+    expect(agent).not.toHaveBeenCalled();
+    expect(await pendingRequests()).toHaveLength(2);
+
+    submit.mockResolvedValueOnce({ request_id: 'x', request_number: 'KSK-1' });
+    await sendPendingRequests();
+    expect(submit.mock.lastCall?.[4]).toMatchObject({ ref: 'r1' });
+    expect(await pendingRequests()).toMatchObject([{ id: 'r2', error: 'no' }]);
+
+    agent.mockResolvedValueOnce({ request_id: 'y', request_number: 'KSK-2', quote: null });
+    await sendPendingRequests();
+    expect([...h.requests.keys()]).toEqual(['r3']);
   });
 });

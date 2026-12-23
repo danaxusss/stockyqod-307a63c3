@@ -42,6 +42,7 @@ export type KioskLanguage = 'fr' | 'en' | 'ar';
 export type KioskPriceMode = 'retail' | 'reseller';
 export type { KioskCategory } from './kioskCategories';
 
+import type { KioskSnapshotPage } from './kioskDeviceCopy';
 import type { KioskSort } from './kioskSort';
 export type { KioskSort } from './kioskSort';
 import type { KioskCategory } from './kioskCategories';
@@ -240,12 +241,11 @@ export interface KioskAdminProduct {
 }
 
 /**
- * Sales mode without internet: the answer comes from this device
- * (kioskOffline.ts). A public kiosk has no copy, so its error stands.
+ * Without internet, the answer comes from this device (kioskOffline.ts).
+ * A visitor's own browser keeps no copy, so its error stands.
  */
 async function orOffline<T>(server: () => Promise<T>, copy: (offline: typeof import('./kioskOffline')) => Promise<T | undefined>): Promise<T> {
   const kept = async () => {
-    if (!getToken()) return undefined;
     try { return await copy(await import('./kioskOffline')); } catch { return undefined; }
   };
   if (!navigator.onLine) {
@@ -261,6 +261,14 @@ async function orOffline<T>(server: () => Promise<T>, copy: (offline: typeof imp
     return found;
   }
 }
+
+/** Names a request made by a device that can keep it: sent twice, it is created once. */
+export interface OfflineRef {
+  ref: string;
+  /** When it was taken, for one sent later. */
+  savedAt?: string;
+}
+const offlineFields = (offline?: OfflineRef) => (offline ? { offline_ref: offline.ref, ...(offline.savedAt ? { saved_at: offline.savedAt } : {}) } : {});
 
 async function invoke<T>(body: Record<string, unknown>, staff = false): Promise<T> {
   const payload = staff ? { ...body, session_token: getToken() } : body;
@@ -351,8 +359,16 @@ export class KioskService {
       const images = Array.isArray(result?.images) ? result.images.filter((image): image is string => typeof image === 'string' && kioskHasImage(image)) : [];
       return images.length ? images : fallback;
     } catch {
-      return fallback;
+      try {
+        const kept = await (await import('./kioskOffline')).offlineProductImages(token, barcode, fallback[0] ?? null);
+        return kept.length ? kept : fallback;
+      } catch { return fallback; }
     }
+  }
+
+  /** One page of everything this kiosk shows, for a tablet to keep (kioskDeviceCopy.ts). */
+  static async snapshot(token: string, options: { version?: string; after?: string }): Promise<KioskSnapshotPage> {
+    return invoke({ action: 'public_snapshot', token, ...options });
   }
 
   static async submit(token: string, customer: {
@@ -360,8 +376,8 @@ export class KioskService {
     phone: string;
     email?: string;
     note?: string;
-  }, items: Array<{ barcode: string; quantity: number }>, deferContact = false): Promise<{ request_id: string; request_number: string }> {
-    return invoke({ action: 'public_submit', token, customer, items, defer_contact: deferContact });
+  }, items: Array<{ barcode: string; quantity: number }>, deferContact = false, offline?: OfflineRef): Promise<{ request_id: string; request_number: string }> {
+    return invoke({ action: 'public_submit', token, customer, items, defer_contact: deferContact, ...offlineFields(offline) });
   }
 
   /** Sales mode: stock and both prices of catalogue products, for staff only. */
@@ -378,13 +394,14 @@ export class KioskService {
    */
   static async agentSubmit(token: string, customer: { name: string; phone: string; email?: string; note?: string },
     items: Array<{ barcode: string; quantity: number }>,
-    options: { deferContact?: boolean; clientId?: string | null; convert?: boolean } = {},
+    options: { deferContact?: boolean; clientId?: string | null; convert?: boolean; offline?: OfflineRef } = {},
   ): Promise<{ request_id: string; request_number: string; quote: { quote_id: string; quote_number: string } | null }> {
     return invoke({
       action: 'agent_submit', token, customer, items,
       defer_contact: options.deferContact === true,
       client_id: options.clientId || null,
       convert: options.convert === true,
+      ...offlineFields(options.offline),
     }, true);
   }
 

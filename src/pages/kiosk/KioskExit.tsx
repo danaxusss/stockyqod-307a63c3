@@ -30,7 +30,7 @@ export function KioskExitTapZone({ onTrigger, children }: { onTrigger: () => voi
   return <div data-testid="kiosk-exit-zone" onClick={tap} className="flex touch-manipulation flex-col items-center">{children}</div>;
 }
 
-export function KioskExitDialog({ t, onClose }: { t: KioskCopy; onClose: () => void }) {
+export function KioskExitDialog({ t, onClose, canLeave = true, children }: { t: KioskCopy; onClose: () => void; canLeave?: boolean; children?: ReactNode }) {
   useEffect(() => {
     const timer = setTimeout(onClose, EXIT_DIALOG_MS);
     return () => clearTimeout(timer);
@@ -39,10 +39,11 @@ export function KioskExitDialog({ t, onClose }: { t: KioskCopy; onClose: () => v
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/65 p-5 backdrop-blur-sm">
       <div role="dialog" aria-modal="true" aria-labelledby="kiosk-exit-title" className="w-full max-w-md rounded-3xl bg-white p-7 text-center text-slate-900 shadow-2xl">
         <h2 id="kiosk-exit-title" className="text-2xl font-black">{t.exitTitle}</h2>
-        <p className="mt-3 text-lg text-slate-600">{t.exitText}</p>
-        <div className="mt-7 grid grid-cols-2 gap-3">
+        {canLeave && <p className="mt-3 text-lg text-slate-600">{t.exitText}</p>}
+        {children}
+        <div className={`mt-7 grid gap-3 ${canLeave ? 'grid-cols-2' : ''}`}>
           <button onClick={onClose} autoFocus className="min-h-14 rounded-2xl bg-slate-900 text-lg font-bold text-white">{t.exitStay}</button>
-          <button onClick={leaveKioskDevice} className="min-h-14 rounded-2xl border-2 border-slate-300 bg-white text-lg font-bold text-slate-700">{t.exitLeave}</button>
+          {canLeave && <button onClick={leaveKioskDevice} className="min-h-14 rounded-2xl border-2 border-slate-300 bg-white text-lg font-bold text-slate-700">{t.exitLeave}</button>}
         </div>
       </div>
     </div>

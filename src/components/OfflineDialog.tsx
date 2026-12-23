@@ -8,9 +8,10 @@ import {
 import { accountCopyInfo } from '../utils/accountCopy';
 import { onAccountSync } from '../utils/accountSync';
 import { onPendingQuotesChange, pendingQuotes, sendPendingQuotes } from '../utils/offlineQuotes';
+import { onPendingRequestsChange, pendingRequests, sendPendingRequests } from '../utils/offlineRequests';
 import { isInstalledApp } from '../utils/kioskApp';
 import { readSession } from '../utils/session';
-import { offlineStore, type PendingQuote } from '../utils/offlineStore';
+import { offlineStore, type PendingQuote, type PendingRequest } from '../utils/offlineStore';
 
 const megabytes = (bytes: number) => `${(bytes / 1_000_000).toLocaleString('fr-FR', { maximumFractionDigits: bytes < 10_000_000 ? 1 : 0 })} Mo`;
 const count = (value: number) => value.toLocaleString('fr-FR');
@@ -33,6 +34,7 @@ export function OfflineDialog({ onClose }: { onClose: () => void }) {
   const [installed] = useState(isInstalledApp);
   const [appReady, setAppReady] = useState<boolean | null>(null);
   const [waiting, setWaiting] = useState<PendingQuote[]>([]);
+  const [requests, setRequests] = useState<PendingRequest[]>([]);
   const [sending, setSending] = useState(false);
   const [account, setAccount] = useState<{ at: number; clients: number; quotes: number } | null>(null);
   useEffect(() => {
@@ -58,10 +60,15 @@ export function OfflineDialog({ onClose }: { onClose: () => void }) {
     load();
     return onPendingQuotesChange(load);
   }, []);
+  useEffect(() => {
+    const load = () => { pendingRequests().then(setRequests).catch(() => undefined); };
+    load();
+    return onPendingRequestsChange(load);
+  }, []);
 
   const send = async () => {
     setSending(true);
-    try { await sendPendingQuotes(); } finally { setSending(false); }
+    try { await Promise.all([sendPendingQuotes(), sendPendingRequests()]); } finally { setSending(false); }
   };
   const percent = photos.total ? Math.round((photos.done / photos.total) * 100) : 0;
 
@@ -102,9 +109,9 @@ export function OfflineDialog({ onClose }: { onClose: () => void }) {
         </section>
 
         <section className="space-y-2 border-t border-border pt-4 text-sm">
-          <h3 className="font-semibold text-foreground">Devis à envoyer : {waiting.length}</h3>
-          {waiting.length === 0
-            ? <p className="text-muted-foreground">Les devis enregistrés sans internet apparaissent ici, puis partent dès le retour de la connexion.</p>
+          <h3 className="font-semibold text-foreground">Devis et demandes à envoyer : {waiting.length + requests.length}</h3>
+          {waiting.length + requests.length === 0
+            ? <p className="text-muted-foreground">Les devis et demandes kiosque enregistrés sans internet apparaissent ici, puis partent dès le retour de la connexion.</p>
             : (
               <>
                 <ul className="space-y-1">
@@ -113,6 +120,13 @@ export function OfflineDialog({ onClose }: { onClose: () => void }) {
                       <span className="font-medium text-foreground">{entry.quote.quoteNumber}</span>
                       <span className="text-muted-foreground"> · {entry.quote.customer.fullName || 'Sans nom'}</span>
                       {entry.error && <span className="block text-destructive">Refusé par le serveur : {entry.error}</span>}
+                    </li>
+                  ))}
+                  {requests.map(entry => (
+                    <li key={entry.id}>
+                      <span className="font-medium text-foreground">Demande kiosque</span>
+                      <span className="text-muted-foreground"> · {entry.customer.name || 'Coordonnées à compléter'}</span>
+                      {entry.error && <span className="block text-destructive">Refusée par le serveur : {entry.error}</span>}
                     </li>
                   ))}
                 </ul>

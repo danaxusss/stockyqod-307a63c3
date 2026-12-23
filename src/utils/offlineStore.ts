@@ -20,7 +20,24 @@ export interface PendingQuote {
   error?: string;
 }
 
+/** A kiosk request taken without internet and not yet sent. */
+export interface PendingRequest {
+  /** Sent along, so the server creates it once. */
+  id: string;
+  token: string;
+  /** The staff member in sales mode; null for a client on a kiosk. */
+  userId: string | null;
+  customer: { name: string; phone: string; email?: string; note?: string };
+  items: Array<{ barcode: string; quantity: number }>;
+  deferContact: boolean;
+  clientId?: string | null;
+  savedAt: string;
+  /** Why the server refused it, when it did. */
+  error?: string;
+}
+
 interface OfflineDB extends DBSchema {
+  requests: { key: string; value: PendingRequest };
   quotes: { key: string; value: PendingQuote };
   /** Small lists read back offline, by name. */
   lists: { key: string; value: unknown };
@@ -38,6 +55,7 @@ function open(): Promise<IDBPDatabase<OfflineDB>> {
   opening ??= openDB<OfflineDB>('stocky-offline', 1, {
     upgrade(db) {
       db.createObjectStore('quotes', { keyPath: 'id' });
+      db.createObjectStore('requests', { keyPath: 'id' });
       db.createObjectStore('lists');
       db.createObjectStore('clients', { keyPath: 'key' });
       db.createObjectStore('copies', { keyPath: 'key' });
@@ -67,6 +85,9 @@ export const offlineStore = {
     await tx.done;
     return same;
   },
+  async allRequests(): Promise<PendingRequest[]> { return (await open()).getAll('requests'); },
+  async putRequest(entry: PendingRequest): Promise<void> { await (await open()).put('requests', entry); },
+  async deleteRequest(id: string): Promise<void> { await (await open()).delete('requests', id); },
   async getList<T>(name: string): Promise<T | undefined> { return (await (await open()).get('lists', name)) as T | undefined; },
   async putList(name: string, value: unknown): Promise<void> { await (await open()).put('lists', value, name); },
   async copies<T>(store: CopyStore, userId: string): Promise<T[]> {

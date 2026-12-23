@@ -4,14 +4,16 @@ import { ExcelExportService } from './excelExport';
 import type { KioskAdminProfile, KioskAgentProductInfo, KioskCategory, KioskProduct, KioskPublicProfile, KioskSector, KioskSubcategory } from './kioskService';
 import type { KioskSort } from './kioskSort';
 import { sortSeries } from './kioskSort';
+import { kioskDeviceCopy, productsOfCopy } from './kioskDeviceCopy';
 import { saveQuoteAnywhere } from './offlineQuotes';
+import { offlineStore } from './offlineStore';
+import { OFFLINE_GALLERIES } from './productImages';
 
 /**
- * The kiosk's sales mode without internet: the same answers as the kiosk
- * function, from the products and kiosk settings kept on this device. The
- * rules follow kiosk_product_search, kiosk_filter_brands and
- * convert_kiosk_request in supabase/migrations. A public kiosk keeps no copy
- * and is unchanged.
+ * The kiosk without internet, in sales mode and on a client kiosk tablet: the
+ * same answers as the kiosk function, from the products and kiosk settings
+ * kept on this device. The rules follow kiosk_product_search,
+ * kiosk_filter_brands and convert_kiosk_request in supabase/migrations.
  */
 
 export interface CatalogFilters {
@@ -71,11 +73,27 @@ export function sortCatalog(products: Product[], kiosk: Settings, search = '', s
     || text(a.kiosk_category, b.kiosk_category) || text(a.brand, b.brand) || text(a.name, b.name) || text(a.barcode, b.barcode));
 }
 
+/** The signed-in account's copy (sales mode), else the kiosk tablet's own. */
 async function kioskOf(token: string) {
   const copy = await copiedKiosk();
   const settings = copy?.profiles.find(profile => profile.public_token === token);
   const kiosk = copy?.kiosks[token];
-  return settings && kiosk ? { settings, ...kiosk } : undefined;
+  if (settings && kiosk) return { settings: settings as Settings, companyId: settings.company_id, ...kiosk, products: await keptProducts() };
+  const device = await kioskDeviceCopy(token);
+  if (!device) return undefined;
+  // The server already left out what this kiosk does not show.
+  const own: Settings = {
+    visible_brands: [], show_out_of_stock: true, only_with_images: false, only_with_sectors: false,
+    featured_barcodes: device.featured, price_mode: device.profile.price_mode, show_prices: device.profile.show_prices,
+  };
+  return { settings: own, companyId: null, profile: device.profile, sectors: device.sectors, products: productsOfCopy(device) };
+}
+
+/** Photos of a product: from the kiosk's copy, or the galleries kept with the photos. */
+export async function offlineProductImages(token: string, barcode: string, main: string | null): Promise<string[]> {
+  const galleries = await offlineStore.getList<Record<string, Array<{ storage_path: string }>>>(OFFLINE_GALLERIES);
+  const photos = galleries?.[barcode]?.map(photo => photo.storage_path) ?? (await kioskDeviceCopy(token))?.photos[barcode] ?? [];
+  return [...new Set([...(main ? [main] : []), ...photos])];
 }
 
 function brandsAndSeries(products: Product[]) {
@@ -93,14 +111,14 @@ export async function offlineKioskProfiles(): Promise<KioskAdminProfile[] | unde
 export async function offlineKiosk(token: string): Promise<{ profile: KioskPublicProfile; brands: string[]; sectors: KioskSector[]; brand_series: Record<string, string[]> } | undefined> {
   const kiosk = await kioskOf(token);
   if (!kiosk) return undefined;
-  return { profile: kiosk.profile, sectors: kiosk.sectors, ...brandsAndSeries(eligibleProducts(await keptProducts(), kiosk.settings)) };
+  return { profile: kiosk.profile, sectors: kiosk.sectors, ...brandsAndSeries(eligibleProducts(kiosk.products, kiosk.settings)) };
 }
 
 export async function offlineCatalog(token: string, options: CatalogFilters & { sort?: KioskSort; page?: number; pageSize?: number }): Promise<{ products: KioskProduct[]; total: number; page: number; page_size: number } | undefined> {
   const kiosk = await kioskOf(token);
   if (!kiosk) return undefined;
   const { settings } = kiosk;
-  const found = sortCatalog(eligibleProducts(await keptProducts(), settings, options), settings, options.search, options.sort);
+  const found = sortCatalog(eligibleProducts(kiosk.products, settings, options), settings, options.search, options.sort);
   const page = options.page || 0;
   const size = options.pageSize || 30;
   const featured = new Set(settings.featured_barcodes || []);
@@ -116,7 +134,7 @@ export async function offlineCatalog(token: string, options: CatalogFilters & { 
 export async function offlineBrands(token: string, filters: CatalogFilters): Promise<{ brands: string[]; brand_series: Record<string, string[]>; subcategories: KioskSubcategory[] } | undefined> {
   const kiosk = await kioskOf(token);
   if (!kiosk) return undefined;
-  const products = eligibleProducts(await keptProducts(), kiosk.settings, filters);
+  const products = eligibleProducts(kiosk.products, kiosk.settings, filters);
   const groups = new Map<string, KioskSubcategory>();
   for (const p of products) {
     if (!p.subcategory) continue;
@@ -145,8 +163,8 @@ export async function createQuoteOffline(token: string, sellerName: string,
   customer: { name: string; phone: string; note?: string },
   lines: Array<{ barcode: string; quantity: number }>, clientId?: string | null): Promise<string> {
   const kiosk = await kioskOf(token);
-  if (!kiosk) throw new Error('Ce kiosque n’est pas encore enregistré sur cet appareil. Ouvrez Stocky une fois avec internet.');
-  const products = new Map((await keptProducts()).map(product => [product.barcode, product]));
+  if (!kiosk?.companyId) throw new Error('Ce kiosque n’est pas encore enregistré sur cet appareil. Ouvrez Stocky une fois avec internet.');
+  const products = new Map(kiosk.products.map(product => [product.barcode, product]));
   const now = new Date();
   const items = lines.map(({ barcode, quantity }, index): QuoteItem => {
     const product = products.get(barcode);
@@ -160,7 +178,7 @@ export async function createQuoteOffline(token: string, sellerName: string,
   const client = clientId ? (await copiedClients())?.find(row => row.id === clientId) : undefined;
   const quote: Quote = {
     id: crypto.randomUUID(),
-    company_id: kiosk.settings.company_id,
+    company_id: kiosk.companyId,
     quoteNumber: ExcelExportService.generateQuoteNumber(),
     createdAt: now, updatedAt: now, status: 'draft',
     customer: {
