@@ -4,6 +4,8 @@ import { AppProvider, useAppContext } from './context/AppContext';
 import { ToastProvider } from './context/ToastContext';
 import { Layout } from './components/Layout';
 import { LoginModal } from './components/LoginModal';
+import { UpdatePrompt } from './components/UpdatePrompt';
+import { OfflineSync } from './components/OfflineSync';
 import { FloatingQuoteCart } from './components/FloatingQuoteCart';
 import { useAuth } from './hooks/useAuth';
 import { useAccess } from './hooks/useAccess';
@@ -195,6 +197,7 @@ function AppContent() {
   if (pathname === KIOSK_AGENT_PATH && access.kioskRequests) {
     return (
       <ErrorBoundary>
+        <OfflineSync />
         <Suspense fallback={<PageLoader />}>
           <KioskAgentPage />
         </Suspense>
@@ -204,6 +207,8 @@ function AppContent() {
 
   return (
     <>
+      <OfflineSync />
+      <UpdatePrompt />
       <Layout>
         <ErrorBoundary>
         <Suspense fallback={<PageLoader />}>

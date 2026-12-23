@@ -5,6 +5,7 @@ import { useUserAuth } from '../hooks/useUserAuth';
 import { getLoginProfiles, type LoginProfile } from '../utils/supabaseUsers';
 import { useToast } from '../context/ToastContext';
 import { takeLastAuthError } from '../utils/authError';
+import { isInstalledApp } from '../utils/kioskApp';
 import { getRememberedUsername, forgetRememberedUsername } from '../utils/session';
 
 interface LoginModalProps {
@@ -19,7 +20,7 @@ export function LoginModal({ roleType, isInitialGate = false, onClose, onLoginSu
   // Pre-fill the name from the last "remember me" login (never the PIN).
   const [username, setUsername] = useState(() => getRememberedUsername() ?? '');
   const [selectedUsername, setSelectedUsername] = useState(() => getRememberedUsername() ?? '');
-  const [rememberMe, setRememberMe] = useState(() => !!getRememberedUsername());
+  const [rememberMe, setRememberMe] = useState(() => !!getRememberedUsername() || isInstalledApp());
   const [availableUsers, setAvailableUsers] = useState<LoginProfile[]>([]);
   const [isLoadingUsers, setIsLoadingUsers] = useState(false);
   const [error, setError] = useState('');

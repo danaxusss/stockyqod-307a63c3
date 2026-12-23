@@ -3,9 +3,6 @@ import { AppState, Product } from '../types';
 import { StorageManager } from '../utils/storage';
 import { getProducts, saveProducts, updateCachedProducts } from '../utils/database';
 import { onPendingQuotesChange, pendingQuotes, sendPendingQuotes, startPendingQuotesSync } from '../utils/offlineQuotes';
-import { updatePhotosQuietly } from '../utils/offlinePhotos';
-import { keepLetterhead } from '../utils/companySettings';
-import { readSession } from '../utils/session';
 import { ProductUploadService } from '../utils/productUploadService';
 
 export type SyncState = 'idle' | 'syncing' | 'offline' | 'error';
@@ -42,8 +39,6 @@ export function useApp() {
     try {
       const products = await ProductUploadService.getAllProducts();
       await saveProducts(products);
-      updatePhotosQuietly(products);
-      keepLetterhead(readSession()?.user?.company_id).catch(error => console.warn('Letterhead not kept:', error));
       setSyncInfo(prev => ({ ...prev, state: 'idle', lastSync: new Date() }));
       return products;
     } catch (error) {

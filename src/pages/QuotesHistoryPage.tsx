@@ -6,6 +6,8 @@ import { Quote } from '../types';
 import { quoteCompanyId, SupabaseQuotesService } from '../utils/supabaseQuotes';
 import { SupabaseDocumentsService } from '../utils/supabaseDocuments';
 import { discardPendingQuote, onPendingQuotesChange, pendingQuote, pendingQuotes } from '../utils/offlineQuotes';
+import { copiedQuote, copiedQuotes } from '../utils/accountCopy';
+import { orDeviceCopy } from '../utils/network';
 import { ActivityLogger } from '../utils/activityLogger';
 import { PdfExportService } from '../utils/pdfExport';
 import { CompanySettingsService, CompanySettings, DEFAULT_SHARE_TEMPLATES } from '../utils/companySettings';
@@ -72,14 +74,10 @@ export function QuotesHistoryPage() {
     const queued = await pendingQuotes().catch(() => []);
     setWaiting(Object.fromEntries(queued.map(entry => [entry.id, { error: entry.error }])));
     const local = queued.map(entry => entry.quote);
-    if (!navigator.onLine) {
-      setQuotes(local); setFilteredQuotes(local); setIsLoading(false);
-      return;
-    }
     try {
       // A salesperson without a username sees nothing rather than everyone's quotes.
       const ownedBy = access.ownQuotesOnly ? owner : undefined;
-      const serverQuotes = access.ownQuotesOnly && !owner ? [] : await SupabaseQuotesService.getAllQuotes(undefined, { ownedBy: ownedBy || undefined });
+      const serverQuotes = access.ownQuotesOnly && !owner ? [] : await orDeviceCopy(() => SupabaseQuotesService.getAllQuotes(undefined, { ownedBy: ownedBy || undefined }), copiedQuotes);
       const localIds = new Set(local.map(quote => quote.id));
       const allQuotes = [...local, ...serverQuotes.filter(quote => !localIds.has(quote.id))];
       setQuotes(allQuotes); setFilteredQuotes(allQuotes);
@@ -103,7 +101,7 @@ export function QuotesHistoryPage() {
 
   /** The latest version for a PDF: the device's while it waits, else the server's. */
   const latestQuote = async (id: string) => (await pendingQuote(id).catch(() => undefined))?.quote
-    ?? (navigator.onLine ? await SupabaseQuotesService.getQuote(id) : null);
+    ?? await orDeviceCopy<Quote | null>(() => SupabaseQuotesService.getQuote(id), () => copiedQuote(id));
 
   // Fallback letterhead: the user's own company (never the legacy global row,
   // which carries another company's logo).
@@ -355,7 +353,7 @@ export function QuotesHistoryPage() {
         )}
         {!online && (
           <p role="status" className="mb-3 rounded-lg border border-border bg-secondary/60 p-2 text-sm text-foreground">
-            Hors ligne : seuls les devis enregistrés sur cet appareil sont affichés.
+            Hors ligne : vous voyez les devis des 12 derniers mois gardés sur cet appareil.
           </p>
         )}
         <div className="rounded-xl border border-border bg-card p-3 shadow-sm">

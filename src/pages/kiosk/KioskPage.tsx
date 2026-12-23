@@ -599,6 +599,16 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
         ? { name: '', phone: '', email: '', note: customer.note }
         : customer;
       const items = cartLines.map(line => ({ barcode: line.product.barcode, quantity: line.quantity }));
+      if (agent && !navigator.onLine) {
+        // Sales mode without internet: the quote is made on the device. A
+        // request needs the server (the button says so).
+        if (!convert) return;
+        const { createQuoteOffline } = await import('../../utils/kioskOffline');
+        const quoteId = await createQuoteOffline(token, agent.userName, customer, items, client?.id);
+        writeSavedSession(token, null, true);
+        agent.onOpenQuote(quoteId);
+        return;
+      }
       if (agent) {
         const result = await KioskService.agentSubmit(token, submissionCustomer, items, {
           deferContact: deferring, clientId: deferring ? null : client?.id, convert,
@@ -616,7 +626,7 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
       setRequestNumber(result.request_number);
       setStage('submitted');
     } catch (error) {
-      setFormError(describeKioskError(error, t));
+      setFormError(agent && !navigator.onLine && error instanceof Error ? error.message : describeKioskError(error, t));
     } finally {
       setSubmitting(false);
     }
@@ -649,11 +659,11 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
   const showPrices = agentMode || profile.show_prices;
   const sendButton = agentMode ? (
     <div className="grid gap-2 sm:grid-cols-2">
-      <button onClick={() => submit(true)} disabled={!cartLines.length || !!submitting || !online || deferring} className="min-h-16 w-full rounded-2xl px-4 text-lg font-bold disabled:opacity-40 active:scale-[0.99]" style={{ backgroundColor: accent, color: onAccent }}>
+      <button onClick={() => submit(true)} disabled={!cartLines.length || !!submitting || deferring} className="min-h-16 w-full rounded-2xl px-4 text-lg font-bold disabled:opacity-40 active:scale-[0.99]" style={{ backgroundColor: accent, color: onAccent }}>
         {submitting === 'quote' ? <Loader2 className="mx-auto h-7 w-7 animate-spin" /> : <><FileText className="inline h-5 w-5 me-2" />Créer le devis</>}
       </button>
       <button onClick={() => submit(false)} disabled={!cartLines.length || !!submitting || !online} className="min-h-16 w-full rounded-2xl border-2 border-slate-300 bg-white px-4 text-lg font-bold text-slate-800 disabled:opacity-40 active:scale-[0.99]">
-        {submitting === 'send' ? <Loader2 className="mx-auto h-7 w-7 animate-spin" /> : <><Check className="inline h-5 w-5 me-2" />Enregistrer la demande</>}
+        {submitting === 'send' ? <Loader2 className="mx-auto h-7 w-7 animate-spin" /> : <><Check className="inline h-5 w-5 me-2" />{online ? 'Enregistrer la demande' : 'Demande : connexion requise'}</>}
       </button>
     </div>
   ) : (
@@ -691,7 +701,7 @@ export default function KioskPage({ agent }: { agent?: KioskAgentMode } = {}) {
     <div dir={dir} className="min-h-dvh bg-slate-50 text-slate-900 select-none" style={{ '--kiosk-accent': accent, '--kiosk-on-accent': onAccent } as CSSProperties}>
       {!online && (
         <div className="fixed inset-x-0 top-0 z-[70] flex items-center justify-center gap-2 bg-amber-500 px-4 py-2 text-sm font-semibold text-white">
-          <WifiOff className="h-4 w-4" /> {t.offline}
+          <WifiOff className="h-4 w-4" /> {agentMode ? 'Hors ligne : créez le devis, il sera envoyé dès le retour de la connexion.' : t.offline}
         </div>
       )}
 

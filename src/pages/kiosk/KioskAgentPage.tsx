@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Loader2, MonitorSmartphone } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { KioskService, type KioskAdminProfile } from '../../utils/kioskService';
+import { offlineKioskProfiles } from '../../utils/kioskOffline';
+import { orDeviceCopy } from '../../utils/network';
 import KioskPage from './KioskPage';
 
 const PROFILE_KEY = 'stocky-kiosk-agent-profile';
@@ -24,8 +26,8 @@ export default function KioskAgentPage() {
 
   useEffect(() => {
     let cancelled = false;
-    KioskService.adminBootstrap()
-      .then(data => { if (!cancelled) setProfiles(data.profiles.filter(profile => profile.enabled && profile.public_token)); })
+    orDeviceCopy(async () => (await KioskService.adminBootstrap()).profiles, offlineKioskProfiles)
+      .then(found => { if (!cancelled) setProfiles(found.filter(profile => profile.enabled && profile.public_token)); })
       .catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : 'Kiosque indisponible.'); });
     return () => { cancelled = true; };
   }, []);

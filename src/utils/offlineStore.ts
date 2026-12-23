@@ -24,7 +24,13 @@ interface OfflineDB extends DBSchema {
   quotes: { key: string; value: PendingQuote };
   /** Small lists read back offline, by name. */
   lists: { key: string; value: unknown };
+  /** The account's clients and server quotes, keyed "<user id>:<row id>". */
+  clients: { key: string; value: { key: string; row: unknown } };
+  copies: { key: string; value: { key: string; row: unknown } };
 }
+
+type CopyStore = 'clients' | 'copies';
+const ofUser = (userId: string) => IDBKeyRange.bound(`${userId}:`, `${userId}:\uffff`);
 
 // Apart from 'inventory-db', whose quotes store is a cache that may be cleared.
 let opening: Promise<IDBPDatabase<OfflineDB>> | null = null;
@@ -33,6 +39,8 @@ function open(): Promise<IDBPDatabase<OfflineDB>> {
     upgrade(db) {
       db.createObjectStore('quotes', { keyPath: 'id' });
       db.createObjectStore('lists');
+      db.createObjectStore('clients', { keyPath: 'key' });
+      db.createObjectStore('copies', { keyPath: 'key' });
     },
     terminated() { opening = null; },
   }).catch(error => { opening = null; throw error; });
@@ -61,4 +69,31 @@ export const offlineStore = {
   },
   async getList<T>(name: string): Promise<T | undefined> { return (await (await open()).get('lists', name)) as T | undefined; },
   async putList(name: string, value: unknown): Promise<void> { await (await open()).put('lists', value, name); },
+  async copies<T>(store: CopyStore, userId: string): Promise<T[]> {
+    return (await (await open()).getAll(store, ofUser(userId))).map(entry => entry.row as T);
+  },
+  async copy<T>(store: CopyStore, userId: string, id: string): Promise<T | undefined> {
+    return (await (await open()).get(store, `${userId}:${id}`))?.row as T | undefined;
+  },
+  async copyCount(store: CopyStore, userId: string): Promise<number> { return (await open()).count(store, ofUser(userId)); },
+  /** Add or replace rows, and drop those the server no longer lists. */
+  async saveCopies(store: CopyStore, userId: string, rows: Array<{ id: string }>, existing: string[]): Promise<void> {
+    const tx = (await open()).transaction(store, 'readwrite');
+    const keep = new Set([...existing, ...rows.map(row => row.id)].map(id => `${userId}:${id}`));
+    const writes: Promise<unknown>[] = rows.map(row => tx.store.put({ key: `${userId}:${row.id}`, row }));
+    for (const key of await tx.store.getAllKeys(ofUser(userId))) if (!keep.has(key)) writes.push(tx.store.delete(key));
+    await Promise.all([...writes, tx.done]);
+  },
+  async forgetCopies(userId: string): Promise<void> {
+    const tx = (await open()).transaction(['clients', 'copies', 'lists'], 'readwrite');
+    await Promise.all([
+      tx.objectStore('clients').delete(ofUser(userId)), tx.objectStore('copies').delete(ofUser(userId)),
+      tx.objectStore('lists').delete(`account:${userId}`), tx.objectStore('lists').delete(`kiosk:${userId}`), tx.done,
+    ]);
+  },
+  /** Drop the copies of every other account. */
+  async forgetOthers(userId: string): Promise<void> {
+    const owners = (await (await open()).getAllKeys('lists')).map(key => /^(?:account|kiosk):(.+)$/.exec(key)?.[1]);
+    for (const owner of new Set(owners)) if (owner && owner !== userId) await this.forgetCopies(owner);
+  },
 };

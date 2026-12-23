@@ -10,12 +10,13 @@ import { readAll } from './readAll';
  * them, so pages need no change. A second run only fetches what is missing.
  */
 
-const ENABLED_KEY = 'stocky_offline_photos';
-const ABSENT = 'absent-photos';
 const AT_ONCE = 6;
-/** Beyond this many new photos, wait for the person to press the button. */
-export const AUTO_UPDATE_LIMIT = 500;
-const AUTO_UPDATE_EVERY_MS = 60 * 60 * 1000;
+/** Files the server says do not exist (a photo without a small version). */
+const ABSENT = 'absent-photos';
+/** Products already announced on this device. */
+const SEEN = 'seen-products';
+/** Gallery photos added without a change of product are looked for this often. */
+const GALLERIES_EVERY_MS = 6 * 60 * 60 * 1000;
 
 export interface PhotoState {
   running: boolean;
@@ -26,9 +27,13 @@ export interface PhotoState {
   bytes: number;
   failed: number;
   message: string | null;
+  /** Photos not on this device yet; null until checked. */
+  missing: number | null;
+  /** Files on this device; null until checked. */
+  stored: number | null;
 }
 
-let state: PhotoState = { running: false, done: 0, total: 0, bytes: 0, failed: 0, message: null };
+let state: PhotoState = { running: false, done: 0, total: 0, bytes: 0, failed: 0, message: null, missing: null, stored: null };
 const listeners = new Set<() => void>();
 const update = (next: Partial<PhotoState>) => { state = { ...state, ...next }; listeners.forEach(listener => listener()); };
 export const photoState = () => state;
@@ -38,7 +43,6 @@ export function onPhotoState(listener: () => void): () => void {
 }
 
 export const offlinePhotosSupported = () => typeof caches !== 'undefined' && 'serviceWorker' in navigator;
-export const offlinePhotosEnabled = () => { try { return !!localStorage.getItem(ENABLED_KEY); } catch { return false; } };
 
 const absolute = (url: string) => new URL(url, window.location.origin).href;
 
@@ -74,8 +78,49 @@ async function loadGalleries(): Promise<Galleries> {
 
 const storedUrls = async () => new Set((await (await caches.open(PHOTO_CACHE)).keys()).map(request => request.url));
 
-export async function storedPhotoCount(): Promise<number> {
-  return offlinePhotosSupported() ? (await storedUrls()).size : 0;
+const allUrls = (products: Pick<Product, 'image'>[], galleries: Galleries) => wantedPhotoUrls([
+  ...products.map(product => product.image),
+  ...Object.values(galleries).flat().map(photo => photo.storage_path),
+]);
+
+/** Photos among these files: a small and a large version count once. */
+const photosIn = (urls: string[]) => new Set(urls.map(url => url.replace(/(\.thumb)?\.[^./]+$/, ''))).size;
+
+async function compare(wanted: string[]) {
+  const have = await storedUrls();
+  const absent = new Set(await offlineStore.getList<string[]>(ABSENT) ?? []);
+  const missing = wanted.filter(url => !have.has(url) && !absent.has(url));
+  return { have, absent, missing };
+}
+
+let checked = { images: '', at: 0 };
+/** Count the photos this device lacks (state.missing). Cheap when nothing changed. */
+export async function checkForPhotos(products: Pick<Product, 'image'>[], force = false): Promise<void> {
+  if (state.running || !products.length || !offlinePhotosSupported()) return;
+  const images = products.map(product => product.image || '').sort().join('|');
+  const due = Date.now() - checked.at > GALLERIES_EVERY_MS;
+  if (!force && images === checked.images && !due) return;
+  let galleries = await offlineStore.getList<Galleries>(OFFLINE_GALLERIES);
+  if (navigator.onLine && (!galleries || due || images !== checked.images)) {
+    galleries = await loadGalleries();
+    await offlineStore.putList(OFFLINE_GALLERIES, galleries);
+  }
+  const { have, missing } = await compare(allUrls(products, galleries ?? {}));
+  if (state.running) return;
+  checked = { images, at: Date.now() };
+  update({ missing: photosIn(missing), stored: have.size });
+}
+
+/** Products added since the person last updated this device. */
+export async function newProductCount(products: Pick<Product, 'barcode'>[]): Promise<number> {
+  const seen = await offlineStore.getList<string[]>(SEEN);
+  if (!seen) { await acknowledgeProducts(products); return 0; }
+  const known = new Set(seen);
+  return products.filter(product => !known.has(product.barcode)).length;
+}
+
+export async function acknowledgeProducts(products: Pick<Product, 'barcode'>[]): Promise<void> {
+  await offlineStore.putList(SEEN, products.map(product => product.barcode));
 }
 
 let stopped: AbortController | null = null;
@@ -83,11 +128,8 @@ export function stopPhotoDownload(): void { stopped?.abort(); }
 
 const isFull = (error: unknown) => (error as { name?: string })?.name === 'QuotaExceededError';
 
-/**
- * Fetch the missing photos. `automatic` runs stay quiet and leave a large
- * batch for the button.
- */
-export async function downloadPhotos(products: Pick<Product, 'image'>[], { automatic = false } = {}): Promise<void> {
+/** Fetch the missing photos. Only ever started from the button. */
+export async function downloadPhotos(products: Pick<Product, 'image'>[]): Promise<void> {
   if (state.running || !offlinePhotosSupported()) return;
   if (!products.length) { update({ message: 'La liste des produits n’est pas encore chargée.' }); return; }
   const controller = stopped = new AbortController();
@@ -98,18 +140,11 @@ export async function downloadPhotos(products: Pick<Product, 'image'>[], { autom
     await navigator.storage?.persist?.().catch(() => false);
     const galleries = await loadGalleries();
     await offlineStore.putList(OFFLINE_GALLERIES, galleries);
-    const wanted = wantedPhotoUrls([
-      ...products.map(product => product.image),
-      ...Object.values(galleries).flat().map(photo => photo.storage_path),
-    ]);
-    const have = await storedUrls();
-    // Files the server said do not exist: asked again only from the button.
-    const absent = new Set(automatic ? await offlineStore.getList<string[]>(ABSENT) ?? [] : []);
-    const missing = wanted.filter(url => !have.has(url) && !absent.has(url));
-    if (automatic && missing.length > AUTO_UPDATE_LIMIT) return;
+    const wanted = allUrls(products, galleries);
+    const { have, absent, missing } = await compare(wanted);
     update({ total: missing.length });
     // Keep the screen on: a sleeping tablet stops the download.
-    if (!automatic) awake = await navigator.wakeLock?.request('screen').catch(() => null) ?? null;
+    awake = await navigator.wakeLock?.request('screen').catch(() => null) ?? null;
 
     const cache = await caches.open(PHOTO_CACHE);
     const queue = [...missing];
@@ -139,6 +174,7 @@ export async function downloadPhotos(products: Pick<Product, 'image'>[], { autom
       }
     };
     await Promise.all(Array.from({ length: AT_ONCE }, work));
+    await offlineStore.putList(ABSENT, [...absent]);
 
     if (full) update({ message: 'Plus assez de place sur l’appareil. Les photos déjà téléchargées restent disponibles.' });
     else if (offline) update({ message: 'Connexion perdue. Relancez : le téléchargement reprendra où il s’est arrêté.' });
@@ -146,11 +182,9 @@ export async function downloadPhotos(products: Pick<Product, 'image'>[], { autom
     else {
       // Complete: photos no longer used by any product make room.
       const keep = new Set(wanted);
-      await offlineStore.putList(ABSENT, [...absent].filter(url => keep.has(url)));
       await Promise.all([...have].filter(url => !keep.has(url)).map(url => cache.delete(url)));
       update({ message: state.failed ? `${state.failed} fichier(s) non téléchargé(s). Relancez pour réessayer.` : null });
     }
-    if (!automatic) localStorage.setItem(ENABLED_KEY, String(Date.now()));
   } catch (error) {
     console.warn('[offline] photos:', error);
     update({ message: 'Téléchargement impossible. Vérifiez la connexion puis réessayez.' });
@@ -158,20 +192,14 @@ export async function downloadPhotos(products: Pick<Product, 'image'>[], { autom
     await awake?.release().catch(() => undefined);
     stopped = null;
     update({ running: false });
+    await checkForPhotos(products, true).catch(() => undefined);
   }
-}
-
-let lastAutomatic = 0;
-/** After a product sync: fetch new photos on a device that keeps them. */
-export function updatePhotosQuietly(products: Pick<Product, 'image'>[]): void {
-  if (!offlinePhotosEnabled() || !navigator.onLine || Date.now() - lastAutomatic < AUTO_UPDATE_EVERY_MS) return;
-  lastAutomatic = Date.now();
-  void downloadPhotos(products, { automatic: true });
 }
 
 export async function deleteOfflinePhotos(): Promise<void> {
   if (state.running) return;
-  localStorage.removeItem(ENABLED_KEY);
   await caches.delete(PHOTO_CACHE);
-  update({ done: 0, total: 0, bytes: 0, failed: 0, message: null });
+  await offlineStore.putList(ABSENT, []);
+  checked = { images: '', at: 0 };
+  update({ done: 0, total: 0, bytes: 0, failed: 0, message: null, missing: null, stored: 0 });
 }

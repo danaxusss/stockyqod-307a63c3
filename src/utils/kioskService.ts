@@ -1,6 +1,7 @@
 import { supabase } from './supabaseClient';
 import { getToken } from './session';
 import { describeEdgeError } from './edgeError';
+import { isNetworkError } from './network';
 
 const FUNCTION_NAME = 'kiosk';
 const KIOSK_LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
@@ -238,6 +239,29 @@ export interface KioskAdminProduct {
   reseller_price: number;
 }
 
+/**
+ * Sales mode without internet: the answer comes from this device
+ * (kioskOffline.ts). A public kiosk has no copy, so its error stands.
+ */
+async function orOffline<T>(server: () => Promise<T>, copy: (offline: typeof import('./kioskOffline')) => Promise<T | undefined>): Promise<T> {
+  const kept = async () => {
+    if (!getToken()) return undefined;
+    try { return await copy(await import('./kioskOffline')); } catch { return undefined; }
+  };
+  if (!navigator.onLine) {
+    const found = await kept();
+    if (found !== undefined) return found;
+  }
+  try {
+    return await server();
+  } catch (error) {
+    const unreachable = error instanceof KioskRequestError ? error.status === null : isNetworkError(error);
+    const found = unreachable ? await kept() : undefined;
+    if (found === undefined) throw error;
+    return found;
+  }
+}
+
 async function invoke<T>(body: Record<string, unknown>, staff = false): Promise<T> {
   const payload = staff ? { ...body, session_token: getToken() } : body;
   if (staff && !payload.session_token) throw new Error('Reconnectez-vous pour accéder aux demandes kiosque.');
@@ -270,7 +294,7 @@ export class KioskService {
   }
 
   static async loadPublic(token: string): Promise<{ profile: KioskPublicProfile; brands: string[]; sectors?: KioskSector[]; brand_series?: Record<string, string[]> }> {
-    return invoke({ action: 'public_profile', token });
+    return orOffline(() => invoke({ action: 'public_profile', token }), offline => offline.offlineKiosk(token));
   }
 
   /** Brands (and their series) that still have products for these filters. */
@@ -281,12 +305,12 @@ export class KioskService {
     featuredOnly?: boolean;
     sector?: string | null;
   } = {}): Promise<{ brands: string[]; brand_series: Record<string, string[]>; subcategories?: KioskSubcategory[] }> {
-    return invoke({
+    return orOffline(() => invoke({
       action: 'public_brands', token,
       search: options.search || '', category: options.category || null,
       only_available: options.onlyAvailable === true, featured_only: options.featuredOnly === true,
       sector: options.sector || null,
-    });
+    }), offline => offline.offlineBrands(token, options));
   }
 
   static async listPublicProducts(token: string, options: {
@@ -302,7 +326,7 @@ export class KioskService {
     page?: number;
     pageSize?: number;
   } = {}): Promise<{ products: KioskProduct[]; total: number; page: number; page_size: number }> {
-    return invoke({
+    return orOffline(() => invoke({
       action: 'public_catalog', token,
       search: options.search || '', category: options.category || null,
       brand: options.brand || null, only_available: options.onlyAvailable === true,
@@ -313,7 +337,7 @@ export class KioskService {
       ...(options.subcategory ? { subcategory: options.subcategory } : {}),
       ...(options.sort && options.sort !== 'relevance' ? { sort: options.sort } : {}),
       page: options.page || 0, page_size: options.pageSize || 30,
-    });
+    }), offline => offline.offlineCatalog(token, options));
   }
 
   /**
@@ -343,8 +367,9 @@ export class KioskService {
   /** Sales mode: stock and both prices of catalogue products, for staff only. */
   static async agentProductInfo(barcodes: string[]): Promise<KioskAgentProductInfo[]> {
     if (!barcodes.length) return [];
-    const data = await invoke<{ products: KioskAgentProductInfo[] }>({ action: 'agent_product_info', barcodes: barcodes.slice(0, 100) }, true);
-    return data.products || [];
+    return orOffline(async () => (
+      (await invoke<{ products: KioskAgentProductInfo[] }>({ action: 'agent_product_info', barcodes: barcodes.slice(0, 100) }, true)).products || []
+    ), offline => offline.offlineProductInfo(barcodes));
   }
 
   /**

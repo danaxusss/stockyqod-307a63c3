@@ -172,6 +172,29 @@ export class SupabaseQuotesService {
     return rows.map(row => mapQuoteRow(row));
   }
 
+  /** The quotes of the account since `from`, as kept on the device (accountSync.ts). */
+  private static accountQuotes(columns: string, { from, ownedBy }: { from: string; ownedBy?: QuoteOwner }) {
+    const { companyId, bypassFilter } = getCompanyContext();
+    let query = (supabase.from('quotes') as any).select(columns)
+      .or('document_type.eq.quote,document_type.is.null')
+      .gte('created_at', from);
+    if (!bypassFilter && companyId) query = query.eq('company_id', companyId);
+    if (ownedBy) query = query.or(ownedQuotesFilter(ownedBy));
+    return query;
+  }
+
+  static async changedQuotes(options: { from: string; since: string | null; ownedBy?: QuoteOwner }): Promise<Quote[]> {
+    const rows = await readAll<QuoteRow>(() => {
+      const query = SupabaseQuotesService.accountQuotes('*', options);
+      return options.since ? query.gte('updated_at', options.since) : query;
+    });
+    return rows.map(row => mapQuoteRow(row));
+  }
+
+  static async quoteIds(options: { from: string; ownedBy?: QuoteOwner }): Promise<string[]> {
+    return (await readAll<{ id: string }>(() => SupabaseQuotesService.accountQuotes('id', options))).map(row => row.id);
+  }
+
   static async deleteQuote(id: string): Promise<void> {
     const { companyId, bypassFilter } = getCompanyContext();
     let q = (supabase.from('quotes') as any).delete().eq('id', id);

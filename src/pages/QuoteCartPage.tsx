@@ -36,6 +36,9 @@ const loadPdfExport = () => import('../utils/pdfExport').then(m => m.PdfExportSe
 import { CompanySettingsService, CompanySettings, DEFAULT_SHARE_TEMPLATES } from '../utils/companySettings';
 import { quoteCompanyId, SupabaseQuotesService } from '../utils/supabaseQuotes';
 import { pendingQuote, saveQuoteAnywhere } from '../utils/offlineQuotes';
+import { copiedQuote, keptProducts } from '../utils/accountCopy';
+import { isNetworkError } from '../utils/network';
+import { withItemCosts } from '../utils/productCosts';
 import { attachmentsSummary, createAttachmentsLink, findQuoteAttachments, NO_ATTACHMENTS, quoteBundleSections, type QuoteAttachments } from '../utils/quoteAttachments';
 import { buildSheetBundle, bundleFileName, companyFromSettings, downloadBundle } from '../utils/sheetBundle';
 import { ActivityLogger } from '../utils/activityLogger';
@@ -228,12 +231,23 @@ export function QuoteCartPage() {
       try {
         // A version waiting on this device is newer than the server's.
         const waiting = await pendingQuote(quoteId!).catch(() => undefined);
-        if (!waiting && !navigator.onLine) {
+        const copy = async () => {
+          const kept = await copiedQuote(quoteId!).catch(() => undefined);
+          return kept && { ...kept, items: withItemCosts(kept.items, new Map((await keptProducts()).map(p => [p.barcode, p.buyprice]))) };
+        };
+        const fromServer = async () => {
+          try { return await SupabaseQuotesService.getQuote(quoteId!); } catch (error) {
+            const kept = isNetworkError(error) ? await copy() : undefined;
+            if (!kept) throw error;
+            return kept;
+          }
+        };
+        const loadedQuote = waiting?.quote ?? (navigator.onLine ? await fromServer() : await copy());
+        if (!loadedQuote && !navigator.onLine) {
           showToast({ type: 'warning', title: 'Hors ligne', message: 'Ce devis n’est pas sur cet appareil. Il s’ouvrira dès le retour de la connexion.' });
           navigate('/quotes-history');
           return;
         }
-        const loadedQuote = waiting?.quote ?? await SupabaseQuotesService.getQuote(quoteId!);
         serverBaseRef.current = waiting ? waiting.base : loadedQuote?.updatedAt?.toISOString() ?? null;
         if (loadedQuote) {
           setQuote(loadedQuote);

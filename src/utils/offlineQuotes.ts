@@ -1,4 +1,5 @@
 import type { Quote, QuoteItem } from '../types';
+import { isNetworkError, NoAnswerError } from './network';
 import { offlineStore, type PendingQuote } from './offlineStore';
 import { ActivityLogger } from './activityLogger';
 import { SupabaseClientsService } from './supabaseClients';
@@ -14,15 +15,6 @@ import { readSession } from './session';
 /** A connection that is up but does not answer counts as no connection. */
 const SAVE_TIMEOUT_MS = 15_000;
 const RETRY_EVERY_MS = 60_000;
-
-class NoAnswerError extends Error {}
-
-export function isNetworkError(error: unknown): boolean {
-  if (error instanceof NoAnswerError) return true;
-  const message = error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? error);
-  // Chrome, Safari and Firefox each word it their own way.
-  return /failed to fetch|load failed|networkerror|network request failed|network connection was lost|appears to be offline|fetch failed/i.test(message);
-}
 
 function answered<T>(work: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
