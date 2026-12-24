@@ -187,6 +187,62 @@ export interface KioskRequestItem {
   sort_order?: number;
 }
 
+/** A product the client added that isn't in the catalogue; no price until staff set one. */
+export interface KioskCustomItem {
+  id?: string;
+  name: string;
+  width_cm: number | null;
+  depth_cm: number | null;
+  height_cm: number | null;
+  floor_name: string;
+  zone: '' | 'k' | 's';
+  quantity: number;
+  unit_price: number | null;
+}
+
+/** Plan sent by a website's kitchen configurator. Surfaces in m². */
+export interface KioskPlanDetails {
+  url: string | null;
+  source: string;
+  floors: Array<{ name: string; kitchen: number; dining: number }>;
+  placements: Array<{ barcode: string; floor: number; zone: 'k' | 's'; quantity: number }>;
+}
+
+/** A product offered by the websites' configurator, as edited in Stocky. */
+export interface ConfiguratorOption {
+  /** Empty for a product just added: the server gives it one. */
+  id: string;
+  ref: string;
+  n: string;
+  w: number;
+  d: number;
+  h: number;
+  src: string;
+  on: boolean;
+  stk?: 'ok' | 'missing';
+  sn?: string;
+}
+
+export interface ConfiguratorNeed {
+  id: string;
+  n: string;
+  z: string;
+  m: string;
+  f: string;
+  /** One letter per business type: E essential, O optional, - not offered. */
+  sec: string;
+  opts: ConfiguratorOption[];
+}
+
+export interface ConfiguratorCatalogue {
+  needs: ConfiguratorNeed[];
+  /** 0 = no list saved yet. */
+  version: number;
+  updated_by: string | null;
+  updated_source: string;
+  updated_at: string | null;
+}
+
 export interface KioskRequestSummary {
   id: string;
   request_number: string;
@@ -214,6 +270,9 @@ export interface KioskRequestDetail extends KioskRequestSummary {
   internal_notes: string | null;
   original_submission: Record<string, unknown>;
   items: KioskRequestItem[];
+  /** Absent from a kiosk function that doesn't know the configurator yet. */
+  custom_items?: KioskCustomItem[];
+  plan_details?: KioskPlanDetails | null;
   events: Array<{
     id: string;
     event_type: string;
@@ -532,5 +591,19 @@ export class KioskService {
       action: 'admin_convert_request', request_id: requestId,
     }, true);
     return result.quote;
+  }
+
+  static async configurator(): Promise<ConfiguratorCatalogue> {
+    return invoke<ConfiguratorCatalogue>({ action: 'admin_configurator' }, true);
+  }
+
+  static async saveConfigurator(needs: ConfiguratorNeed[], baseVersion: number): Promise<ConfiguratorCatalogue> {
+    return invoke<ConfiguratorCatalogue>({ action: 'admin_configurator_save', needs, base_version: baseVersion }, true);
+  }
+
+  /** New secret key for the website linked to this kiosk; the previous one stops working. */
+  static async createConfiguratorKey(profileId: string): Promise<string> {
+    const result = await invoke<{ key: string }>({ action: 'admin_configurator_key', profile_id: profileId }, true);
+    return result.key;
   }
 }

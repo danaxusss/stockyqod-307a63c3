@@ -2,6 +2,10 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { clientIp, corsHeaders, guard, json, rateLimit } from "../_shared/security.ts";
 import { verifySessionLive } from "../_shared/session.ts";
+import {
+  parseCustomItems, parseNeeds, parsePlan, sha256Hex,
+  type ConfiguratorNeed, type CustomItem, type PlanDetails,
+} from "../_shared/configurator.ts";
 
 type StaffUser = {
   id: string;
@@ -96,6 +100,12 @@ function missingSectorRuleColumn(error: { code?: string; message?: string } | nu
 /** SQL function absent (migration not run yet): PostgREST or Postgres "function not found". */
 function missingFunction(error: { code?: string; message?: string } | null, name: string): boolean {
   return !!error && (error.code === "PGRST202" || error.code === "42883") && (error.message || "").includes(name);
+}
+
+/** Database not yet updated with the kitchen configurator migration. */
+function missingConfigurator(error: { code?: string; message?: string } | null): boolean {
+  return !!error && ["PGRST202", "PGRST204", "PGRST205", "42P01", "42703", "42883"].includes(error.code || "")
+    && /configurator|custom_items|plan_details/.test(error.message || "");
 }
 
 type ShowcaseSlide = { id: string; media_url: string; media_type: "image" | "video"; kicker: string; title: string; text: string };
@@ -282,6 +292,76 @@ async function createRequestOnce(
   return created;
 }
 
+/**
+ * What a website's configurator sends with a request: the plan, and products
+ * outside the catalogue. The request itself is already saved, and its note
+ * names them too, so a failure here never loses it.
+ */
+async function saveConfiguratorExtras(
+  // deno-lint-ignore no-explicit-any
+  supabase: any, requestId: string, plan: PlanDetails | null, custom: CustomItem[],
+): Promise<void> {
+  if (plan) {
+    const { error } = await supabase.from("kiosk_requests").update({ plan_details: plan }).eq("id", requestId);
+    if (error) console.error("configurator plan not saved:", error.message);
+  }
+  if (custom.length) {
+    const { error } = await supabase.rpc("save_kiosk_request_custom_items", { p_request_id: requestId, p_items: custom });
+    if (error) console.error("custom products not saved:", error.message);
+  }
+}
+
+type StoredCatalogue = { needs: ConfiguratorNeed[]; version: number; updated_by: string | null; updated_source: string; updated_at: string | null };
+
+/** The configurator's list, or version 0 when none was saved yet. */
+// deno-lint-ignore no-explicit-any
+async function loadConfigurator(supabase: any): Promise<StoredCatalogue> {
+  const { data, error } = await supabase.from("configurator_catalogues")
+    .select("needs, version, updated_by, updated_source, updated_at").eq("id", "main").maybeSingle();
+  if (error) throw error;
+  return data || { needs: [], version: 0, updated_by: null, updated_source: "", updated_at: null };
+}
+
+/** Adds to each product its name in Stocky and whether it can be offered (by this kiosk, when given). */
+async function withStockyState(
+  // deno-lint-ignore no-explicit-any
+  supabase: any, needs: ConfiguratorNeed[], kiosk: Record<string, unknown> | null,
+) {
+  const refs = Array.from(new Set(needs.flatMap(need => need.opts.map(option => option.ref))));
+  const found = new Map<string, Record<string, unknown>>();
+  for (let start = 0; start < refs.length; start += 100) {
+    const { data, error } = await supabase.from("products")
+      .select("barcode, name, brand, image, stock_levels, sector_ids").in("barcode", refs.slice(start, start + 100));
+    if (error) throw error;
+    for (const row of data || []) found.set(row.barcode, row);
+  }
+  return needs.map(need => ({
+    ...need,
+    opts: need.opts.map(option => {
+      const row = found.get(option.ref);
+      const shown = !!row && (!kiosk || kioskShows(kiosk, row));
+      return { ...option, stk: shown ? "ok" : "missing", sn: String(row?.name || "").slice(0, 200) };
+    }),
+  }));
+}
+
+/** Checks and saves the list; a conflict means someone else saved it first. */
+async function saveConfigurator(
+  // deno-lint-ignore no-explicit-any
+  supabase: any, value: unknown, baseVersion: unknown, by: string, source: string,
+): Promise<{ status: number; error: string } | { version: number; needs: ConfiguratorNeed[] }> {
+  const current = await loadConfigurator(supabase);
+  if (Number(baseVersion) !== current.version) return { status: 409, error: "The product list was changed meanwhile" };
+  const parsed = parseNeeds(value, current.needs, () => `s${crypto.randomUUID().replace(/-/g, "").slice(0, 10)}`);
+  if ("error" in parsed) return { status: 400, error: parsed.error };
+  const { data, error } = await supabase.rpc("save_configurator_catalogue", {
+    p_needs: parsed.needs, p_base_version: current.version, p_updated_by: by, p_source: source,
+  });
+  if (error) throw error;
+  if (!data) return { status: 409, error: "The product list was changed meanwhile" };
+  return { version: Number(data), needs: parsed.needs };
+}
+
 /** Total of a product's stock_levels ({ depot: quantity }). */
 function totalStock(levels: unknown): number {
   if (!levels || typeof levels !== "object") return 0;
@@ -316,7 +396,7 @@ serve(async (req) => {
     if (!action) return json(req, { error: "action is required" }, 400);
 
     // ── Public tablet endpoints ─────────────────────────────────────────────
-    if (action === "public_profile" || action === "public_catalog" || action === "public_brands" || action === "public_product_images" || action === "public_submit" || action === "public_snapshot") {
+    if (action === "public_profile" || action === "public_catalog" || action === "public_brands" || action === "public_product_images" || action === "public_submit" || action === "public_snapshot" || action === "public_configurator" || action === "public_configurator_save") {
       const token = text(body.token, 80);
       if (!UUID_RE.test(token)) return json(req, { error: "Kiosk unavailable" }, 404);
 
@@ -340,6 +420,29 @@ serve(async (req) => {
       if (profileError) throw profileError;
       if (!profile) return json(req, { error: "Kiosk unavailable" }, 404);
       const kiosk = profile as KioskProfile & Record<string, unknown>;
+
+      // The website's configurator reads its product list with the kiosk link;
+      // changing it also takes the secret key made in the back office.
+      if (action === "public_configurator" || action === "public_configurator_save") {
+        try {
+          if (action === "public_configurator_save") {
+            const { data: stored, error: keyError } = await supabase.from("configurator_sync_keys")
+              .select("key_hash").eq("kiosk_profile_id", kiosk.id).maybeSingle();
+            if (keyError) throw keyError;
+            if (!stored || stored.key_hash !== await sha256Hex(text(body.key, 200))) {
+              return json(req, { error: "Invalid synchronisation key" }, 403);
+            }
+            const saved = await saveConfigurator(supabase, body.needs, body.base_version, text(body.by, 80) || "Site web", text(body.source, 100) || "site");
+            if ("error" in saved) return json(req, { error: saved.error }, saved.status);
+            return json(req, { success: true, version: saved.version, needs: await withStockyState(supabase, saved.needs, kiosk) });
+          }
+          const list = await loadConfigurator(supabase);
+          return json(req, { version: list.version, needs: await withStockyState(supabase, list.needs, kiosk) });
+        } catch (error) {
+          if (missingConfigurator(error as { code?: string })) return json(req, { error: "Configurator not installed" }, 501);
+          throw error;
+        }
+      }
 
       if (action === "public_profile") {
         const [brandsResult, sectorsResult, seriesResult] = await Promise.all([
@@ -528,7 +631,10 @@ serve(async (req) => {
 
       const parsed = parseSubmission(body, kiosk);
       if ("error" in parsed) return json(req, { error: parsed.error }, 400);
+      const custom = parseCustomItems(body.custom_items, false);
+      if ("error" in custom) return json(req, { error: custom.error }, 400);
       const created = await createRequestOnce(supabase, kiosk, parsed, offlineRef(body));
+      if (!created.repeated) await saveConfiguratorExtras(supabase, created.request_id, parsePlan(body.plan), custom);
       return json(req, { success: true, request_id: created.request_id, request_number: created.request_number });
     }
     // ── Staff endpoints ────────────────────────────────────────────────────
@@ -840,6 +946,35 @@ serve(async (req) => {
       return json(req, { profile: data });
     }
 
+    // ── Kitchen configurator of the websites ───────────────────────────────
+    if (action === "admin_configurator" || action === "admin_configurator_save" || action === "admin_configurator_key") {
+      if (!canManageProfiles(staff)) return json(req, { error: "Profile management access required" }, 403);
+      try {
+        if (action === "admin_configurator_key") {
+          const profileId = text(body.profile_id, 80);
+          if (!UUID_RE.test(profileId)) return json(req, { error: "Kiosk profile not found" }, 404);
+          const { data: target } = await supabase.from("kiosk_profiles").select("id, company_id").eq("id", profileId).maybeSingle();
+          if (!target || !canUseCompany(staff, target.company_id)) return json(req, { error: "Kiosk profile not found" }, 404);
+          // Shown once: only its fingerprint is kept.
+          const key = `cfg_${crypto.randomUUID()}${crypto.randomUUID()}`.replace(/-/g, "");
+          const { error } = await supabase.from("configurator_sync_keys").upsert({
+            kiosk_profile_id: target.id, key_hash: await sha256Hex(key), created_by: staff.id, created_at: new Date().toISOString(),
+          });
+          if (error) throw error;
+          return json(req, { key });
+        }
+        if (action === "admin_configurator_save") {
+          const saved = await saveConfigurator(supabase, body.needs, body.base_version, actorName, "stocky");
+          if ("error" in saved) return json(req, { error: saved.error }, saved.status);
+        }
+        const list = await loadConfigurator(supabase);
+        return json(req, { ...list, needs: await withStockyState(supabase, list.needs, null) });
+      } catch (error) {
+        if (missingConfigurator(error as { code?: string })) return json(req, { error: "Configurator not installed" }, 501);
+        throw error;
+      }
+    }
+
     if (action === "admin_list_requests") {
       if (!staff.can_create_quote && !isCompanyReviewer(staff)) return json(req, { error: "Quote access required" }, 403);
       const page = Math.max(0, Math.floor(Number(body.page) || 0));
@@ -887,7 +1022,10 @@ serve(async (req) => {
       ]);
       if (itemsResult.error) throw itemsResult.error;
       if (eventsResult.error) throw eventsResult.error;
-      return json(req, { request: { ...currentRequest, items: itemsResult.data || [], events: eventsResult.data || [] } });
+      const { data: customItems, error: customError } = await supabase.from("kiosk_request_custom_items")
+        .select("*").eq("request_id", requestId).order("sort_order");
+      if (customError && !missingConfigurator(customError)) throw customError;
+      return json(req, { request: { ...currentRequest, items: itemsResult.data || [], custom_items: customItems || [], events: eventsResult.data || [] } });
     }
 
     if (action === "admin_product_search") {
@@ -920,6 +1058,11 @@ serve(async (req) => {
         unit_price: Number(item.unit_price),
         price_mode: item.price_mode === "reseller" ? "reseller" : "retail",
       }));
+      const custom = parseCustomItems(input.custom_items, true);
+      if ("error" in custom) return json(req, { error: custom.error }, 400);
+      const { data: storedCustom, error: storedError } = await supabase.from("kiosk_request_custom_items")
+        .select("*").eq("request_id", requestId).order("sort_order");
+      if (storedError && !missingConfigurator(storedError)) throw storedError;
       const { error } = await supabase.rpc("update_kiosk_request", {
         p_request_id: requestId,
         p_customer_name: text(input.customer_name, 120),
@@ -935,6 +1078,14 @@ serve(async (req) => {
         p_actor_name: actorName,
       });
       if (error) throw error;
+      // update_kiosk_request counts catalogue products only: the custom lines
+      // are saved after it, which also puts them back in the total. A page
+      // open since before this update doesn't send them: they stay as stored.
+      const customToSave = input.custom_items === undefined ? storedCustom || [] : custom;
+      if (customToSave.length || storedCustom?.length) {
+        const { error: customError } = await supabase.rpc("save_kiosk_request_custom_items", { p_request_id: requestId, p_items: customToSave });
+        if (customError) throw customError;
+      }
       return json(req, { success: true });
     }
 
