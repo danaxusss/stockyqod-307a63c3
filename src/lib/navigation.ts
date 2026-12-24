@@ -87,6 +87,9 @@ export interface NavItem { to: string; label: string; }
 /** The kiosk in sales mode (staff with a client on a tablet or phone). */
 export const KIOSK_AGENT_PATH = '/kiosk-agent';
 
+/** Requests sent by the group's websites. */
+export const ONLINE_REQUESTS_PATH = '/demandes-en-ligne';
+
 /** The inventory valued at a date, in quantity and value. */
 export const STOCK_VALUATION_PATH = '/inventaire/stock-comptable';
 /** Supplier invoices and their reports (Documents menu, or Comptabilité for accountants). */
@@ -109,7 +112,7 @@ export function buildModules(a: Access): NavModule[] {
   if (a.catalogue) {
     modules.push({
       id: 'ventes', label: 'Ventes', icon: ShoppingBag,
-      prefixes: ['/quote-cart', '/quotes-history', '/clients', '/products', '/product/', '/catalogue', '/sheets', '/photos', '/search', '/kiosk-admin'],
+      prefixes: ['/quote-cart', '/quotes-history', '/clients', '/products', '/product/', '/catalogue', '/sheets', '/photos', '/search', '/kiosk-admin', ONLINE_REQUESTS_PATH],
       items: [
         ...(a.quotes ? [{ to: '/quotes-history', label: 'Devis' }, { to: '/quote-cart', label: 'Nouveau devis' }] : []),
         ...(a.kioskRequests ? [{ to: KIOSK_AGENT_PATH, label: 'Kiosque vendeur' }] : []),
@@ -118,7 +121,7 @@ export function buildModules(a: Access): NavModule[] {
         { to: '/catalogue', label: 'Catalogue' },
         { to: '/sheets', label: 'Fiches techniques' },
         { to: '/photos', label: 'Galerie photos' },
-        ...(a.kioskRequests ? [{ to: '/kiosk-admin', label: 'Demandes kiosque' }] : []),
+        ...(a.kioskRequests ? [{ to: '/kiosk-admin', label: 'Demandes kiosque' }, { to: ONLINE_REQUESTS_PATH, label: 'Demandes en ligne' }] : []),
       ],
     });
   }

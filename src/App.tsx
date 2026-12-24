@@ -9,7 +9,7 @@ import { OfflineSync } from './components/OfflineSync';
 import { FloatingQuoteCart } from './components/FloatingQuoteCart';
 import { useAuth } from './hooks/useAuth';
 import { useAccess } from './hooks/useAccess';
-import { KIOSK_AGENT_PATH, STOCK_VALUATION_PATH } from './lib/navigation';
+import { KIOSK_AGENT_PATH, ONLINE_REQUESTS_PATH, STOCK_VALUATION_PATH } from './lib/navigation';
 import { useUserAuth } from './hooks/useUserAuth';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Toaster as SonnerToaster } from './components/ui/sonner';
@@ -226,7 +226,11 @@ function AppContent() {
               </>
             )}
             {access.kioskRequests && (
-              <Route path="/kiosk-admin" element={<KioskAdminPage />} />
+              <>
+                {/* Keys: the same page for both, but never the same state. */}
+                <Route path="/kiosk-admin" element={<KioskAdminPage key="kiosk" />} />
+                <Route path={ONLINE_REQUESTS_PATH} element={<KioskAdminPage key="website" channel="website" />} />
+              </>
             )}
             <Route path="/clients" element={<ClientsPage />} />
             <Route path="/products" element={<ProductsPage />} />

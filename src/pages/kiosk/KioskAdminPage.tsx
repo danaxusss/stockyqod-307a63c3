@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
 import {
-  ArrowDown, ArrowLeft, ArrowUp, Check, ChevronLeft, ChevronRight, Clipboard, Download, ExternalLink, History, ImageOff,
+  ArrowDown, ArrowLeft, ArrowUp, Check, ChevronLeft, ChevronRight, Clipboard, Download, ExternalLink, Globe, History, ImageOff,
   Film, LayoutGrid, Link2, Loader2, Map as MapIcon, MonitorSmartphone, PackagePlus, Plus, QrCode, RefreshCw, RotateCw,
   Save, Search, Settings2, ShoppingCart, Sparkles, Star, Trash2, Upload, UserRound, X,
 } from 'lucide-react';
@@ -10,7 +10,7 @@ import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
 import { useIsMobile } from '../../hooks/use-mobile';
 import {
-  KioskService, kioskHasImage, type KioskAdminProduct, type KioskAdminProfile, type KioskCompanyOption,
+  KioskRequestError, KioskService, kioskHasImage, type KioskAdminProduct, type KioskAdminProfile, type KioskChannel, type KioskCompanyOption,
   type KioskLanguage, type KioskShowcaseSlide, type KioskRequestDetail, type KioskRequestItem, type KioskRequestStatus,
   type KioskRequestSummary, type KioskUserOption,
 } from '../../utils/kioskService';
@@ -36,7 +36,7 @@ const STATUS_STYLES: Record<KioskRequestStatus, string> = {
 };
 
 const EVENT_LABELS: Record<string, string> = {
-  submitted: 'Demande reçue du kiosque', updated: 'Demande modifiée', converted: 'Devis créé',
+  submitted: 'Demande reçue', updated: 'Demande modifiée', converted: 'Devis créé',
 };
 
 const EMPTY_PROFILE = (companyId = ''): KioskAdminProfile => ({
@@ -71,6 +71,26 @@ const EMPTY_PROFILE = (companyId = ''): KioskAdminProfile => ({
   showcase_slides: [],
   google_review_url: null,
 });
+
+/** A website shows no price and sends products whatever their sector. */
+const EMPTY_WEBSITE = (companyId = ''): KioskAdminProfile => ({
+  ...EMPTY_PROFILE(companyId), name: '', website: '', show_prices: false, only_with_sectors: false, allow_deferred_contact: false,
+});
+
+const TEXTS: Record<KioskChannel, { title: string; subtitle: string; refreshed: string; loading: string; failed: string; settings: string }> = {
+  kiosk: {
+    title: 'Demandes Kiosque', subtitle: 'Collectez, attribuez et transformez les sélections clients en devis.',
+    refreshed: 'La file kiosque est à jour.', loading: 'Chargement des demandes kiosque…',
+    failed: 'Impossible de charger les demandes kiosque.', settings: 'Liens & réglages',
+  },
+  website: {
+    title: 'Demandes en ligne', subtitle: 'Les demandes envoyées depuis vos sites web, avec le plan du client.',
+    refreshed: 'Les demandes en ligne sont à jour.', loading: 'Chargement des demandes en ligne…',
+    failed: 'Impossible de charger les demandes en ligne.', settings: 'Sites reliés',
+  },
+};
+
+const NOT_INSTALLED = 'Mise à jour à terminer : exécutez la migration « kiosk_website » dans Supabase, puis redéployez la fonction « kiosk ».';
 
 const SHOWCASE_SLIDE_LIMIT = 20;
 const REVIEW_URL_MAX = 500;
@@ -121,7 +141,10 @@ const hasCompleteContact = (request: Pick<KioskRequestSummary, 'customer_name' |
   && (!request.kiosk_profile?.require_email || !!request.customer_email?.trim())
 );
 
-export default function KioskAdminPage() {
+/** Requests to turn into quotes: from the showroom kiosks, or from the websites. */
+export default function KioskAdminPage({ channel = 'kiosk' }: { channel?: KioskChannel }) {
+  const online = channel === 'website';
+  const texts = TEXTS[channel];
   const navigate = useNavigate();
   const { logout } = useAuth();
   const { showToast } = useToast();
@@ -141,6 +164,7 @@ export default function KioskAdminPage() {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [status, setStatus] = useState<KioskRequestStatus | 'all'>('all');
+  const [site, setSite] = useState('');
   const [selectedRequest, setSelectedRequest] = useState<KioskRequestDetail | null>(null);
   const [requestLoading, setRequestLoading] = useState(false);
   const [savingRequest, setSavingRequest] = useState(false);
@@ -155,31 +179,41 @@ export default function KioskAdminPage() {
   const loadBootstrap = useCallback(async () => {
     setError('');
     const data = await KioskService.adminBootstrap();
-    setProfiles(data.profiles);
+    setProfiles(data.profiles.filter(profile => !!profile.website === online));
     setCompanies(data.companies);
     setUsers(data.users);
     setCanManageProfiles(data.permissions.can_manage_profiles);
     setCanAssignRequests(data.permissions.can_assign_requests);
     setIsSuperadmin(data.permissions.is_superadmin);
-  }, []);
+  }, [online]);
+
+  const fetchRequests = useCallback(async (options: { search?: string; status?: KioskRequestStatus | 'all'; website?: string; page?: number } = {}) => {
+    try {
+      const data = await KioskService.listRequests({ ...options, channel, pageSize: 50 });
+      // A server that ignores the channel would show the kiosks' requests here.
+      if (online && data.channel !== channel) throw new Error(NOT_INSTALLED);
+      setRequests(data.requests);
+      setTotal(data.total);
+    } catch (err) {
+      if (err instanceof KioskRequestError && err.status === 501) throw new Error(NOT_INSTALLED);
+      throw err;
+    }
+  }, [channel, online]);
 
   const loadRequests = useCallback(async (quiet = false) => {
     if (!quiet) setRefreshing(true);
     try {
-      const data = await KioskService.listRequests({ search: debouncedSearch, status, page, pageSize: 50 });
-      setRequests(data.requests);
-      setTotal(data.total);
+      await fetchRequests({ search: debouncedSearch, status, website: site, page });
     } finally {
       if (!quiet) setRefreshing(false);
     }
-  }, [debouncedSearch, page, status]);
+  }, [fetchRequests, debouncedSearch, page, status, site]);
 
   useEffect(() => {
-    Promise.all([loadBootstrap(), KioskService.listRequests({ pageSize: 50 })])
-      .then(([, data]) => { setRequests(data.requests); setTotal(data.total); })
-      .catch(err => setError(err instanceof Error ? err.message : 'Impossible de charger les demandes kiosque.'))
+    Promise.all([loadBootstrap(), fetchRequests()])
+      .catch(err => setError(err instanceof Error ? err.message : texts.failed))
       .finally(() => setLoading(false));
-  }, [loadBootstrap]);
+  }, [loadBootstrap, fetchRequests, texts]);
 
   useEffect(() => {
     const timer = setTimeout(() => { setPage(0); setDebouncedSearch(search.trim()); }, 300);
@@ -188,7 +222,7 @@ export default function KioskAdminPage() {
 
   useEffect(() => {
     if (!loading) loadRequests(true).catch(err => setError(err instanceof Error ? err.message : 'Chargement impossible'));
-  }, [debouncedSearch, status, page]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [debouncedSearch, status, site, page]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const openRequest = async (requestId: string) => {
     setRequestLoading(true);
@@ -205,7 +239,7 @@ export default function KioskAdminPage() {
     setRefreshing(true);
     try {
       await Promise.all([loadBootstrap(), loadRequests(true)]);
-      showToast({ type: 'success', title: 'Données actualisées', message: 'La file kiosque est à jour.' });
+      showToast({ type: 'success', title: 'Données actualisées', message: texts.refreshed });
     } catch (err) {
       showToast({ type: 'error', title: 'Actualisation impossible', message: err instanceof Error ? err.message : 'Erreur inconnue' });
     } finally {
@@ -271,7 +305,7 @@ export default function KioskAdminPage() {
   const beginProfile = (profile?: KioskAdminProfile) => {
     // Spread over the defaults so profiles saved before a setting existed still edit cleanly.
     // A served profile without the field comes from a database not yet migrated: off, not the new-kiosk default.
-    setEditingProfile(profile ? { ...EMPTY_PROFILE(profile.company_id), ...profile, only_with_sectors: profile.only_with_sectors === true } : EMPTY_PROFILE(companies[0]?.id || ''));
+    setEditingProfile(profile ? { ...EMPTY_PROFILE(profile.company_id), ...profile, only_with_sectors: profile.only_with_sectors === true } : (online ? EMPTY_WEBSITE : EMPTY_PROFILE)(companies[0]?.id || ''));
   };
 
   const copyLink = async (profile: KioskAdminProfile, install = false) => {
@@ -281,7 +315,7 @@ export default function KioskAdminPage() {
       await navigator.clipboard.writeText(url);
       showToast({
         type: 'success', title: install ? 'Lien d’installation copié' : 'Lien copié',
-        message: install ? 'Ouvrez-le sur la tablette pour installer le kiosque comme une application.' : 'Collez-le dans le navigateur de la tablette.',
+        message: online ? 'Collez-le dans WordPress : Configurateur > Réglages.' : install ? 'Ouvrez-le sur la tablette pour installer le kiosque comme une application.' : 'Collez-le dans le navigateur de la tablette.',
       });
     } catch {
       // Clipboard access is refused outside HTTPS or without permission:
@@ -296,39 +330,42 @@ export default function KioskAdminPage() {
     navigate('/', { replace: true });
   };
 
-  if (loading) return <PageState><Loader2 className="h-8 w-8 animate-spin text-primary" /><p>Chargement des demandes kiosque…</p></PageState>;
+  const sites = [...new Set(profiles.map(profile => profile.website || '').filter(Boolean))].sort();
+
+  if (loading) return <PageState><Loader2 className="h-8 w-8 animate-spin text-primary" /><p>{texts.loading}</p></PageState>;
 
   if (error && !requests.length && !profiles.length) {
-    return <PageState><MonitorSmartphone className="h-10 w-10 text-muted-foreground" /><h1 className="text-xl font-bold">Module kiosque indisponible</h1><p className="max-w-lg text-center text-muted-foreground">{error}</p><button onClick={requiresReconnect ? reconnect : () => window.location.reload()} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">{requiresReconnect ? 'Se reconnecter' : 'Réessayer'}</button></PageState>;
+    return <PageState><MonitorSmartphone className="h-10 w-10 text-muted-foreground" /><h1 className="text-xl font-bold">{online ? 'Demandes en ligne indisponibles' : 'Module kiosque indisponible'}</h1><p className="max-w-lg text-center text-muted-foreground">{error}</p><button onClick={requiresReconnect ? reconnect : () => window.location.reload()} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">{requiresReconnect ? 'Se reconnecter' : 'Réessayer'}</button></PageState>;
   }
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-5 p-4 md:p-6">
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
         <div>
-          <div className="flex items-center gap-3"><div className="rounded-xl bg-primary/10 p-2.5 text-primary"><MonitorSmartphone className="h-6 w-6" /></div><div><h1 className="text-2xl font-bold tracking-tight">Demandes Kiosque</h1><p className="text-sm text-muted-foreground">Collectez, attribuez et transformez les sélections clients en devis.</p></div></div>
+          <div className="flex items-center gap-3"><div className="rounded-xl bg-primary/10 p-2.5 text-primary">{online ? <Globe className="h-6 w-6" /> : <MonitorSmartphone className="h-6 w-6" />}</div><div><h1 className="text-2xl font-bold tracking-tight">{texts.title}</h1><p className="text-sm text-muted-foreground">{texts.subtitle}</p></div></div>
         </div>
         <button onClick={refreshAll} disabled={refreshing} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border bg-card px-4 text-sm font-medium hover:bg-accent disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />Actualiser</button>
       </div>
 
       <div className="flex w-fit max-w-full flex-wrap rounded-xl border bg-muted/40 p-1">
         <TabButton active={tab === 'requests'} onClick={() => openTab('requests')} icon={<ShoppingCart className="h-4 w-4" />} label={`Demandes (${total})`} />
-        <TabButton active={tab === 'settings'} onClick={() => openTab('settings')} icon={<Settings2 className="h-4 w-4" />} label="Liens & réglages" />
-        {canManageProfiles && <TabButton active={tab === 'configurator'} onClick={() => openTab('configurator')} icon={<LayoutGrid className="h-4 w-4" />} label="Configurateur" />}
+        <TabButton active={tab === 'settings'} onClick={() => openTab('settings')} icon={online ? <Globe className="h-4 w-4" /> : <Settings2 className="h-4 w-4" />} label={texts.settings} />
+        {online && canManageProfiles && <TabButton active={tab === 'configurator'} onClick={() => openTab('configurator')} icon={<LayoutGrid className="h-4 w-4" />} label="Configurateur" />}
       </div>
 
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
 
       {tab === 'requests' ? (
         <RequestsPanel
+          online={online} sites={sites} site={site} onSite={value => { setSite(value); setPage(0); }}
           requests={requests} total={total} page={page} search={search} status={status} loading={refreshing || requestLoading}
           onSearch={setSearch} onStatus={value => { setStatus(value); setPage(0); }} onPage={setPage} onOpen={openRequest}
         />
       ) : tab === 'configurator' ? (
         <KioskConfiguratorPanel companies={companies} onDirtyChange={setConfiguratorDirty} />
       ) : (
-        <ProfilesPanel profiles={profiles} companies={companies} canManage={canManageProfiles} onEdit={beginProfile} onCopy={copyLink} onShowQr={setQrProfile} onRotate={async profile => {
-          if (!profile.id || !window.confirm('L’ancien lien cessera immédiatement de fonctionner. Générer un nouveau lien ?')) return;
+        <ProfilesPanel online={online} profiles={profiles} companies={companies} canManage={canManageProfiles} onEdit={beginProfile} onCopy={copyLink} onShowQr={setQrProfile} onRotate={async profile => {
+          if (!profile.id || !window.confirm(online ? 'Le site n’enverra plus rien tant que le nouveau lien n’est pas collé dans WordPress. Générer un nouveau lien ?' : 'L’ancien lien cessera immédiatement de fonctionner. Générer un nouveau lien ?')) return;
           try {
             const token = await KioskService.rotateToken(profile.id);
             setProfiles(current => current.map(item => item.id === profile.id ? { ...item, public_token: token } : item));
@@ -351,14 +388,16 @@ export default function KioskAdminPage() {
 
       {editingProfile && (
         <ProfileEditor
-          profile={editingProfile} companies={companies} users={users} isSuperadmin={isSuperadmin}
+          online={online} profile={editingProfile} companies={companies} users={users} isSuperadmin={isSuperadmin}
           onClose={() => setEditingProfile(null)} onSaved={saved => {
-            setProfiles(current => {
+            // A link given to a website, or taken back, moves to the other page.
+            if (!!saved.website !== online) setProfiles(current => current.filter(item => item.id !== saved.id));
+            else setProfiles(current => {
               const exists = current.some(item => item.id === saved.id);
               return exists ? current.map(item => item.id === saved.id ? saved : item) : [saved, ...current];
             });
             setEditingProfile(null);
-            showToast({ type: 'success', title: 'Kiosque enregistré', message: 'Le lien et ses règles sont prêts.' });
+            showToast({ type: 'success', title: online ? 'Site enregistré' : 'Kiosque enregistré', message: 'Le lien et ses règles sont prêts.' });
           }}
         />
       )}
@@ -366,18 +405,21 @@ export default function KioskAdminPage() {
   );
 }
 
-function RequestsPanel({ requests, total, page, search, status, loading, onSearch, onStatus, onPage, onOpen }: {
+function RequestsPanel({ online, sites, site, onSite, requests, total, page, search, status, loading, onSearch, onStatus, onPage, onOpen }: {
+  online: boolean; sites: string[]; site: string; onSite: (value: string) => void;
   requests: KioskRequestSummary[]; total: number; page: number; search: string; status: KioskRequestStatus | 'all'; loading: boolean;
   onSearch: (value: string) => void; onStatus: (value: KioskRequestStatus | 'all') => void; onPage: (page: number) => void; onOpen: (id: string) => void;
 }) {
   const pages = Math.max(1, Math.ceil(total / 50));
+  const origin = (request: KioskRequestSummary) => (online && request.kiosk_profile?.website) || request.kiosk_profile?.name || '—';
   // Phones get one card per request instead of the 7-column table.
   const isMobile = useIsMobile();
   return (
     <section className="overflow-hidden rounded-xl border bg-card shadow-sm">
       <div className="flex flex-col gap-3 border-b p-4 lg:flex-row lg:items-center">
         <div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><input value={search} onChange={e => onSearch(e.target.value)} placeholder="Numéro, client ou téléphone…" className="h-10 w-full rounded-lg border bg-background pl-10 pr-3 text-sm outline-none focus:ring-2 focus:ring-primary/30" /></div>
-        <select value={status} onChange={e => onStatus(e.target.value as KioskRequestStatus | 'all')} className="h-10 rounded-lg border bg-background px-3 text-sm"><option value="all">Tous les statuts</option>{Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+        {online && <select value={site} onChange={e => onSite(e.target.value)} aria-label="Site" className="h-10 rounded-lg border bg-background px-3 text-sm"><option value="">Tous les sites</option>{sites.map(value => <option key={value} value={value}>{value}</option>)}</select>}
+        <select value={status} onChange={e => onStatus(e.target.value as KioskRequestStatus | 'all')} aria-label="Statut" className="h-10 rounded-lg border bg-background px-3 text-sm"><option value="all">Tous les statuts</option>{Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
       </div>
       {isMobile ? (
         <div className="divide-y">
@@ -388,7 +430,7 @@ function RequestsPanel({ requests, total, page, search, status, loading, onSearc
                   <div className="font-semibold text-primary">{request.request_number}</div>
                   <div className="text-xs text-muted-foreground">{dateTime(request.submitted_at)}</div>
                 </div>
-                <StatusBadge status={request.status} />
+                <div className="flex shrink-0 flex-wrap justify-end gap-1.5">{online && request.plan_details && <PlanBadge />}<StatusBadge status={request.status} /></div>
               </div>
               <div className="mt-2 text-sm">
                 {request.contact_details_pending
@@ -396,7 +438,7 @@ function RequestsPanel({ requests, total, page, search, status, loading, onSearc
                   : <><span className="font-medium">{request.customer_name}</span> <span className="text-muted-foreground">· {request.customer_phone}</span></>}
               </div>
               <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
-                <span className="truncate">{request.kiosk_profile?.name || '—'} · {request.kiosk_request_items?.[0]?.count || 0} produit(s) · {request.assigned_user?.custom_seller_name || request.assigned_user?.username || 'Non assigné'}</span>
+                <span className="min-w-0 truncate">{origin(request)} · {request.kiosk_request_items?.[0]?.count || 0} produit(s) · {request.assigned_user?.custom_seller_name || request.assigned_user?.username || 'Non assigné'}</span>
                 <span className="shrink-0 text-sm font-semibold text-foreground">{money(request.total_amount)} DH</span>
               </div>
             </button>
@@ -405,13 +447,13 @@ function RequestsPanel({ requests, total, page, search, status, loading, onSearc
       ) : (
       <div className="overflow-x-auto">
         <table className="w-full min-w-[900px] text-left text-sm">
-          <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="px-4 py-3">Demande</th><th className="px-4 py-3">Client</th><th className="px-4 py-3">Kiosque</th><th className="px-4 py-3">Attribution</th><th className="px-4 py-3 text-right">Montant</th><th className="px-4 py-3">Statut</th><th className="px-4 py-3" /></tr></thead>
+          <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="px-4 py-3">Demande</th><th className="px-4 py-3">Client</th><th className="px-4 py-3">{online ? 'Site' : 'Kiosque'}</th><th className="px-4 py-3">Attribution</th><th className="px-4 py-3 text-right">Montant</th><th className="px-4 py-3">Statut</th><th className="px-4 py-3" /></tr></thead>
           <tbody className="divide-y">
             {requests.map(request => (
               <tr key={request.id} className="hover:bg-muted/30">
                 <td className="px-4 py-3"><button onClick={() => onOpen(request.id)} className="font-semibold text-primary hover:underline">{request.request_number}</button><div className="mt-1 text-xs text-muted-foreground">{dateTime(request.submitted_at)}</div></td>
                 <td className="px-4 py-3">{request.contact_details_pending ? <><span className="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">Coordonnées à compléter</span><div className="mt-1 text-xs text-muted-foreground">Le client les fournira plus tard</div></> : <><div className="font-medium">{request.customer_name}</div><div className="text-xs text-muted-foreground">{request.customer_phone}</div></>}</td>
-                <td className="px-4 py-3">{request.kiosk_profile?.name || '—'}<div className="text-xs text-muted-foreground">{request.kiosk_request_items?.[0]?.count || 0} produit(s)</div></td>
+                <td className="px-4 py-3">{origin(request)}<div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">{request.kiosk_request_items?.[0]?.count || 0} produit(s){online && request.plan_details && <PlanBadge />}</div></td>
                 <td className="px-4 py-3">{request.assigned_company?.name || '—'}<div className="text-xs text-muted-foreground">{request.assigned_user?.custom_seller_name || request.assigned_user?.username || 'Non assigné'}</div></td>
                 <td className="px-4 py-3 text-right font-semibold">{money(request.total_amount)} DH</td>
                 <td className="px-4 py-3"><StatusBadge status={request.status} /></td>
@@ -428,32 +470,36 @@ function RequestsPanel({ requests, total, page, search, status, loading, onSearc
   );
 }
 
-function ProfilesPanel({ profiles, companies, canManage, onEdit, onCopy, onShowQr, onRotate }: {
-  profiles: KioskAdminProfile[]; companies: KioskCompanyOption[]; canManage: boolean;
+function PlanBadge() {
+  return <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800"><MapIcon className="h-3 w-3" />Plan</span>;
+}
+
+function ProfilesPanel({ online, profiles, companies, canManage, onEdit, onCopy, onShowQr, onRotate }: {
+  online: boolean; profiles: KioskAdminProfile[]; companies: KioskCompanyOption[]; canManage: boolean;
   onEdit: (profile?: KioskAdminProfile) => void; onCopy: (profile: KioskAdminProfile, install?: boolean) => void;
   onShowQr: (profile: KioskAdminProfile) => void; onRotate: (profile: KioskAdminProfile) => void;
 }) {
   const [deviceProfile, setDeviceProfile] = useState<{ name: string; public_token: string } | null>(null);
   return (
     <section className="space-y-4">
-      <div className="flex items-center justify-between"><div><h2 className="text-lg font-semibold">Liens kiosque</h2><p className="text-sm text-muted-foreground">Créez un lien distinct par tablette, magasin ou point d’accueil.</p></div>{canManage && <button onClick={() => onEdit()} disabled={!companies.length} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"><Plus className="h-4 w-4" />Nouveau kiosque</button>}</div>
+      <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">{online ? 'Sites reliés' : 'Liens kiosque'}</h2><p className="text-sm text-muted-foreground">{online ? 'Un lien par site : copiez-le dans WordPress, Configurateur > Réglages.' : 'Créez un lien distinct par tablette, magasin ou point d’accueil.'}</p></div>{canManage && <button onClick={() => onEdit()} disabled={!companies.length} className="inline-flex h-10 shrink-0 items-center whitespace-nowrap gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"><Plus className="h-4 w-4" />{online ? 'Nouveau site' : 'Nouveau kiosque'}</button>}</div>
       <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
         {profiles.map(profile => (
-          <article key={profile.id} className="rounded-xl border bg-card p-5 shadow-sm">
-            <div className="flex items-start justify-between gap-3"><div><div className="flex items-center gap-2"><h3 className="font-semibold">{profile.name}</h3><span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${profile.enabled ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{profile.enabled ? 'Actif' : 'Désactivé'}</span></div><p className="mt-1 text-sm text-muted-foreground">{profile.company?.name || companies.find(c => c.id === profile.company_id)?.name}</p></div><div className="h-9 w-9 rounded-lg border-4" style={{ borderColor: isHexColor(profile.accent_color) ? profile.accent_color : DEFAULT_KIOSK_ACCENT }} /></div>
+          <article key={profile.id} className="min-w-0 rounded-xl border bg-card p-5 shadow-sm">
+            <div className="flex items-start justify-between gap-3"><div><div className="flex items-center gap-2"><h3 className="font-semibold">{(online && profile.website) || profile.name}</h3><span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${profile.enabled ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{profile.enabled ? 'Actif' : 'Désactivé'}</span></div><p className="mt-1 text-sm text-muted-foreground">{profile.company?.name || companies.find(c => c.id === profile.company_id)?.name}{online && ` · ${profile.name}`}</p></div>{!online && <div className="h-9 w-9 rounded-lg border-4" style={{ borderColor: isHexColor(profile.accent_color) ? profile.accent_color : DEFAULT_KIOSK_ACCENT }} />}</div>
             <div className="mt-4 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground"><div className="truncate font-mono">{profile.public_token ? KioskService.publicUrl(profile.public_token) : 'Lien en attente'}</div></div>
             <div className="mt-4 flex flex-wrap gap-2">
               <button onClick={() => onCopy(profile)} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-accent"><Clipboard className="h-3.5 w-3.5" />Copier</button>
-              {profile.public_token && <a href={KioskService.publicUrl(profile.public_token)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-accent"><ExternalLink className="h-3.5 w-3.5" />Ouvrir</a>}
-              {profile.public_token && <button onClick={() => onShowQr(profile)} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-accent"><QrCode className="h-3.5 w-3.5" />QR code</button>}
-              {profile.public_token && <button onClick={() => onCopy(profile, true)} title="Copier le lien qui installe le kiosque comme une application sur la tablette" className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-accent"><Download className="h-3.5 w-3.5" />Lien d’installation</button>}
-              {profile.public_token && <button onClick={() => setDeviceProfile({ name: profile.name, public_token: profile.public_token as string })} title="Faire de cet appareil la tablette de ce kiosque" className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-accent"><MonitorSmartphone className="h-3.5 w-3.5" />Installer sur cet appareil</button>}
+              {!online && profile.public_token && <a href={KioskService.publicUrl(profile.public_token)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-accent"><ExternalLink className="h-3.5 w-3.5" />Ouvrir</a>}
+              {!online && profile.public_token && <button onClick={() => onShowQr(profile)} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-accent"><QrCode className="h-3.5 w-3.5" />QR code</button>}
+              {!online && profile.public_token && <button onClick={() => onCopy(profile, true)} title="Copier le lien qui installe le kiosque comme une application sur la tablette" className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-accent"><Download className="h-3.5 w-3.5" />Lien d’installation</button>}
+              {!online && profile.public_token && <button onClick={() => setDeviceProfile({ name: profile.name, public_token: profile.public_token as string })} title="Faire de cet appareil la tablette de ce kiosque" className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-accent"><MonitorSmartphone className="h-3.5 w-3.5" />Installer sur cet appareil</button>}
               {canManage && <><button onClick={() => onEdit(profile)} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-accent"><Settings2 className="h-3.5 w-3.5" />Régler</button><button onClick={() => onRotate(profile)} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium text-amber-700 hover:bg-amber-50"><RotateCw className="h-3.5 w-3.5" />Renouveler</button></>}
             </div>
           </article>
         ))}
       </div>
-      {!profiles.length && <div className="rounded-xl border-2 border-dashed py-20 text-center text-muted-foreground"><Link2 className="mx-auto mb-3 h-10 w-10 opacity-40" /><p>Aucun kiosque configuré.</p></div>}
+      {!profiles.length && <div className="rounded-xl border-2 border-dashed py-20 text-center text-muted-foreground"><Link2 className="mx-auto mb-3 h-10 w-10 opacity-40" /><p>{online ? 'Aucun site relié.' : 'Aucun kiosque configuré.'}</p></div>}
       {deviceProfile && <KioskDeviceSetupDialog profile={deviceProfile} onClose={() => setDeviceProfile(null)} />}
     </section>
   );
@@ -553,8 +599,8 @@ function RequestEditor({ request, loading, companies, users, isSuperadmin, canAs
   );
 }
 
-function ProfileEditor({ profile: initial, companies, users, isSuperadmin, onClose, onSaved }: {
-  profile: KioskAdminProfile; companies: KioskCompanyOption[]; users: KioskUserOption[]; isSuperadmin: boolean;
+function ProfileEditor({ online, profile: initial, companies, users, isSuperadmin, onClose, onSaved }: {
+  online: boolean; profile: KioskAdminProfile; companies: KioskCompanyOption[]; users: KioskUserOption[]; isSuperadmin: boolean;
   onClose: () => void; onSaved: (profile: KioskAdminProfile) => void;
 }) {
   const [profile, setProfile] = useState(initial);
@@ -620,6 +666,7 @@ function ProfileEditor({ profile: initial, companies, users, isSuperadmin, onClo
   };
   const save = async () => {
     if (!profile.company_id || !profile.name.trim()) { setError('La société et le nom sont obligatoires.'); return; }
+    if (online && !profile.id && !profile.website?.trim()) { setError('Indiquez l’adresse du site, par exemple cuisimat-groupe.ma.'); return; }
     if (accentInvalid) { setError('La couleur principale doit être au format #RRGGBB, par exemple #2563eb.'); return; }
     if (reviewUrlInvalid) { setError(`Le lien d’avis Google doit commencer par https:// (${REVIEW_URL_MAX} caractères maximum).`); return; }
     const slideWithoutMedia = profile.showcase_slides.find(slide => !slide.media_url.trim());
@@ -636,12 +683,30 @@ function ProfileEditor({ profile: initial, companies, users, isSuperadmin, onClo
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-0 sm:p-5" onMouseDown={event => { if (event.currentTarget === event.target) onClose(); }}>
       <div className="flex h-full w-full max-w-4xl flex-col overflow-hidden bg-background shadow-2xl sm:h-[92vh] sm:rounded-2xl">
-        <div className="flex items-center justify-between border-b px-5 py-4"><div><h2 className="text-xl font-bold">{profile.id ? 'Réglages du kiosque' : 'Nouveau kiosque'}</h2><p className="text-sm text-muted-foreground">Le kiosque utilise la liste complète des produits Stocky.</p></div><button onClick={onClose} className="rounded-lg p-2 hover:bg-accent"><X className="h-5 w-5" /></button></div>
+        <div className="flex items-center justify-between border-b px-5 py-4"><div><h2 className="text-xl font-bold">{online ? (profile.id ? 'Réglages du site' : 'Nouveau site') : profile.id ? 'Réglages du kiosque' : 'Nouveau kiosque'}</h2><p className="text-sm text-muted-foreground">{online ? 'Qui reçoit les demandes de ce site, et avec quels produits.' : 'Le kiosque utilise la liste complète des produits Stocky.'}</p></div><button onClick={onClose} className="rounded-lg p-2 hover:bg-accent"><X className="h-5 w-5" /></button></div>
         <div className="flex-1 space-y-6 overflow-y-auto p-5 md:p-6">
           {error && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+          {online ? (
+            <Section title="Site" icon={<Globe className="h-4 w-4" />}>
+              <div className="grid gap-4 md:grid-cols-2">
+                <WebsiteField value={profile.website || ''} hint="Vide : le lien repasse dans « Demandes kiosque »." onChange={website => patch({ website })} />
+                <Field label="Nom interne"><input value={profile.name} maxLength={100} onChange={e => patch({ name: e.target.value })} className="field" placeholder="Configurateur du site" /></Field>
+                <Field label="Société"><select disabled={!isSuperadmin || !!profile.id} value={profile.company_id} onChange={e => patch({ company_id: e.target.value, default_assignee_id: null, visible_brands: [] })} className="field">{companies.map(company => <option key={company.id} value={company.id}>{company.name}</option>)}</select></Field>
+                <Field label="Assignation par défaut"><select value={profile.default_assignee_id || ''} onChange={e => patch({ default_assignee_id: e.target.value || null })} className="field"><option value="">File non assignée</option>{profileUsers.map(user => <option key={user.id} value={user.id}>{userLabel(user)}</option>)}</select></Field>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Toggle label="Lien actif" description="Le site peut lire la liste des produits et envoyer des demandes." checked={profile.enabled} onChange={enabled => patch({ enabled })} />
+                <Toggle label="E-mail obligatoire" description="Le client doit fournir une adresse e-mail." checked={profile.require_email} onChange={require_email => patch({ require_email })} />
+                <Toggle label="Inclure les ruptures" description="Autorise les produits sans stock actuel." checked={profile.show_out_of_stock} onChange={show_out_of_stock => patch({ show_out_of_stock })} />
+                <Toggle label="Seulement les produits avec un secteur" description="Masque sur le site les produits sans secteur d’activité." checked={profile.only_with_sectors === true} onChange={only_with_sectors => patch({ only_with_sectors })} />
+              </div>
+            </Section>
+          ) : (
+          <>
           <Section title="Identité & accueil" icon={<MonitorSmartphone className="h-4 w-4" />}>
             <div className="grid gap-4 md:grid-cols-2"><Field label="Société"><select disabled={!isSuperadmin || !!profile.id} value={profile.company_id} onChange={e => patch({ company_id: e.target.value, default_assignee_id: null, visible_family_ids: [], visible_brands: [] })} className="field">{companies.map(company => <option key={company.id} value={company.id}>{company.name}</option>)}</select></Field><Field label="Nom interne"><input value={profile.name} onChange={e => patch({ name: e.target.value })} className="field" /></Field><Field label="Titre d’accueil"><input value={profile.greeting_title} onChange={e => patch({ greeting_title: e.target.value })} className="field" /></Field><Field label="Langue par défaut"><select value={profile.language} onChange={e => changeDefaultLanguage(e.target.value as KioskLanguage)} className="field">{LANGUAGE_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></Field><div className="md:col-span-2"><span className="mb-1.5 block text-sm font-medium text-muted-foreground">Langues proposées au client</span><div className="flex flex-wrap gap-2">{LANGUAGE_OPTIONS.map(option => <label key={option.value} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${profile.customer_languages.includes(option.value) ? 'border-primary bg-primary/5' : ''}`}><input type="checkbox" checked={profile.customer_languages.includes(option.value)} disabled={option.value === profile.language} onChange={() => toggleLanguage(option.value)} className="h-4 w-4" />{option.label}{option.value === profile.language && <span className="text-xs text-muted-foreground">(par défaut)</span>}</label>)}</div><span className="mt-1 block text-xs text-muted-foreground">Avec plus d’une langue, le client peut changer de langue depuis l’écran d’accueil.</span></div><Field label="Logo (facultatif)"><div className="flex gap-2">{profile.logo_url && <img src={profile.logo_url} alt="" className="h-10 w-16 shrink-0 rounded-lg border bg-white object-contain p-1" />}<input value={profile.logo_url || ''} onChange={e => patch({ logo_url: e.target.value || null })} className="field" placeholder="https://… ou importez un fichier" /><button type="button" onClick={() => logoInput.current?.click()} disabled={uploadingLogo || !profile.company_id} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium hover:bg-accent disabled:opacity-50">{uploadingLogo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}Importer</button><input ref={logoInput} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={e => uploadLogo(e.target.files?.[0])} /></div></Field><Field label="Couleur principale"><div className="flex gap-2"><input type="color" value={previewAccent} onChange={e => patch({ accent_color: e.target.value })} className="h-10 w-14 rounded-lg border bg-background p-1" /><input value={profile.accent_color || ''} onChange={e => patch({ accent_color: e.target.value.trim() || null })} placeholder={DEFAULT_KIOSK_ACCENT} aria-invalid={accentInvalid} className={`field ${accentInvalid ? 'border-red-400 focus:ring-red-300' : ''}`} /><span className="inline-flex h-10 shrink-0 items-center rounded-lg px-3 text-sm font-semibold" style={{ backgroundColor: previewAccent, color: readableTextOn(previewAccent) }}>Aperçu</span></div>{accentInvalid && <span className="mt-1 block text-xs text-red-600">Format attendu : #RRGGBB (ex. #2563eb).</span>}</Field></div>
             <Field label="Message d’accueil"><textarea rows={3} value={profile.greeting_message} onChange={e => patch({ greeting_message: e.target.value })} className="field py-2" /></Field>
+            {profile.website !== undefined && <WebsiteField value={profile.website || ''} hint="Laissez vide pour une tablette. Un lien relié à un site passe dans « Demandes en ligne »." onChange={website => patch({ website })} />}
           </Section>
 
           <Section title="Parcours client" icon={<ShoppingCart className="h-4 w-4" />}>
@@ -668,11 +733,17 @@ function ProfileEditor({ profile: initial, companies, users, isSuperadmin, onClo
             {loadingOptions ? <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Chargement des marques…</div> : <ChoiceList title="Marques" values={brands.map(value => ({ value, label: value }))} selected={profile.visible_brands} onToggle={toggleBrand} />}
             {profile.company_id && <FeaturedPicker companyId={profile.company_id} barcodes={profile.featured_barcodes} onlyWithImages={profile.only_with_images === true} onlyWithSectors={profile.only_with_sectors === true} onChange={featured_barcodes => patch({ featured_barcodes })} />}
           </Section>
+          </>
+          )}
         </div>
         <div className="flex justify-end gap-3 border-t bg-card p-4 md:px-6"><button onClick={onClose} className="h-10 rounded-lg border px-5 text-sm font-medium">Annuler</button><button onClick={save} disabled={saving} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}Enregistrer</button></div>
       </div>
     </div>
   );
+}
+
+function WebsiteField({ value, hint, onChange }: { value: string; hint: string; onChange: (value: string) => void }) {
+  return <Field label="Site web"><input value={value} maxLength={300} onChange={e => onChange(e.target.value)} className="field" placeholder="cuisimat-groupe.ma" autoCapitalize="none" /><span className="mt-1 block text-xs text-muted-foreground">{hint}</span></Field>;
 }
 
 /** "Only products with a photo" switch, with how many products it hides (or would hide). */

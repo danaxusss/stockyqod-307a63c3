@@ -16,6 +16,7 @@ const TITLES: [string, string][] = [
   ['/quote-cart/', 'Devis'],
   ['/quotes-history', 'Historique des devis'],
   ['/kiosk-admin', 'Demandes kiosque'],
+  ['/demandes-en-ligne', 'Demandes en ligne'],
   ['/compta/bons-commande', 'Bons de commande'],
   ['/compta/bons-commande/', 'Bon de commande'],
   ['/compta/bls', 'Bons de livraison'],

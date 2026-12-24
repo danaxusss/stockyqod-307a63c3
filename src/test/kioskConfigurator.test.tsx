@@ -22,7 +22,7 @@ vi.mock('../hooks/useQrCode', () => ({ useQrCode: () => '' }));
 import KioskAdminPage from '../pages/kiosk/KioskAdminPage';
 import { catalogueProblem, planByZone, sizeFromName } from '../utils/configurator';
 import type { ConfiguratorNeed, KioskCustomItem, KioskPlanDetails, KioskRequestItem } from '../utils/kioskService';
-import { parseCustomItems, parseNeeds, parsePlan } from '../../supabase/functions/_shared/configurator';
+import { parseCustomItems, parseNeeds, parsePlan, websiteHost } from '../../supabase/functions/_shared/configurator';
 
 const need = (values: Partial<ConfiguratorNeed> = {}): ConfiguratorNeed => ({
   id: 'four', n: 'Four mixte', z: 'cook', m: 'oven', f: '', sec: 'EO-EEEEE',
@@ -71,6 +71,13 @@ describe('what the edge function accepts', () => {
   });
 });
 
+describe('website of a link', () => {
+  it('keeps the bare host', () => {
+    for (const value of ['cuisimat-groupe.ma', ' https://www.Cuisimat-Groupe.ma/contact?x=1 ', 'www.cuisimat-groupe.ma']) expect(websiteHost(value)).toBe('cuisimat-groupe.ma');
+    for (const value of ['', null, 'cuisimat', 'a b.ma', 'javascript:alert(1)', 'x@y.ma']) expect(websiteHost(value)).toBeNull();
+  });
+});
+
 describe('configurator helpers', () => {
   it('reads sizes in cm or mm', () => {
     expect(sizeFromName('TABLE 1200*700*850 MM')).toEqual({ w: 120, d: 70, h: 85 });
@@ -96,18 +103,25 @@ describe('kiosk page', () => {
     id: 'r1', request_number: 'KSK-1', customer_name: 'Client Test', customer_phone: '0612345678', customer_email: null, customer_note: null,
     internal_notes: null, contact_details_pending: false, status: 'new', total_amount: 300, quote_id: null, submitted_at: '2026-12-23T10:00:00Z',
     assigned_company_id: 'c1', assigned_user_id: null, items: [ITEM], custom_items: [CUSTOM], plan_details: PLAN, events: [],
+    kiosk_profile: { name: 'Configurateur', website: 'cuisimat-groupe.ma' },
   };
+  const PROFILES = [
+    { id: 'k1', company_id: 'c1', name: 'Tablette accueil', enabled: true, public_token: 't1', website: null },
+    { id: 'w1', company_id: 'c1', name: 'Configurateur', enabled: true, public_token: 't2', website: 'cuisimat-groupe.ma' },
+  ];
   let failure: { status: number; error: string } | null = null;
+  let ignoresChannel = false;
 
   beforeEach(() => {
     failure = null;
+    ignoresChannel = false;
     showToast.mockReset();
     state.invoke.mockReset();
     state.invoke.mockImplementation(async (_name: string, { body }: { body: Record<string, unknown> }) => {
       const answer = (data: unknown) => ({ data, error: null });
       switch (body.action) {
-        case 'admin_bootstrap': return answer({ profiles: [], companies: [{ id: 'c1', name: 'Société' }], users: [], permissions: { can_manage_profiles: true, can_assign_requests: true, is_superadmin: true } });
-        case 'admin_list_requests': return answer({ requests: [REQUEST], total: 1 });
+        case 'admin_bootstrap': return answer({ profiles: PROFILES, companies: [{ id: 'c1', name: 'Société' }], users: [], permissions: { can_manage_profiles: true, can_assign_requests: true, is_superadmin: true } });
+        case 'admin_list_requests': return answer({ requests: [REQUEST], total: 1, channel: ignoresChannel ? undefined : body.channel });
         case 'admin_get_request': return answer({ request: REQUEST });
         case 'admin_configurator':
         case 'admin_configurator_save':
@@ -117,7 +131,7 @@ describe('kiosk page', () => {
       }
     });
   });
-  const open = () => render(<MemoryRouter><KioskAdminPage /></MemoryRouter>);
+  const open = (channel: 'kiosk' | 'website' = 'website') => render(<MemoryRouter><KioskAdminPage channel={channel} /></MemoryRouter>);
   const calls = (action: string) => state.invoke.mock.calls.map(call => call[1].body).filter(body => body.action === action);
 
   it('saves the product list with the version it was read at', async () => {
@@ -151,5 +165,49 @@ describe('kiosk page', () => {
     fireEvent.click(screen.getByRole('button', { name: /Créer le devis/ }));
     expect(confirm).toHaveBeenCalled();
     confirm.mockRestore();
+  });
+
+  it('shows the websites and their requests, filtered by site', async () => {
+    open();
+    expect(await screen.findByRole('heading', { name: 'Demandes en ligne' })).toBeInTheDocument();
+    expect(calls('admin_list_requests')[0]).toMatchObject({ channel: 'website', website: null });
+    expect(screen.getByText('Plan')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Site'), { target: { value: 'cuisimat-groupe.ma' } });
+    await waitFor(() => expect(calls('admin_list_requests').at(-1)).toMatchObject({ channel: 'website', website: 'cuisimat-groupe.ma', page: 0 }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sites reliés' }));
+    expect(screen.getByRole('heading', { name: 'cuisimat-groupe.ma' })).toBeInTheDocument();
+    expect(screen.queryByText('Tablette accueil')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'QR code' })).not.toBeInTheDocument();
+  });
+
+  it('keeps only the showroom on the kiosk page', async () => {
+    open('kiosk');
+    expect(await screen.findByRole('heading', { name: 'Demandes Kiosque' })).toBeInTheDocument();
+    expect(calls('admin_list_requests')[0]).toMatchObject({ channel: 'kiosk' });
+    expect(screen.queryByRole('button', { name: 'Configurateur' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Site')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Liens & réglages' }));
+    expect(screen.getByText('Tablette accueil')).toBeInTheDocument();
+    expect(screen.queryByText('Configurateur')).not.toBeInTheDocument();
+  });
+
+  it('never passes kiosk requests off as online ones on an older server', async () => {
+    ignoresChannel = true;
+    open();
+    expect(await screen.findByText(/Mise à jour à terminer/)).toBeInTheDocument();
+    expect(screen.queryByText('KSK-1')).not.toBeInTheDocument();
+  });
+
+  it('asks for the address of a new site', async () => {
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sites reliés' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nouveau site' }));
+    fireEvent.change(screen.getByLabelText('Nom interne'), { target: { value: 'Restonet' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByText(/Indiquez l’adresse du site/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Site web/), { target: { value: 'restonet.ma' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('admin_save_profile')).toHaveLength(1));
+    expect(calls('admin_save_profile')[0].profile).toMatchObject({ website: 'restonet.ma', show_prices: false, only_with_sectors: false });
   });
 });
