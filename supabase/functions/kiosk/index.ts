@@ -1007,13 +1007,19 @@ serve(async (req) => {
     if (action === "admin_product_search") {
       const companyId = text(body.company_id, 80);
       if (!UUID_RE.test(companyId) || !canUseCompany(staff, companyId)) return json(req, { error: "Company access denied" }, 403);
-      const { data, error } = await supabase.rpc("kiosk_admin_product_search", {
-        p_company_id: companyId,
-        p_search: text(body.search, 100),
-        p_limit: 30,
-      });
+      // Straight from the products table: the companies' own catalogue lists
+      // (catalog_products), which the old SQL search joins, can be empty.
+      const words = text(body.search, 100).replace(/[%_\\"*(),]/g, " ").split(/\s+/).filter(Boolean).slice(0, 6);
+      if (!words.length) return json(req, { products: [] });
+      let productQuery = supabase.from("products").select("barcode, name, brand, image, price, reseller_price");
+      for (const word of words) {
+        productQuery = productQuery.or(["barcode", "name", "brand"].map(column => `${column}.ilike."%${word}%"`).join(","));
+      }
+      const { data, error } = await productQuery.order("name").order("barcode").limit(30);
       if (error) throw error;
-      return json(req, { products: data || [] });
+      return json(req, {
+        products: ((data || []) as Array<Record<string, unknown>>).map(({ price, ...product }) => ({ ...product, retail_price: price })),
+      });
     }
 
     if (action === "admin_update_request") {
