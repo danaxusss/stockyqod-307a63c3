@@ -325,7 +325,7 @@ export default function KioskAdminPage() {
           onSearch={setSearch} onStatus={value => { setStatus(value); setPage(0); }} onPage={setPage} onOpen={openRequest}
         />
       ) : tab === 'configurator' ? (
-        <KioskConfiguratorPanel profiles={profiles} companies={companies} onDirtyChange={setConfiguratorDirty} />
+        <KioskConfiguratorPanel companies={companies} onDirtyChange={setConfiguratorDirty} />
       ) : (
         <ProfilesPanel profiles={profiles} companies={companies} canManage={canManageProfiles} onEdit={beginProfile} onCopy={copyLink} onShowQr={setQrProfile} onRotate={async profile => {
           if (!profile.id || !window.confirm('L’ancien lien cessera immédiatement de fonctionner. Générer un nouveau lien ?')) return;

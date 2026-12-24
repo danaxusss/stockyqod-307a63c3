@@ -600,10 +600,4 @@ export class KioskService {
   static async saveConfigurator(needs: ConfiguratorNeed[], baseVersion: number): Promise<ConfiguratorCatalogue> {
     return invoke<ConfiguratorCatalogue>({ action: 'admin_configurator_save', needs, base_version: baseVersion }, true);
   }
-
-  /** New secret key for the website linked to this kiosk; the previous one stops working. */
-  static async createConfiguratorKey(profileId: string): Promise<string> {
-    const result = await invoke<{ key: string }>({ action: 'admin_configurator_key', profile_id: profileId }, true);
-    return result.key;
-  }
 }

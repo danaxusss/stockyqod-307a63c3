@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Clipboard, KeyRound, Loader2, Plus, Save, Search, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, Loader2, Plus, Save, Search, Trash2 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import {
   KioskRequestError, KioskService, type ConfiguratorCatalogue, type ConfiguratorNeed, type ConfiguratorOption,
-  type KioskAdminProduct, type KioskAdminProfile, type KioskCompanyOption,
+  type KioskAdminProduct, type KioskCompanyOption,
 } from '../../utils/kioskService';
 import { CONFIGURATOR_SECTORS, catalogueProblem, newOption } from '../../utils/configurator';
 
@@ -18,8 +18,8 @@ const notInstalled = (error: unknown) => error instanceof KioskRequestError
   && (error.status === 501 || /Invalid action|not installed/i.test(error.serverMessage || ''));
 
 /** The products offered by the websites' kitchen configurator. */
-export function KioskConfiguratorPanel({ profiles, companies, onDirtyChange }: {
-  profiles: KioskAdminProfile[]; companies: KioskCompanyOption[]; onDirtyChange: (dirty: boolean) => void;
+export function KioskConfiguratorPanel({ companies, onDirtyChange }: {
+  companies: KioskCompanyOption[]; onDirtyChange: (dirty: boolean) => void;
 }) {
   const { showToast } = useToast();
   const [catalogue, setCatalogue] = useState<ConfiguratorCatalogue | null>(null);
@@ -73,7 +73,7 @@ export function KioskConfiguratorPanel({ profiles, companies, onDirtyChange }: {
       const conflict = err instanceof KioskRequestError && err.status === 409;
       showToast({
         type: 'error', title: conflict ? 'Liste modifiée entre-temps' : 'Enregistrement impossible',
-        message: conflict ? 'Quelqu’un l’a enregistrée ici ou sur le site. Rechargez la liste, puis refaites vos changements.' : message(err),
+        message: conflict ? 'Quelqu’un d’autre l’a enregistrée. Rechargez la liste, puis refaites vos changements.' : message(err),
       });
     } finally {
       setSaving(false);
@@ -102,6 +102,7 @@ export function KioskConfiguratorPanel({ profiles, companies, onDirtyChange }: {
               : 'Aucune liste pour le moment.'}
             {absent > 0 && <span className="font-medium text-red-600"> {absent} absent(s) de Stocky, masqué(s) sur les sites.</span>}
           </p>
+          <p className="text-sm text-muted-foreground">Les sites lisent cette liste. Ils peuvent afficher un autre nom, sans rien changer ici.</p>
         </div>
         {needs.length > 0 && (
           <div className="flex gap-2">
@@ -113,8 +114,6 @@ export function KioskConfiguratorPanel({ profiles, companies, onDirtyChange }: {
         )}
       </div>
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error} <button onClick={load} className="font-semibold underline">Réessayer</button></div>}
-
-      <SyncKeys profiles={profiles} empty={!needs.length} />
 
       {needs.length > 0 && (
         <>
@@ -183,7 +182,7 @@ function NeedEditor({ need, companyId, onChange }: {
         {need.opts.map((option, index) => (
           <div key={`${option.id}-${option.ref}-${index}`} className="grid items-end gap-3 rounded-xl border bg-card p-3 md:grid-cols-[minmax(0,1fr)_repeat(3,84px)_auto_40px]">
             <label className="block min-w-0"><span className="mb-1 block truncate text-xs text-muted-foreground" title={option.sn}><b className="text-foreground">{option.ref}</b>{option.stk === 'missing' ? <span className="font-semibold text-red-600"> · Absent de Stocky</span> : option.sn ? ` · ${option.sn}` : ''}</span>
-              <input value={option.n} maxLength={90} onChange={e => patch(index, { n: e.target.value })} aria-label="Nom montré au client" className="field" />
+              <input value={option.n} maxLength={90} onChange={e => patch(index, { n: e.target.value })} aria-label="Nom par défaut sur les sites" className="field" />
             </label>
             <div className="grid grid-cols-3 gap-3 md:contents">
               {([['w', 'Largeur'], ['d', 'Prof.'], ['h', 'Hauteur']] as const).map(([field, label]) => (
@@ -212,50 +211,5 @@ function NeedEditor({ need, companyId, onChange }: {
         )}
       </div>
     </div>
-  );
-}
-
-/** Secret key that lets a website change the list. Shown once, right after it is made. */
-function SyncKeys({ profiles, empty }: { profiles: KioskAdminProfile[]; empty: boolean }) {
-  const { showToast } = useToast();
-  const [profileId, setProfileId] = useState('');
-  const [key, setKey] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  const create = async () => {
-    if (!profileId || !window.confirm('Créer une clé pour ce kiosque ? Si le site en utilise déjà une, l’ancienne cessera de fonctionner.')) return;
-    setBusy(true);
-    try {
-      setKey(await KioskService.createConfiguratorKey(profileId));
-    } catch (err) {
-      showToast({ type: 'error', title: 'Clé non créée', message: message(err) });
-    } finally {
-      setBusy(false);
-    }
-  };
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(key);
-      showToast({ type: 'success', title: 'Clé copiée', message: 'Collez-la dans WordPress : Configurateur, Réglages.' });
-    } catch {
-      window.prompt('Copiez la clé :', key);
-    }
-  };
-
-  return (
-    <details open={empty} className="rounded-xl border bg-card p-4">
-      <summary className="cursor-pointer text-sm font-semibold"><KeyRound className="mr-2 inline h-4 w-4" />Relier un site</summary>
-      <p className="mt-2 text-sm text-muted-foreground">Créez une clé pour le kiosque du site, puis collez-la dans WordPress (Configurateur, Réglages). La liste se modifie alors des deux côtés. {empty && 'Le premier site relié envoie sa liste ici.'}</p>
-      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-        <select value={profileId} onChange={e => { setProfileId(e.target.value); setKey(''); }} aria-label="Kiosque du site" className="field sm:max-w-sm"><option value="">Choisir le kiosque du site</option>{profiles.filter(profile => profile.id).map(profile => <option key={profile.id} value={profile.id}>{profile.name}{profile.company?.name ? ` (${profile.company.name})` : ''}</option>)}</select>
-        <button onClick={create} disabled={!profileId || busy} className="h-10 shrink-0 rounded-lg border px-4 text-sm font-medium hover:bg-accent disabled:opacity-50">Créer la clé</button>
-      </div>
-      {key && (
-        <div className="mt-3 rounded-lg bg-muted/50 p-3 text-sm">
-          <p className="mb-2 font-medium">Copiez-la maintenant, elle ne sera plus affichée.</p>
-          <div className="flex items-center gap-2"><code className="min-w-0 flex-1 break-all text-xs">{key}</code><button onClick={copy} aria-label="Copier la clé" className="rounded-lg border p-2 hover:bg-accent"><Clipboard className="h-4 w-4" /></button></div>
-        </div>
-      )}
-    </details>
   );
 }

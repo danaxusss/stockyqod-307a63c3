@@ -124,7 +124,7 @@ describe('kiosk page', () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Configurateur' }));
     fireEvent.click(await screen.findByRole('button', { name: /Four mixte/ }));
-    fireEvent.change(screen.getByLabelText('Nom montré au client'), { target: { value: 'Four pro' } });
+    fireEvent.change(screen.getByLabelText('Nom par défaut sur les sites'), { target: { value: 'Four pro' } });
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('admin_configurator_save')).toHaveLength(1));
     expect(calls('admin_configurator_save')[0]).toMatchObject({ base_version: 4, needs: [{ opts: [{ id: 'p1', n: 'Four pro' }] }] });
