@@ -19,7 +19,7 @@ export function KioskRequestPlan({ plan, items, custom }: { plan: KioskPlanDetai
       </div>
       {/* Native <details>: a button would stop working in the disabled fieldset of a converted request. */}
       {zones.length > 0 && <details className="group">
-        <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-semibold hover:bg-accent [&::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-semibold hover:bg-muted [&::-webkit-details-marker]:hidden">
           <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />Détail des produits par zone
         </summary>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
