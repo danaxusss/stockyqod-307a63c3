@@ -1,6 +1,6 @@
-// Voice helpers for the AI assistant — all free, browser-only:
+// Voice helpers for the AI assistant — browser side:
 // • recording a WhatsApp-style voice note, converted to a small 16 kHz mono
-//   WAV that the edge function sends to a free audio-capable model;
+//   WAV that the edge function sends to an audio-capable model;
 // • the browser's own speech recognition, run alongside as a backup;
 // • the browser's speech synthesis to read replies aloud.
 
