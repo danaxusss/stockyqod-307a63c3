@@ -1,4 +1,4 @@
-import { ExternalLink, Trash2 } from 'lucide-react';
+import { ChevronDown, ExternalLink, Trash2 } from 'lucide-react';
 import type { KioskCustomItem, KioskPlanDetails, KioskRequestItem } from '../../utils/kioskService';
 import { ZONE_LABELS, customSize, planByZone } from '../../utils/configurator';
 
@@ -17,18 +17,24 @@ export function KioskRequestPlan({ plan, items, custom }: { plan: KioskPlanDetai
         </p>
         {plan.url && <a href={plan.url} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold hover:bg-accent"><ExternalLink className="h-4 w-4" />Voir le plan 2D et 3D</a>}
       </div>
-      <div className="grid gap-3 md:grid-cols-2">
-        {zones.map(zone => (
-          <div key={`${zone.floor}-${zone.zone}`} className="rounded-lg border p-3">
-            <div className="flex items-baseline justify-between gap-3 text-sm font-semibold"><span>{[zone.floor, zone.zone].filter(Boolean).join(' · ')}</span><span className="whitespace-nowrap">{money(zone.total)} DH</span></div>
-            <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
-              {zone.lines.map((line, index) => <li key={index} className="flex justify-between gap-3"><span className="min-w-0">{line.name}</span><span className="shrink-0">× {line.quantity}</span></li>)}
-            </ul>
-            {zone.unpriced > 0 && <p className="mt-2 text-xs font-medium text-amber-700">{zone.unpriced} produit(s) sans prix, non compté(s).</p>}
-          </div>
-        ))}
-      </div>
-      <p className="text-xs text-muted-foreground">Quantités du plan envoyé par le client, aux prix de la demande.</p>
+      {/* Native <details>: a button would stop working in the disabled fieldset of a converted request. */}
+      {zones.length > 0 && <details className="group">
+        <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-semibold hover:bg-muted [&::-webkit-details-marker]:hidden">
+          <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />Détail des produits par zone
+        </summary>
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          {zones.map(zone => (
+            <div key={`${zone.floor}-${zone.zone}`} className="rounded-lg border p-3">
+              <div className="flex items-baseline justify-between gap-3 text-sm font-semibold"><span>{[zone.floor, zone.zone].filter(Boolean).join(' · ')}</span><span className="whitespace-nowrap">{money(zone.total)} DH</span></div>
+              <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
+                {zone.lines.map((line, index) => <li key={index} className="flex justify-between gap-3"><span className="min-w-0">{line.name}</span><span className="shrink-0">× {line.quantity}</span></li>)}
+              </ul>
+              {zone.unpriced > 0 && <p className="mt-2 text-xs font-medium text-amber-700">{zone.unpriced} produit(s) sans prix, non compté(s).</p>}
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">Quantités du plan envoyé par le client, aux prix de la demande.</p>
+      </details>}
     </div>
   );
 }

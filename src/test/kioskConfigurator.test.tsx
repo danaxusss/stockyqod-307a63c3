@@ -20,6 +20,7 @@ vi.mock('../hooks/use-mobile', () => ({ useIsMobile: () => false }));
 vi.mock('../hooks/useQrCode', () => ({ useQrCode: () => '' }));
 
 import KioskAdminPage from '../pages/kiosk/KioskAdminPage';
+import { KioskRequestPlan } from '../pages/kiosk/KioskRequestPlan';
 import { catalogueProblem, planByZone, sizeFromName } from '../utils/configurator';
 import type { ConfiguratorNeed, KioskCustomItem, KioskPlanDetails, KioskRequestItem } from '../utils/kioskService';
 import { parseCustomItems, parseNeeds, parsePlan, websiteHost } from '../../supabase/functions/_shared/configurator';
@@ -95,6 +96,18 @@ describe('configurator helpers', () => {
   it('names the product to correct', () => {
     expect(catalogueProblem([need()])).toBeNull();
     expect(catalogueProblem([need({ opts: [{ ...need().opts[0], h: 0 }] })])).toMatch(/Four 10 niveaux/);
+  });
+});
+
+describe('client plan', () => {
+  it('keeps the product detail folded until it is opened', () => {
+    render(<KioskRequestPlan plan={PLAN} items={[ITEM]} custom={[CUSTOM]} />);
+    const details = screen.getByText('Détail des produits par zone').closest('details')!;
+    expect(details.open).toBe(false);
+    expect(details.contains(screen.getByText('Bac à glace'))).toBe(true);
+    expect(details.contains(screen.getByText('Voir le plan 2D et 3D'))).toBe(false);
+    fireEvent.click(screen.getByText('Détail des produits par zone'));
+    expect(details.open).toBe(true);
   });
 });
 
