@@ -71,7 +71,7 @@ async function sync({ user, quotes, scope, kiosk }: AccountSyncOptions): Promise
 
 async function keepKiosk(userId: string): Promise<void> {
   const { profiles } = await KioskService.adminBootstrap();
-  const usable = profiles.filter(profile => profile.enabled && profile.public_token);
+  const usable = profiles.filter(profile => profile.enabled && profile.public_token && !profile.website);
   const kiosks: KioskCopy['kiosks'] = {};
   for (const { public_token: token } of usable) {
     const { profile, sectors } = await KioskService.loadPublic(token as string);

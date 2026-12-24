@@ -20,6 +20,8 @@ describe('menu by role', () => {
   it('hides quote pages from users who may not create quotes', () => {
     expect(links({})).not.toContain('/quote-cart');
     expect(links({})).not.toContain('/kiosk-admin');
+    expect(links({})).not.toContain('/demandes-en-ligne');
+    expect(links({ canCreateQuote: true })).toEqual(expect.arrayContaining(['/kiosk-admin', '/demandes-en-ligne']));
   });
 
   it('shows accounting to accountants and admins, not to billing staff', () => {

@@ -154,6 +154,11 @@ export interface KioskAdminProfile extends KioskShowcaseSettings {
    * as off (the kiosk shows every product until the migration is run).
    */
   only_with_sectors: boolean;
+  /**
+   * The website that sends requests through this link; empty for a showroom
+   * tablet. Absent before migration 20261224120000.
+   */
+  website?: string | null;
   company?: { name: string };
 }
 
@@ -243,6 +248,9 @@ export interface ConfiguratorCatalogue {
   updated_at: string | null;
 }
 
+/** Requests of the showroom kiosks, or those sent by the websites. */
+export type KioskChannel = 'kiosk' | 'website';
+
 export interface KioskRequestSummary {
   id: string;
   request_number: string;
@@ -259,7 +267,9 @@ export interface KioskRequestSummary {
   quote_id: string | null;
   submitted_at: string;
   created_at: string;
-  kiosk_profile?: { name: string; require_email?: boolean };
+  kiosk_profile?: { name: string; require_email?: boolean; website?: string | null };
+  /** Set when a website's configurator sent a plan. */
+  plan_details?: KioskPlanDetails | null;
   assigned_company?: { name: string };
   assigned_user?: { username: string; custom_seller_name: string | null } | null;
   kiosk_request_items?: Array<{ count: number }>;
@@ -272,7 +282,6 @@ export interface KioskRequestDetail extends KioskRequestSummary {
   items: KioskRequestItem[];
   /** Absent from a kiosk function that doesn't know the configurator yet. */
   custom_items?: KioskCustomItem[];
-  plan_details?: KioskPlanDetails | null;
   events: Array<{
     id: string;
     event_type: string;
@@ -561,11 +570,14 @@ export class KioskService {
   static async listRequests(options: {
     search?: string;
     status?: KioskRequestStatus | 'all';
+    channel?: KioskChannel;
+    /** One website only. */
+    website?: string | null;
     page?: number;
     pageSize?: number;
-  } = {}): Promise<{ requests: KioskRequestSummary[]; total: number; page: number; page_size: number }> {
+  } = {}): Promise<{ requests: KioskRequestSummary[]; total: number; page: number; page_size: number; channel?: KioskChannel | null }> {
     return invoke({
-      action: 'admin_list_requests', search: options.search || '', status: options.status || 'all',
+      action: 'admin_list_requests', ...(options.channel ? { channel: options.channel, website: options.website || null } : {}), search: options.search || '', status: options.status || 'all',
       page: options.page || 0, page_size: options.pageSize || 50,
     }, true);
   }

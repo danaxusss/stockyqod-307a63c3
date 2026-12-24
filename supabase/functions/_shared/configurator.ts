@@ -165,3 +165,12 @@ export function parsePlan(value: unknown): PlanDetails | null {
   if (!url && !floors.length) return null;
   return { url, source: str(input.source, 100), floors, placements };
 }
+
+/**
+ * The site of a kiosk link, as stored: "https://www.Cuisimat-Groupe.ma/contact"
+ * → "cuisimat-groupe.ma". null when it isn't a site address.
+ */
+export function websiteHost(value: unknown): string | null {
+  const host = str(value, 300).toLowerCase().replace(/^https?:\/\//, "").replace(/[/?#].*$/, "").replace(/^www\./, "");
+  return host.length <= 100 && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) ? host : null;
+}

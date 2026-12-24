@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { clientIp, corsHeaders, guard, json, rateLimit } from "../_shared/security.ts";
 import { verifySessionLive } from "../_shared/session.ts";
 import {
-  parseCustomItems, parseNeeds, parsePlan,
+  parseCustomItems, parseNeeds, parsePlan, websiteHost,
   type ConfiguratorNeed, type CustomItem, type PlanDetails,
 } from "../_shared/configurator.ts";
 
@@ -95,6 +95,11 @@ function missingImageRuleColumn(error: { code?: string; message?: string } | nul
 /** Database not yet updated with the "only products with a sector" migration. */
 function missingSectorRuleColumn(error: { code?: string; message?: string } | null): boolean {
   return !!error && (error.code === "PGRST204" || error.code === "42703") && /only_with_sectors/.test(error.message || "");
+}
+
+/** Database not yet updated with the "Demandes en ligne" migration. */
+function missingWebsiteColumn(error: { code?: string; message?: string } | null): boolean {
+  return !!error && (error.code === "PGRST204" || error.code === "42703") && /website/.test(error.message || "");
 }
 
 /** SQL function absent (migration not run yet): PostgREST or Postgres "function not found". */
@@ -849,12 +854,19 @@ serve(async (req) => {
       const sectorRule: { only_with_sectors?: boolean } = typeof input.only_with_sectors === "boolean"
         ? { only_with_sectors: input.only_with_sectors === true }
         : {};
+      // Same for the website a link is used by; empty = a showroom kiosk.
+      const websiteRule: { website?: string | null } = typeof input.website === "string" || input.website === null
+        ? { website: websiteHost(input.website) }
+        : {};
+      if (text(input.website, 300) && !websiteRule.website) {
+        return json(req, { error: "Adresse du site invalide : indiquez par exemple cuisimat-groupe.ma." }, 400);
+      }
       // Everything beyond the base settings is written in the first attempt;
       // each retry drops only the piece the database reports as missing, so a
       // database lacking several migrations still saves the rest.
-      const extras: Record<string, unknown> = { ...showcase, ...imageRule, ...sectorRule };
+      const extras: Record<string, unknown> = { ...showcase, ...imageRule, ...sectorRule, ...websiteRule };
       let { data, error } = await write({ ...values, ...extras });
-      for (let attempt = 0; error && attempt < 3; attempt++) {
+      for (let attempt = 0; error && attempt < 4; attempt++) {
         if (missingSectorRuleColumn(error) && "only_with_sectors" in extras) {
           // Migration 20261212120000 not run yet: the kiosk then shows every
           // product, i.e. behaves as "off". Refuse to turn the rule on (it
@@ -869,6 +881,11 @@ serve(async (req) => {
             return json(req, { error: "La base de données n’a pas encore le réglage « produits avec photo » : exécutez la migration 20261130120000_kiosk_only_with_images.sql dans Supabase, puis réessayez." }, 409);
           }
           delete extras.only_with_images;
+        } else if (missingWebsiteColumn(error) && "website" in extras) {
+          if (extras.website) {
+            return json(req, { error: "La base de données n’a pas encore les demandes en ligne : exécutez la migration 20261224120000_kiosk_website.sql dans Supabase, puis réessayez." }, 409);
+          }
+          delete extras.website;
         } else if (missingShowcaseColumns(error) && "showcase_enabled" in extras) {
           // Migration 20261028120000 not run yet: other settings still save,
           // but showcase settings cannot be stored.
@@ -957,8 +974,14 @@ serve(async (req) => {
       const pageSize = Math.min(100, Math.max(20, Math.floor(Number(body.page_size) || 50)));
       const status = text(body.status, 30);
       const search = text(body.search, 100).replace(/[,%_]/g, " ");
+      // Showroom requests or the websites' own, by the link they came through.
+      // Without a channel (an app page not reloaded yet), both, as before.
+      const channel = body.channel === "website" || body.channel === "kiosk" ? body.channel : null;
+      const profileColumns = channel
+        ? "kiosk_profiles!kiosk_requests_kiosk_profile_id_fkey!inner(name, require_email, website)"
+        : "kiosk_profiles!kiosk_requests_kiosk_profile_id_fkey(name, require_email)";
       let query = supabase.from("kiosk_requests").select(
-        "*, kiosk_profile:kiosk_profiles!kiosk_requests_kiosk_profile_id_fkey(name, require_email), assigned_company:companies!kiosk_requests_assigned_company_id_fkey(name), assigned_user:app_users!kiosk_requests_assigned_user_id_fkey(username, custom_seller_name), kiosk_request_items(count)",
+        `*, kiosk_profile:${profileColumns}, assigned_company:companies!kiosk_requests_assigned_company_id_fkey(name), assigned_user:app_users!kiosk_requests_assigned_user_id_fkey(username, custom_seller_name), kiosk_request_items(count)`,
         { count: "exact" },
       );
       if (!staff.is_superadmin) {
@@ -969,13 +992,20 @@ serve(async (req) => {
           query = query.eq("assigned_user_id", staff.id);
         }
       }
+      if (channel === "kiosk") query = query.is("kiosk_profile.website", null);
+      if (channel === "website") {
+        const site = websiteHost(body.website);
+        query = site ? query.eq("kiosk_profile.website", site) : query.not("kiosk_profile.website", "is", null);
+      }
       if (status && status !== "all") query = query.eq("status", status);
       if (search) query = query.or(`request_number.ilike.%${search}%,customer_name.ilike.%${search}%,customer_phone.ilike.%${search}%`);
       const { data, error, count } = await query
         .order("created_at", { ascending: false })
         .range(page * pageSize, page * pageSize + pageSize - 1);
+      if (channel && missingWebsiteColumn(error)) return json(req, { error: "Online requests not installed" }, 501);
       if (error) throw error;
-      return json(req, { requests: data || [], total: count || 0, page, page_size: pageSize });
+      // `channel` tells the page that the filter was applied.
+      return json(req, { requests: data || [], total: count || 0, page, page_size: pageSize, channel });
     }
 
     const requestId = text(body.request_id, 80);

@@ -27,7 +27,7 @@ export default function KioskAgentPage() {
   useEffect(() => {
     let cancelled = false;
     orDeviceCopy(async () => (await KioskService.adminBootstrap()).profiles, offlineKioskProfiles)
-      .then(found => { if (!cancelled) setProfiles(found.filter(profile => profile.enabled && profile.public_token)); })
+      .then(found => { if (!cancelled) setProfiles(found.filter(profile => profile.enabled && profile.public_token && !profile.website)); })
       .catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : 'Kiosque indisponible.'); });
     return () => { cancelled = true; };
   }, []);
