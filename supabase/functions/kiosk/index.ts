@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { clientIp, corsHeaders, guard, json, rateLimit } from "../_shared/security.ts";
 import { verifySessionLive } from "../_shared/session.ts";
 import {
-  parseCustomItems, parseNeeds, parsePlan, sha256Hex,
+  parseCustomItems, parseNeeds, parsePlan,
   type ConfiguratorNeed, type CustomItem, type PlanDetails,
 } from "../_shared/configurator.ts";
 
@@ -396,7 +396,7 @@ serve(async (req) => {
     if (!action) return json(req, { error: "action is required" }, 400);
 
     // ── Public tablet endpoints ─────────────────────────────────────────────
-    if (action === "public_profile" || action === "public_catalog" || action === "public_brands" || action === "public_product_images" || action === "public_submit" || action === "public_snapshot" || action === "public_configurator" || action === "public_configurator_save") {
+    if (action === "public_profile" || action === "public_catalog" || action === "public_brands" || action === "public_product_images" || action === "public_submit" || action === "public_snapshot" || action === "public_configurator") {
       const token = text(body.token, 80);
       if (!UUID_RE.test(token)) return json(req, { error: "Kiosk unavailable" }, 404);
 
@@ -421,21 +421,10 @@ serve(async (req) => {
       if (!profile) return json(req, { error: "Kiosk unavailable" }, 404);
       const kiosk = profile as KioskProfile & Record<string, unknown>;
 
-      // The website's configurator reads its product list with the kiosk link;
-      // changing it also takes the secret key made in the back office.
-      if (action === "public_configurator" || action === "public_configurator_save") {
+      // The website's configurator reads its product list with the kiosk link.
+      // It can't change it: Stocky is the only source of products.
+      if (action === "public_configurator") {
         try {
-          if (action === "public_configurator_save") {
-            const { data: stored, error: keyError } = await supabase.from("configurator_sync_keys")
-              .select("key_hash").eq("kiosk_profile_id", kiosk.id).maybeSingle();
-            if (keyError) throw keyError;
-            if (!stored || stored.key_hash !== await sha256Hex(text(body.key, 200))) {
-              return json(req, { error: "Invalid synchronisation key" }, 403);
-            }
-            const saved = await saveConfigurator(supabase, body.needs, body.base_version, text(body.by, 80) || "Site web", text(body.source, 100) || "site");
-            if ("error" in saved) return json(req, { error: saved.error }, saved.status);
-            return json(req, { success: true, version: saved.version, needs: await withStockyState(supabase, saved.needs, kiosk) });
-          }
           const list = await loadConfigurator(supabase);
           return json(req, { version: list.version, needs: await withStockyState(supabase, list.needs, kiosk) });
         } catch (error) {
@@ -947,22 +936,9 @@ serve(async (req) => {
     }
 
     // ── Kitchen configurator of the websites ───────────────────────────────
-    if (action === "admin_configurator" || action === "admin_configurator_save" || action === "admin_configurator_key") {
+    if (action === "admin_configurator" || action === "admin_configurator_save") {
       if (!canManageProfiles(staff)) return json(req, { error: "Profile management access required" }, 403);
       try {
-        if (action === "admin_configurator_key") {
-          const profileId = text(body.profile_id, 80);
-          if (!UUID_RE.test(profileId)) return json(req, { error: "Kiosk profile not found" }, 404);
-          const { data: target } = await supabase.from("kiosk_profiles").select("id, company_id").eq("id", profileId).maybeSingle();
-          if (!target || !canUseCompany(staff, target.company_id)) return json(req, { error: "Kiosk profile not found" }, 404);
-          // Shown once: only its fingerprint is kept.
-          const key = `cfg_${crypto.randomUUID()}${crypto.randomUUID()}`.replace(/-/g, "");
-          const { error } = await supabase.from("configurator_sync_keys").upsert({
-            kiosk_profile_id: target.id, key_hash: await sha256Hex(key), created_by: staff.id, created_at: new Date().toISOString(),
-          });
-          if (error) throw error;
-          return json(req, { key });
-        }
         if (action === "admin_configurator_save") {
           const saved = await saveConfigurator(supabase, body.needs, body.base_version, actorName, "stocky");
           if ("error" in saved) return json(req, { error: saved.error }, saved.status);
