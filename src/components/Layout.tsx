@@ -60,6 +60,12 @@ export function Layout({ children }: LayoutProps) {
   }, [isUserAuthenticated, isPulling, pullDistance, syncData]);
 
   const [chatOpen, setChatOpen] = useState(false);
+  // The floating quote cart (outside this layout) shifts left by this width.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (chatOpen) root.style.setProperty('--assistant-width', '20rem');
+    return () => { root.style.removeProperty('--assistant-width'); };
+  }, [chatOpen]);
   const isTouch = useIsTouch();
 
   return (
