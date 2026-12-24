@@ -1,3 +1,4 @@
+import { normalizeAiModel } from './aiModels';
 import { SupabaseCompaniesService, invalidateCompaniesCache } from './supabaseCompanies';
 import { supabase } from '@/integrations/supabase/client';
 import { getCompanyContext } from './supabaseCompanyFilter';
@@ -343,7 +344,7 @@ export class CompanySettingsService {
       stamp_size: (data.stamp_size as 'small' | 'medium' | 'large') || 'medium',
       use_stamp: data.use_stamp ?? false,
       ai_enabled: data.ai_enabled ?? true,
-      ai_model: data.ai_model || 'google/gemma-4-31b-it:free',
+      ai_model: normalizeAiModel(data.ai_model),
       ai_system_prompt: data.ai_system_prompt || '',
       doc_prefix: data.doc_prefix || '',
       qr_code_url: data.qr_code_url || '',

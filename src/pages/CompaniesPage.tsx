@@ -18,7 +18,7 @@ import { useToast } from '../context/ToastContext';
 import { useAuth } from '../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { Company } from '../types';
-import { AI_MODEL_PRESETS, DEFAULT_AI_MODEL } from '../utils/aiModels';
+import { AI_MODEL_PRESETS } from '../utils/aiModels';
 
 const COMPANIES_PER_PAGE = 15;
 
@@ -771,7 +771,7 @@ export default function CompaniesPage() {
                   <input type="text"
                     value={editSettings.ai_model === '__custom__' ? '' : editSettings.ai_model}
                     onChange={e => setEditSettings({ ...editSettings, ai_model: e.target.value })}
-                    placeholder={`ex: ${DEFAULT_AI_MODEL}`}
+                    placeholder="ex: google/gemini-3.1-flash-lite"
                     className="mt-1.5 w-full px-3 py-1.5 text-sm border border-input rounded-lg bg-secondary text-foreground focus:ring-2 focus:ring-ring"
                   />
                 )}
