@@ -85,6 +85,8 @@ async function streamChat({
   const decoder = new TextDecoder();
   let buffer = '';
   let done = false;
+  let received = false;
+  let failed = false;
 
   while (!done) {
     const { done: rd, value } = await reader.read();
@@ -100,18 +102,21 @@ async function streamChat({
       if (json === '[DONE]') { done = true; break; }
       try {
         const parsed = JSON.parse(json);
+        // A model can fail after the answer has started.
+        if (parsed.error) { failed = true; done = true; break; }
         const content = parsed.choices?.[0]?.delta?.content;
-        if (content) onDelta(content);
-      } catch {
-        buffer = line + '\n' + buffer;
-        break;
-      }
+        if (content) { received = true; onDelta(content); }
+      } catch { /* not a JSON event: skip it */ }
     }
+  }
+  if (failed || !received) {
+    onError(received ? 'Réponse interrompue. Renvoyez votre message.' : "L'assistant n'a pas répondu. Réessayez.");
+    return;
   }
   onDone();
 }
 
-// ─── Voice note → text (free audio model via the same edge function) ─────────
+// ─── Voice note → text (via the same edge function) ─────────
 async function transcribe(wavBase64: string): Promise<string> {
   const accessToken = (await supabase.auth.getSession().catch(() => null))?.data.session?.access_token;
   if (!accessToken) throw new Error('Session expirée : reconnectez-vous.');
@@ -396,7 +401,8 @@ export function AIChatWidget({ embedded = false, onClose }: { embedded?: boolean
 
     try {
       await streamChat({
-        messages: newMessages,
+        // Our own error notes are not part of the conversation.
+        messages: newMessages.filter(m => !m.content.startsWith('❌')),
         company_id: companyId,
         username: currentUser?.username,
         onDelta: upsert,
@@ -407,6 +413,7 @@ export function AIChatWidget({ embedded = false, onClose }: { embedded?: boolean
         },
       });
     } catch {
+      setMessages(prev => [...prev, { role: 'assistant', content: '❌ Connexion interrompue. Réessayez.' }]);
       setIsLoading(false);
     }
   };

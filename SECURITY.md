@@ -22,7 +22,7 @@ passer entre les mailles en cas d'appels simultanés.
 | `verify-pin` (`verify`) | 30 / 15 min · 300 / jour · **8 / 15 min par nom d'utilisateur** |
 | `verify-pin` (`verify-pin-only`) | 10 / 15 min · 60 / jour |
 | `verify-pin` (`hash`) | 20 / heure (PBKDF2 = coûteux en CPU) |
-| `ai-product-suggest` (assistant) | 15 / min · 150 / h · 1000 / jour |
+| `ai-product-suggest` (assistant) | 15 / min · 150 / h · 1000 / jour · modèles payants coupés après 0,50 $ / jour (secret `AI_DAILY_BUDGET_USD`) |
 | `ai-extract-table` (convertisseur) | 12 / min · 120 / h · 600 / jour |
 | `parse-bank-statement` | 12 / min · 120 / h · 600 / jour |
 | `admin-users` | 60 / min · 600 / h · **10 échecs d'autorisation / 15 min** |

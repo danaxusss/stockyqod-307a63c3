@@ -2,7 +2,8 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { clientIp, guard } from "../_shared/security.ts";
 import { verifySessionLive } from "../_shared/session.ts";
-import { audioModelChain, chatModelChain, isDailyFreeQuota } from "../_shared/freeModels.ts";
+import { audioModelChain, chatModelChain, liveModels } from "../_shared/freeModels.ts";
+import { canUsePaid, chainErrorMessage, complete, dailyBudget, openStream, runChain } from "../_shared/aiChain.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -10,8 +11,10 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-const MAX_MODEL_ATTEMPTS = 6;
-const QUOTA_MSG = "Quota gratuit OpenRouter du jour atteint (50 requêtes/jour). Réessayez demain ou ajoutez du crédit OpenRouter.";
+// Every message re-sends the conversation, so cap what one request can cost.
+const MAX_HISTORY = 30;
+const MAX_CHARS = 4000;
+const MAX_ANSWER_TOKENS = 2500;
 
 const ARABIC_RE = /[\u0600-\u06FF]/;
 
@@ -19,82 +22,18 @@ function removeAccents(str: string): string {
   return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
-async function callOpenRouter(
-  model: string,
-  messages: any[],
-  systemPrompt: string,
-  apiKey: string
-): Promise<Response> {
-  return fetch("https://openrouter.ai/api/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-      "HTTP-Referer": "https://stockyqod.app",
-      "X-Title": "Stocky QOD",
-    },
-    body: JSON.stringify({
-      model,
-      messages: [{ role: "system", content: systemPrompt }, ...messages],
-      stream: true,
-    }),
-  });
-}
-
-/** One non-streamed completion, trying each model until one answers. */
-async function completeOnce(
-  models: string[],
-  messages: any[],
-  apiKey: string,
-  maxTokens = 400,
-): Promise<{ text: string | null; quota: boolean }> {
-  for (const model of models.slice(0, MAX_MODEL_ATTEMPTS)) {
-    try {
-      const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-          "HTTP-Referer": "https://stockyqod.app",
-          "X-Title": "Stocky QOD",
-        },
-        // Reasoning models spend tokens thinking before answering: keep the
-        // thinking short and out of the reply, and leave room for it.
-        body: JSON.stringify({
-          model, messages, max_tokens: maxTokens, temperature: 0,
-          reasoning: { effort: "low", exclude: true },
-        }),
-      });
-      if (!r.ok) {
-        const t = await r.text();
-        console.log(`completeOnce ${model} -> ${r.status}`);
-        if (isDailyFreeQuota(r.status, t)) return { text: null, quota: true };
-        if (r.status === 401) return { text: null, quota: false };
-        continue;
-      }
-      const out = await r.json();
-      const text = out?.choices?.[0]?.message?.content;
-      if (typeof text === "string" && text.trim()) return { text: text.trim(), quota: false };
-      console.log(`completeOnce ${model} -> empty answer`);
-    } catch (e) {
-      console.log(`completeOnce ${model} failed`, e);
-    }
-  }
-  return { text: null, quota: false };
-}
-
 /**
  * Product names in the catalogue are in French. When the user writes in
- * Arabic / Darija (or the literal words matched nothing), ask a free model
+ * Arabic / Darija (or the literal words matched nothing), ask a model
  * for French search keywords.
  */
-async function frenchKeywords(models: string[], text: string, apiKey: string): Promise<string[]> {
-  const { text: out } = await completeOnce(models, [
+async function frenchKeywords(models: string[], paidOk: boolean, text: string, apiKey: string): Promise<string[]> {
+  const res = await runChain(models, paidOk, (model, signal) => complete(apiKey, model, [
     { role: "system", content: "Tu convertis une demande client (français, arabe, darija marocaine ou anglais) en mots-clés de recherche produit EN FRANÇAIS, tels qu'ils apparaissent dans les noms d'un catalogue de matériel professionnel CHR (restaurants, hôtels, cafés, boulangeries : armoires et vitrines réfrigérées, fours, friteuses, machines à café, vaisselle, inox…). Réponds UNIQUEMENT par 1 à 4 mots-clés séparés par des espaces, sans ponctuation, au singulier. Exemples: \"bghit chi frigo\" → \"refrigere armoire\" ; \"عندكم فران ديال البيتزا\" → \"four pizza\" ; \"coffee machine\" → \"machine cafe\"." },
     { role: "user", content: text },
-  ], apiKey, 1000);
-  if (!out) return [];
-  return removeAccents(out.split("\n")[0]).toLowerCase()
+  ], 1000, signal));
+  if ("error" in res) return [];
+  return removeAccents(res.value.split("\n")[0]).toLowerCase()
     .replace(/[^a-z0-9\s-]/g, " ").split(/\s+/).filter((w) => w.length > 2).slice(0, 4);
 }
 
@@ -142,6 +81,12 @@ serve(async (req) => {
     const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY");
     if (!OPENROUTER_API_KEY) throw new Error("OPENROUTER_API_KEY not configured");
 
+    // Paid models while there is credit and today's budget is not spent.
+    const [live, paidOk] = await Promise.all([
+      liveModels(OPENROUTER_API_KEY),
+      canUsePaid(OPENROUTER_API_KEY, dailyBudget(Deno.env.get("AI_DAILY_BUDGET_USD"))),
+    ]);
+
     // ── Voice note → text ──────────────────────────────────────────────
     if (body?.mode === "transcribe") {
       const audio = typeof body.audio === "string" ? body.audio : "";
@@ -150,20 +95,24 @@ serve(async (req) => {
           status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      const models = await audioModelChain(OPENROUTER_API_KEY);
-      const { text, quota } = await completeOnce(models, [{
-        role: "user",
-        content: [
-          { type: "text", text: "Transcris exactement ce message vocal dans sa langue d'origine (français, arabe, darija marocaine ou anglais ; garde le darija tel quel). Réponds UNIQUEMENT par la transcription, sans commentaire. Si rien n'est audible, réponds par une chaîne vide." },
-          { type: "input_audio", input_audio: { data: audio, format: "wav" } },
-        ],
-      }], OPENROUTER_API_KEY, 2000);
-      if (!text) {
-        return new Response(JSON.stringify({ error: quota ? QUOTA_MSG : "Transcription indisponible." }), {
-          status: quota ? 429 : 502, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      const res = await runChain(
+        audioModelChain(live, Deno.env.get("AUDIO_MODELS")), paidOk,
+        (model, signal) => complete(OPENROUTER_API_KEY, model, [{
+          role: "user",
+          content: [
+            { type: "text", text: "Transcris exactement ce message vocal dans sa langue d'origine (français, arabe, darija marocaine ou anglais ; garde le darija tel quel). Réponds UNIQUEMENT par la transcription, sans commentaire. Si rien n'est audible, réponds exactement : INAUDIBLE" },
+            { type: "input_audio", input_audio: { data: audio, format: "wav" } },
+          ],
+        }], 2000, signal),
+      );
+      if ("error" in res) {
+        const { status, message } = chainErrorMessage(res.error);
+        return new Response(JSON.stringify({ error: `Transcription indisponible. ${message}` }), {
+          status, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      const cleaned = text.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^["«]|["»]$/g, "").trim();
+      const heard = res.value.replace(/<think>[\s\S]*?<\/think>/g, "").trim().replace(/^["«]\s*|\s*["»]$/g, "").trim();
+      const cleaned = /^\W*inaudible\W*$/i.test(heard) ? "" : heard;
       return new Response(JSON.stringify({ text: cleaned }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -197,7 +146,11 @@ serve(async (req) => {
     }
 
     // Extract the last user message for product search
-    const lastUserMsg = [...messages].reverse().find((m: any) => m.role === "user")?.content || "";
+    const history = messages
+      .filter((m: any) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string" && m.content.trim())
+      .slice(-MAX_HISTORY)
+      .map((m: any) => ({ role: m.role, content: m.content.slice(0, MAX_CHARS) }));
+    const lastUserMsg = [...history].reverse().find((m: any) => m.role === "user")?.content || "";
     const normalized = removeAccents(lastUserMsg).toLowerCase();
 
     const stopWords = new Set([
@@ -218,7 +171,7 @@ serve(async (req) => {
       .filter((w: string) => w.length > 2 && !stopWords.has(w))
       .map((w: string) => w.replace(/s$/, ""));
 
-    const modelChain = await chatModelChain(OPENROUTER_API_KEY, aiModel);
+    const modelChain = chatModelChain(live, aiModel);
 
     console.log("Search keywords:", keywords);
 
@@ -249,9 +202,9 @@ serve(async (req) => {
     }
 
     // Arabic / Darija / English: the catalogue is in French. When the literal
-    // words found nothing, ask a free model for French keywords and retry.
+    // words found nothing, ask a model for French keywords and retry.
     if (products.length === 0 && (ARABIC_RE.test(lastUserMsg) || keywords.length > 0)) {
-      const fr = await frenchKeywords(modelChain, lastUserMsg, OPENROUTER_API_KEY);
+      const fr = await frenchKeywords(modelChain, paidOk, lastUserMsg, OPENROUTER_API_KEY);
       console.log("Translated keywords:", fr);
       const frKw = fr.filter((w) => !stopWords.has(w)).map((w) => w.replace(/s$/, ""));
       if (frKw.length) {
@@ -340,57 +293,17 @@ Règles STRICTES pour le QUOTE_DRAFT :
 - "salesPerson" : toujours "IA"
 ${customSystemPrompt ? `\n━━━ INSTRUCTIONS SPÉCIALES DU SUPERADMIN ━━━\n${customSystemPrompt}` : ""}`;
 
-    // Try the configured model first, then live free models. Free models
-    // vanish or get rate-limited upstream, so any failure moves on to the
-    // next one — except a bad key or the account's daily free quota.
-    let finalResponse: Response | null = null;
-    let lastErrorText = "";
-
-    for (const model of modelChain.slice(0, MAX_MODEL_ATTEMPTS)) {
-      let r: Response;
-      try {
-        r = await callOpenRouter(model, messages, systemPrompt, OPENROUTER_API_KEY);
-      } catch (e) {
-        console.log(`Model ${model} fetch failed`, e);
-        continue;
-      }
-
-      if (r.ok) {
-        console.log(`Using model: ${model}`);
-        finalResponse = r;
-        break;
-      }
-
-      const errText = await r.text();
-      console.log(`Model ${model} -> ${r.status}: ${errText.slice(0, 200)}`);
-      if (isDailyFreeQuota(r.status, errText)) {
-        return new Response(JSON.stringify({ error: QUOTA_MSG }), {
-          status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      if (r.status === 401) {
-        return new Response(JSON.stringify({ error: "Clé OpenRouter invalide : vérifiez le secret OPENROUTER_API_KEY." }), {
-          status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      lastErrorText = errText;
-    }
-
-    if (!finalResponse) {
-      let detail = "";
-      try {
-        const parsed = JSON.parse(lastErrorText);
-        detail = parsed?.error?.message || parsed?.message || "";
-      } catch { /* ignore */ }
-      const msg = detail
-        ? `Erreur IA: ${detail}`
-        : "Aucun modèle IA disponible. Vérifiez les paramètres IA.";
-      return new Response(JSON.stringify({ error: msg }), {
-        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    const chat = [{ role: "system", content: systemPrompt }, ...history];
+    const res = await runChain(modelChain, paidOk, (model, signal, started) =>
+      openStream(OPENROUTER_API_KEY, model, chat, MAX_ANSWER_TOKENS, signal, started));
+    if ("error" in res) {
+      const { status, message } = chainErrorMessage(res.error);
+      return new Response(JSON.stringify({ error: message }), {
+        status, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    return new Response(finalResponse.body, {
+    return new Response(res.value, {
       headers: { ...corsHeaders, "Content-Type": "text/event-stream" },
     });
   } catch (e) {
