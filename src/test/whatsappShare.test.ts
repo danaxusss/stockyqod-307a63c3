@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildWhatsAppShareUrl, sanitizeShareText, sharePdfFile } from '../utils/whatsappShare';
+import { buildWhatsAppShareUrl, normalizeWhatsAppPhone, sanitizeShareText, sharePdfFile } from '../utils/whatsappShare';
 
 const originalShare = Object.getOwnPropertyDescriptor(navigator, 'share');
 const originalCanShare = Object.getOwnPropertyDescriptor(navigator, 'canShare');
@@ -18,6 +18,10 @@ describe('WhatsApp PDF sharing', () => {
 
     expect(sanitizeShareText(text)).toBe('Voici le devis\nhttps://stocky.qodweb.com/help');
     expect(decodeURIComponent(buildWhatsAppShareUrl('0612345678', text))).not.toContain('blob:');
+  });
+
+  it('adds the Moroccan prefix to a number written without its leading 0', () => {
+    expect(['612345678', '0612345678', '+212 612-345678', '+33 6 12 34 56 78'].map(normalizeWhatsAppPhone)).toEqual(['212612345678', '212612345678', '212612345678', '33612345678']);
   });
 
   it('shares the PDF as a file and never supplies a URL field', async () => {
