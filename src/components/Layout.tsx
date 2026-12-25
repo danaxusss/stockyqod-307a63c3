@@ -1,14 +1,16 @@
-import React, { ReactNode, useState, useRef, useCallback, useEffect } from 'react';
+import React, { ReactNode, Suspense, lazy, useState, useRef, useCallback, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { RefreshCw, Bot } from 'lucide-react';
 import { useUserAuth } from '../hooks/useUserAuth';
 import { useAppContext } from '../context/AppContext';
 import { Sidebar } from './Sidebar';
-import { AIChatWidget } from './AIChatWidget';
 import { CommandPalette } from './CommandPalette';
 import { MobileHeader, MobileTabBar } from './MobileNav';
 import { cartHiddenOn, documentTitle } from '../utils/pageTitles';
 import { useIsTouch } from '../hooks/useMediaQuery';
+import { onOpenAssistant, openAssistant } from '../utils/assistantEvents';
+
+const AssistantPanel = lazy(() => import('./assistant/AssistantPanel'));
 
 /** A pull starts on the page itself, at its top: not in a dialog or a bar over it, nor in a list that scrolls on its own. */
 function canPullToRefresh(target: EventTarget, main: HTMLElement | null): boolean {
@@ -24,7 +26,7 @@ interface LayoutProps {
 }
 
 export function Layout({ children }: LayoutProps) {
-  const { isAuthenticated: isUserAuthenticated } = useUserAuth();
+  const { isAuthenticated: isUserAuthenticated, authenticatedUser } = useUserAuth();
   const { syncData } = useAppContext();
   const { pathname } = useLocation();
 
@@ -79,10 +81,15 @@ export function Layout({ children }: LayoutProps) {
   }, [isUserAuthenticated, isPulling, pullDistance, syncData]);
 
   const [chatOpen, setChatOpen] = useState(false);
+  // Once opened it stays loaded, so closing it (to look at a product, say)
+  // keeps the conversation and an answer still being written.
+  const [chatUsed, setChatUsed] = useState(false);
+  useEffect(() => onOpenAssistant(() => { setChatUsed(true); setChatOpen(true); }), []);
+  const closeChat = useCallback(() => setChatOpen(false), []);
   // The floating quote cart (outside this layout) shifts left by this width.
   useEffect(() => {
     const root = document.documentElement;
-    if (chatOpen) root.style.setProperty('--assistant-width', '20rem');
+    if (chatOpen) root.style.setProperty('--assistant-width', window.matchMedia?.('(min-width: 1280px)').matches ? '24rem' : '20rem');
     return () => { root.style.removeProperty('--assistant-width'); };
   }, [chatOpen]);
   const isTouch = useIsTouch();
@@ -108,7 +115,7 @@ export function Layout({ children }: LayoutProps) {
         mobileOpen={mobileSidebarOpen}
         onMobileClose={() => setMobileSidebarOpen(false)}
         onRequestOpen={() => setMobileSidebarOpen(true)}
-        onOpenAssistant={() => setChatOpen(true)}
+        onOpenAssistant={openAssistant}
       />
       {/* Tablets (iPad portrait): the menu is a slim icon rail that opens over
           the page, so pages get the width. The rail floats; this keeps its place. */}
@@ -163,17 +170,22 @@ export function Layout({ children }: LayoutProps) {
       <MobileTabBar onMenu={() => setMobileSidebarOpen(true)} />
       <CommandPalette />
 
-      {/* AI Chat side panel — tablets and up; over the page below 1024 px */}
+      {/* Assistant: the whole screen on a phone, a side panel from 768 px
+          (over the page below 1024 px). */}
       {chatOpen && <div className="fixed inset-0 z-40 hidden bg-black/40 md:block lg:hidden" onClick={() => setChatOpen(false)} aria-hidden="true" />}
-      <div className={`hidden md:flex flex-col border-l border-border/40 bg-card shrink-0 overflow-hidden transition-[width] duration-200 ease-in-out md:fixed md:inset-y-0 md:right-0 md:z-50 md:max-w-[90vw] lg:static lg:z-auto lg:max-w-none ${chatOpen ? 'w-80 md:w-96 md:shadow-2xl lg:w-80 lg:shadow-none' : 'w-0'}`}>
-        {chatOpen && <AIChatWidget embedded onClose={() => setChatOpen(false)} />}
-      </div>
+      {chatUsed && (
+        <div className={`${chatOpen ? 'flex' : 'hidden'} fixed inset-0 z-50 flex-col bg-card md:left-auto md:w-96 md:border-l md:border-border/40 md:shadow-2xl lg:static lg:z-auto lg:w-80 lg:shrink-0 lg:shadow-none xl:w-96`}>
+          <Suspense fallback={<div className="flex flex-1 items-center justify-center"><RefreshCw className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Chargement" /></div>}>
+            <AssistantPanel key={authenticatedUser?.id} open={chatOpen} onClose={closeChat} />
+          </Suspense>
+        </div>
+      )}
 
       {/* AI Chat tab button — wide mouse-driven screens only: on a tablet it
           covered the page's right edge (the assistant is in the account menu there). */}
       {!chatOpen && !isTouch && (
         <button
-          onClick={() => setChatOpen(true)}
+          onClick={openAssistant}
           title="Assistant IA"
           aria-label="Assistant IA"
           className="hidden lg:flex fixed right-0 top-1/2 -translate-y-1/2 z-30 flex-col items-center gap-1 py-3 px-1.5 bg-primary text-primary-foreground rounded-l-lg shadow-lg hover:bg-primary/90 transition-colors"

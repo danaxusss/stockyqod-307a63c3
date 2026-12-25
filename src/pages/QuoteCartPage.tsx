@@ -158,9 +158,10 @@ export function QuoteCartPage() {
   // Duplicate client detection
   const [duplicateModal, setDuplicateModal] = useState<{
     existing: Client[];
-    pending: { full_name: string; phone_number: string; address: string; city: string; ice: string };
-    resolve: (client: Client | 'create') => void;
+    resolve: (client: Client | 'create' | 'cancel') => void;
   } | null>(null);
+  // A save is waiting for that answer: Ctrl+S and autosave must not start another.
+  const choosingClientRef = useRef(false);
 
   // Tech sheets link state
   const [attachTechSheets, setAttachTechSheets] = useState(false);
@@ -389,16 +390,19 @@ export function QuoteCartPage() {
     setClientSearchTimeout(timeout);
   }, [clientSearchTimeout]);
 
+  /** The quote's customer once a client file is chosen; what the file lacks stays as typed. */
+  const withClient = (current: CustomerInfo, client: Client): CustomerInfo => ({
+    ...current,
+    fullName: client.full_name,
+    phoneNumber: client.phone_number,
+    address: client.address || current.address,
+    city: client.city || current.city,
+    ice: client.ice || current.ice,
+    clientCode: client.client_code || current.clientCode,
+  });
+
   const selectClient = (client: Client) => {
-    setCustomer(prev => ({
-      ...prev,
-      fullName: client.full_name,
-      phoneNumber: client.phone_number,
-      address: client.address || prev.address,
-      city: client.city || prev.city,
-      ice: client.ice || prev.ice,
-      clientCode: client.client_code || prev.clientCode,
-    }));
+    setCustomer(prev => withClient(prev, client));
     setShowClientSuggestions(false);
     setClientSuggestions([]);
     // A known client with a seller already chosen needs nothing more here.
@@ -716,7 +720,7 @@ export function QuoteCartPage() {
   readOnlyRef.current = readOnly;
 
   const handleSave = async (isAutoSave = false) => {
-    if (readOnlyRef.current) return;
+    if (readOnlyRef.current || choosingClientRef.current) return;
     if (!isAutoSave && !validateForm()) {
       showToast({
         type: 'error',
@@ -732,7 +736,7 @@ export function QuoteCartPage() {
       const { totalAmount } = calculateTotals();
       const now = new Date();
 
-      const quoteData: Quote = {
+      let quoteData: Quote = {
         id: quote?.id || crypto.randomUUID(), company_id: quote?.company_id || companyId || undefined, issuing_company_id: quote?.issuing_company_id,
         createdBy: quote?.createdBy,
         quoteNumber,
@@ -751,7 +755,7 @@ export function QuoteCartPage() {
 
       const saved = await saveQuoteAnywhere(quoteData, serverBaseRef.current);
       serverBaseRef.current = saved.base;
-      const onServer = saved.where === 'server';
+      let onServer = saved.where === 'server';
       // Without internet, the log and the client file follow when the quote is sent.
       if (onServer) await ActivityLogger.log('quote_created', `Quote ${quoteNumber} saved`, 'quote', quoteData.id);
       setQuote(quoteData);
@@ -769,36 +773,51 @@ export function QuoteCartPage() {
       }
 
       // Upsert client record if phone number provided
+      let chosenClient: Client | null = null;
       if (onServer && customer.phoneNumber.trim()) {
         try {
           const phone = customer.phoneNumber.trim();
           const name = customer.fullName.trim();
           // Check if phone already exists (known client) — if not, look for similar names
           const existingByPhone = await SupabaseClientsService.getClientByPhone(phone);
-          let clientRequest = { full_name: name, phone_number: phone, address: customer.address?.trim() || '', city: customer.city?.trim() || '', ice: customer.ice?.trim() || '' };
-          if (!existingByPhone && name.length >= 3) {
-            const similar = await SupabaseClientsService.findSimilarByName(name, phone);
-            if (similar.length > 0) {
-              // Pause save flow — ask user what to do
-              const choice = await new Promise<import('../utils/supabaseClients').Client | 'create'>((resolve) => {
-                setDuplicateModal({ existing: similar, pending: clientRequest, resolve });
-              });
-              if (choice !== 'create') {
-                // User picked an existing client — use it
-                setCustomer(prev => ({ ...prev, clientCode: choice.client_code || prev.clientCode }));
-                // No need to create a new client; just continue saving
-                setIsSaving(false);
-                return;
+          const clientRequest = { full_name: name, phone_number: phone, address: customer.address?.trim() || '', city: customer.city?.trim() || '', ice: customer.ice?.trim() || '' };
+          const similar = !existingByPhone && name.length >= 3 ? await SupabaseClientsService.findSimilarByName(name, phone) : [];
+          let choice: Client | 'create' | 'cancel' = 'create';
+          if (similar.length > 0) {
+            // Pause the save and ask. Autosave never asks: the next save will.
+            if (isAutoSave) choice = 'cancel';
+            else {
+              choosingClientRef.current = true;
+              try {
+                choice = await new Promise<Client | 'create' | 'cancel'>(resolve => setDuplicateModal({ existing: similar, resolve }));
+              } finally {
+                choosingClientRef.current = false;
               }
             }
           }
-          const savedClient = await SupabaseClientsService.smartUpsertClient(clientRequest);
-          if (savedClient?.client_code && savedClient.client_code !== customer.clientCode) {
-            setCustomer(prev => ({ ...prev, clientCode: savedClient.client_code }));
+          if (choice === 'create') {
+            const savedClient = await SupabaseClientsService.smartUpsertClient(clientRequest);
+            if (savedClient?.client_code && savedClient.client_code !== customer.clientCode) {
+              setCustomer(prev => ({ ...prev, clientCode: savedClient.client_code }));
+            }
+          } else if (choice !== 'cancel') {
+            chosenClient = choice;
           }
         } catch (e) {
           console.error('Failed to upsert client:', e);
         }
+      }
+
+      // The quote was saved with the typed name and phone: save it again under
+      // the chosen client. Outside the catch above, so that a failure is shown.
+      if (chosenClient) {
+        const chosenCustomer = withClient(customer, chosenClient);
+        setCustomer(chosenCustomer);
+        quoteData = { ...quoteData, customer: chosenCustomer, updatedAt: new Date() };
+        const again = await saveQuoteAnywhere(quoteData, serverBaseRef.current);
+        serverBaseRef.current = again.base;
+        onServer = again.where === 'server';
+        setQuote(quoteData);
       }
 
       setLastSaved(now);
@@ -1800,7 +1819,7 @@ export function QuoteCartPage() {
                 <button
                   key={c.id}
                   onClick={() => { duplicateModal.resolve(c); setDuplicateModal(null); }}
-                  className="w-full text-left p-3 rounded-lg border border-input hover:bg-accent transition-colors"
+                  className="w-full text-left p-3 rounded-lg border border-input hover:bg-secondary transition-colors"
                 >
                   <p className="text-sm font-medium text-foreground">{c.full_name}</p>
                   <p className="text-xs text-muted-foreground">{c.phone_number} {c.client_code ? `· ${c.client_code}` : ''}</p>
@@ -1817,8 +1836,8 @@ export function QuoteCartPage() {
                   Créer nouveau client
                 </button>
                 <button
-                  onClick={() => setDuplicateModal(null)}
-                  className="px-4 py-2 text-sm border border-input text-foreground hover:bg-accent rounded-lg transition-colors"
+                  onClick={() => { duplicateModal.resolve('cancel'); setDuplicateModal(null); }}
+                  className="px-4 py-2 text-sm border border-input text-foreground hover:bg-secondary rounded-lg transition-colors"
                 >
                   Annuler
                 </button>
