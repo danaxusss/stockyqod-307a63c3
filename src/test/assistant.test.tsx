@@ -179,6 +179,12 @@ describe('showing an answer', () => {
       { kind: 'text', value: 'Et' }, { kind: 'doc', value: 'FA-1' }, { kind: 'text', value: '.' },
     ]);
   });
+  it('leaves out a price and stock repeated after a product card', () => {
+    expect(splitAnswer('Kayn:\n[BARCODE:F6]: 1404 DH (3 f stock)\n[BARCODE:F8] : le plus silencieux\nBghiti wa7da?')).toEqual([
+      { kind: 'text', value: 'Kayn:' }, { kind: 'barcode', value: 'F6' }, { kind: 'barcode', value: 'F8' },
+      { kind: 'text', value: ': le plus silencieux\nBghiti wa7da?' },
+    ]);
+  });
   it('holds back a tag being written', () => {
     expect(splitAnswer('Oui [BARC', true)).toEqual([{ kind: 'text', value: 'Oui' }]);
     expect(splitAnswer('Oui [BARCODE:12', true)).toEqual([{ kind: 'text', value: 'Oui' }]);
