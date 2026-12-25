@@ -10,6 +10,9 @@ export type Piece = { kind: 'text' | 'barcode' | 'doc' | 'page'; value: string }
 
 const TAG = /\[(BARCODE|DOC|PAGE):\s*([^\]\n]+?)\s*\]/g;
 
+/** « : 1404 DH (3 en stock) » right after a product's tag: its card already says it. */
+const REPEATED = /^[ \t]*[:–—(-][^\n]*(?:\bdhs?\b|\bmad\b|stock|درهم)[^\n]*/i;
+
 /** Splits an answer into words and the cards it asks for. */
 export function splitAnswer(text: string, writing = false): Piece[] {
   // While it is being written, a tag cut in half is held back.
@@ -26,6 +29,7 @@ export function splitAnswer(text: string, writing = false): Piece[] {
     const kind = m[1].toLowerCase() as Piece['kind'];
     if (!pieces.some(p => p.kind === kind && p.value === m[2])) pieces.push({ kind, value: m[2] });
     at = m.index! + m[0].length;
+    if (kind === 'barcode') at += source.slice(at).match(REPEATED)?.[0].length ?? 0;
   }
   words(source.slice(at));
   return pieces;
