@@ -58,7 +58,7 @@ export const TOOLS = [
     { query: text("Nom, téléphone, ville, ICE ou code client.") }, ["query"]),
   tool("my_work", "Ce qui attend l'utilisateur : devis à relancer, factures impayées, tâches ouvertes.", {}),
   tool("propose_quote",
-    "Affiche une proposition de devis que l'utilisateur valide d'un bouton (rien n'est enregistré avant). Appelle-le dès que les produits sont choisis ; le client est facultatif. Rappelle-le avec la liste COMPLÈTE pour modifier la proposition.",
+    "Affiche une proposition de devis que l'utilisateur valide d'un bouton (rien n'est enregistré avant). UNIQUEMENT quand l'utilisateur demande un devis, jamais pour une simple question de prix ou de stock. Appelle-le alors dès que les produits sont choisis ; le client est facultatif. Rappelle-le avec la liste COMPLÈTE pour modifier la proposition.",
     {
       message: text("UNE phrase courte affichée au-dessus de la proposition, dans la langue du dernier message : ce que tu as choisi, ce qui manque."),
       items: {
