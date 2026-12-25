@@ -75,6 +75,8 @@ describe('Leads', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Relire l’email avec l’IA' }));
     expect(await screen.findByText('Une machine à café et des tables', { selector: 'article p' })).toBeInTheDocument();
     expect(service.reread).toHaveBeenCalledWith('l1');
+    expect(await screen.findByText('Machine à café 2 groupes')).toBeInTheDocument();
+    expect(screen.getByText('Demandé : machine à café')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Relire l’email avec l’IA' })).toBeNull();
   });
 

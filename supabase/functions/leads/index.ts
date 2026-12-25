@@ -75,8 +75,9 @@ async function ownAddresses(db: Db): Promise<string[]> {
 async function matchItems(db: Db, sorted: SortedEmail): Promise<LeadItem[]> {
   return await Promise.all(sorted.items.map(async item => {
     if (item.reference) {
-      const { data } = await db.from("products").select("barcode, name").eq("barcode", item.reference).maybeSingle();
-      if (data) return { barcode: data.barcode, label: item.label, quantity: item.quantity };
+      const { data } = await db.from("products").select("barcode").in("barcode", [item.reference, item.reference.toUpperCase()]).limit(1);
+      // An unknown reference is another product than the one with a close name.
+      return { barcode: data?.[0]?.barcode ?? null, label: item.label, quantity: item.quantity };
     }
     const words = catalogueWords(item.label);
     if (words) {

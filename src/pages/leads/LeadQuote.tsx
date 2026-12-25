@@ -8,6 +8,8 @@ import { LeadsService, type LeadDetail, type LeadItem, type LeadProduct, type Le
 import type { RunLead } from './LeadPanel';
 import { Tag } from './leadsUi';
 
+const fold = (value: string) => value.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+
 type Line = LeadItem & { key: number };
 
 /** The products asked for, matched with the catalogue, up to the draft quote. */
@@ -70,6 +72,7 @@ export function LeadQuote({ detail, data, busy, run }: { detail: LeadDetail; dat
                 <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
                   <div className="min-w-0 flex-1 basis-full space-y-1 sm:basis-0">
                     <p className="text-sm font-medium">{product?.name || line.label}</p>
+                    {product && fold(product.name) !== fold(line.label) && <p className="text-xs text-muted-foreground">Demandé : {line.label}</p>}
                     <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                       {product ? <><span>{product.barcode}</span>{product.stock > 0 ? <Tag tone="green">{product.stock} en stock</Tag> : <Tag tone="amber">Pas en stock</Tag>}</> : <Tag tone="amber">Produit à choisir</Tag>}
                       <button className={btnSoft} onClick={() => setSearching(searching === line.key ? null : line.key)}>{product ? 'Changer' : 'Chercher'}</button>

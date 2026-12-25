@@ -22,6 +22,7 @@ export function LeadPanel({ id, data, onLead, onGone }: LeadsViewProps & { id: s
   const [tab, setTab] = useState<'demande' | 'messages'>('demande');
   const [editing, setEditing] = useState(false);
   const [losing, setLosing] = useState(false);
+  const [reads, setReads] = useState(0);
 
   // Read again when the list shows something newer (the client wrote back).
   const listed = data.leads.find(l => l.id === id);
@@ -127,7 +128,7 @@ export function LeadPanel({ id, data, onLead, onGone }: LeadsViewProps & { id: s
             <section className="space-y-2">
               <h3 className="font-semibold">Ce qu’il demande</h3>
               <p className="text-sm">{lead.need || lead.subject}</p>
-              {!lead.items.length && !lead.quote_id && <button className={btnSecondary} disabled={busy} onClick={() => void run(() => LeadsService.reread(id), 'Email relu')}>{busy ? 'Un instant…' : 'Relire l’email avec l’IA'}</button>}
+              {!lead.items.length && !lead.quote_id && <button className={btnSecondary} disabled={busy} onClick={() => void run(() => LeadsService.reread(id), 'Email relu').then(read => { if (read) setReads(n => n + 1); })}>{busy ? 'Un instant…' : 'Relire l’email avec l’IA'}</button>}
               {lead.missing.length > 0 && <p className="text-sm text-muted-foreground">À demander : {lead.missing.join(', ')}</p>}
               <details className="text-sm">
                 <summary className="min-h-8 cursor-pointer font-medium text-primary">Lire l’email d’origine</summary>
@@ -137,7 +138,7 @@ export function LeadPanel({ id, data, onLead, onGone }: LeadsViewProps & { id: s
                 </div>
               </details>
             </section>
-            <LeadQuote key={`${lead.id}-${lead.quote_id}`} detail={detail} data={data} busy={busy} run={run} />
+            <LeadQuote key={`${lead.id}-${lead.quote_id}-${reads}`} detail={detail} data={data} busy={busy} run={run} />
             <section className="space-y-2">
               <h3 className="font-semibold">Confier à un agent</h3>
               <p className="text-sm text-muted-foreground">L’agent reçoit le client sur WhatsApp. Il n’a pas accès aux leads.</p>
