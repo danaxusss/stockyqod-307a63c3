@@ -61,15 +61,32 @@ export interface Amounts { total: number; cost: number; margin: number | null; u
 
 const cents = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
+/** A line as the quote will show it: what was typed, else the catalogue. */
+export function lineView(item: LeadItem, discount: number, products: LeadProducts) {
+  const product = item.barcode ? products[item.barcode] : undefined;
+  const price = item.price ?? product?.price ?? 0;
+  const rate = item.discount ?? discount;
+  return {
+    product, price, rate,
+    name: item.name || product?.name || item.label,
+    brand: item.brand ?? product?.brand ?? '',
+    code: item.code ?? product?.barcode ?? '',
+    buyprice: item.buyprice ?? product?.buyprice ?? 0,
+    /** Ready for the quote: in the catalogue, or named and priced by hand. */
+    known: !!product || (!!item.name && price > 0),
+    total: cents(price * (1 - rate / 100) * item.quantity),
+  };
+}
+
 /** Same rounding as the quote made from it (convert_lead). */
 export function amounts(items: LeadItem[], discount: number, products: LeadProducts): Amounts {
   let total = 0, cost = 0, unknown = 0, uncosted = false;
   for (const item of items) {
-    const product = item.barcode ? products[item.barcode] : undefined;
-    if (!product) { unknown++; continue; }
-    total += cents(product.price * (1 - discount / 100)) * item.quantity;
-    cost += product.buyprice * item.quantity;
-    if (!product.buyprice) uncosted = true;
+    const line = lineView(item, discount, products);
+    if (!line.known) { unknown++; continue; }
+    total += line.total;
+    cost += line.buyprice * item.quantity;
+    if (!line.buyprice) uncosted = true;
   }
   // A missing purchase price would show a margin that is too good.
   return { total: cents(total), cost: cents(cost), margin: total && !uncosted ? Math.round(((total - cost) / total) * 100) : null, unknown };
@@ -117,7 +134,7 @@ export function handOffMessage(l: Lead, products: LeadProducts): string {
     l.phone && `Téléphone : ${l.phone}`,
     l.email && `Email : ${l.email}`,
     `Besoin : ${l.need}`,
-    l.items.length > 0 && `Produits :\n${l.items.map(i => `- ${i.quantity} x ${(i.barcode && products[i.barcode]?.name) || i.label}`).join('\n')}`,
+    l.items.length > 0 && `Produits :\n${l.items.map(i => `- ${i.quantity} x ${lineView(i, 0, products).name}`).join('\n')}`,
     l.missing.length > 0 && `À demander : ${l.missing.join(', ')}`,
     l.quote_number && l.quote_id && `Devis dans Stocky : ${l.quote_number}`,
   ].filter(Boolean).join('\n');

@@ -113,7 +113,7 @@ export function LeadsList(props: LeadsViewProps) {
                         <p className="truncate font-medium">{mail.sender}</p>
                         <p className="truncate text-muted-foreground">{mail.subject || 'Sans objet'}</p>
                       </div>
-                      <p className="mr-auto min-w-0 text-xs text-muted-foreground sm:mr-0 sm:w-56">{CATEGORY_LABELS[mail.category] || 'Autre'}, {mail.mailbox?.site}<br />{mail.reason}</p>
+                      <p className="mr-auto min-w-0 text-xs text-muted-foreground sm:mr-0 sm:w-56 xl:w-96">{CATEGORY_LABELS[mail.category] || 'Autre'}, {mail.mailbox?.site}<br />{mail.reason}</p>
                       <button className={btnSecondary} disabled={!!rescuing} onClick={() => void rescue(mail.id)}>C’est un client</button>
                     </li>
                   ))}
@@ -121,7 +121,7 @@ export function LeadsList(props: LeadsViewProps) {
               )}
             </section>
           ) : (
-            <div className="grid items-start gap-4 lg:grid-cols-[minmax(300px,360px)_minmax(0,1fr)]">
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(300px,360px)_minmax(0,1fr)] 2xl:grid-cols-[440px_minmax(0,1fr)]">
               <section className={`${panel} overflow-hidden lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto`} aria-label="Leads">
                 {shown.length === 0 ? <EmptyState icon={Inbox} title={words.length ? 'Aucun lead trouvé' : 'Aucun lead ici'} /> : (
                   <ul className="divide-y divide-border">

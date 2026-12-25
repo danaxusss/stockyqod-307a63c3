@@ -70,7 +70,7 @@ function Leads() {
   const props = data && { data, reload, onLead };
 
   return (
-    <div className="mx-auto max-w-7xl">
+    <div className="mx-auto max-w-[110rem]">
       <PageHeader title={title} subtitle={subtitle} actions={
         <>
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><Lock className="h-3.5 w-3.5" aria-hidden="true" />Super admin seul</span>

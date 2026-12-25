@@ -7,11 +7,17 @@ import { LeadsService, type Lead, type LeadsData } from '../utils/leadsService';
 
 const user = vi.hoisted(() => ({ superAdmin: true }));
 vi.mock('../hooks/useAccess', () => ({ useAccess: () => ({ access: user }) }));
+const CATALOGUE = vi.hoisted(() => [
+  { barcode: 'T1', name: 'TABLE INOX 180 CM', brand: 'X', provider: 'P', price: 100, buyprice: 50, stock_levels: {} },
+  { barcode: 'CAFE2', name: 'MACHINE A CAFE 2 GR', brand: 'Expobar', provider: 'P', price: 30000, buyprice: 20000, stock_levels: { a: 2 } },
+]);
+vi.mock('../context/AppContext', () => ({ useAppContext: () => ({ state: { products: CATALOGUE } }) }));
+vi.mock('../hooks/useProductOverrides', () => { const overrides: never[] = []; return { useProductOverrides: () => ({ overrides }) }; });
 vi.mock('../utils/leadsService', () => ({
   encryptPassword: vi.fn(async (password: string) => `chiffré(${password.length})`),
   LeadsService: {
     load: vi.fn(), get: vi.fn(), update: vi.fn(), reread: vi.fn(), addMessage: vi.fn(), deleteMessage: vi.fn(), ignore: vi.fn(), rescue: vi.fn(), convert: vi.fn(),
-    searchProducts: vi.fn(), rewrite: vi.fn(), tryEmail: vi.fn(), detectProvider: vi.fn(), saveMailbox: vi.fn(), deleteMailbox: vi.fn(), saveSettings: vi.fn(), resetReader: vi.fn(),
+    rewrite: vi.fn(), tryEmail: vi.fn(), detectProvider: vi.fn(), saveMailbox: vi.fn(), deleteMailbox: vi.fn(), saveSettings: vi.fn(), resetReader: vi.fn(),
   },
 }));
 const service = vi.mocked(LeadsService);
@@ -23,7 +29,6 @@ const LEAD: Lead = {
   received_at: '2026-12-01T10:00:00Z', last_inbound_at: '2026-12-01T10:00:00Z', last_outbound_at: null, assigned_user_id: null, snoozed_until: null, quote_id: null, quote_number: null,
 };
 const MACHINE = { barcode: 'MC-2G', name: 'Machine à café 2 groupes', brand: '', image: null, price: 28500, buyprice: 21400, stock: 3 };
-const TABLE = { barcode: 'T1', name: 'Table inox 180 cm', brand: '', image: null, price: 100, buyprice: 50, stock: 0 };
 const DATA: LeadsData = {
   leads: [LEAD], ignored: [], mailboxes: [], settings: { response_hours: 2, followup_days: 2, reader_public_key: 'PUB', reader_seen_at: new Date().toISOString() },
   agents: [], companies: [{ id: 'c1', name: 'Restonet' }], products: { 'MC-2G': MACHINE }, quote_totals: {},
@@ -55,9 +60,9 @@ describe('Leads', () => {
     open('/leads/liste?lead=l1');
     const create = await screen.findByRole('button', { name: 'Créer le devis' });
     expect(create).toBeDisabled();
-    service.searchProducts.mockResolvedValue([TABLE]);
+    // "tables inox" is not written so in the catalogue: the closest comes up.
     fireEvent.click(screen.getByRole('button', { name: 'Chercher' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Table inox 180 cm/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /TABLE INOX 180 CM/ }));
     expect(create).toBeEnabled();
     const items = [LEAD.items[0], { barcode: 'T1', label: 'tables inox', quantity: 3 }];
     service.update.mockResolvedValue(detail({ items }));
@@ -68,6 +73,45 @@ describe('Leads', () => {
     expect(service.convert).toHaveBeenCalledWith('l1', 'c1');
   });
 
+  it('adds products found in the catalogue, as the quote editor does', async () => {
+    open('/leads/liste?lead=l1');
+    const search = await screen.findByLabelText('Ajouter un produit');
+    fireEvent.change(search, { target: { value: 'Machine à café espresso professionnelle à 2 groupes' } });
+    expect(await screen.findByText('Rien d’exact. Les produits les plus proches :')).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: 'cafe2' } });
+    await waitFor(() => expect(screen.queryByText(/Rien d’exact/)).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: /MACHINE A CAFE 2 GR/ }));
+    expect(search).toHaveValue('');
+    expect(screen.getByLabelText('Prix unitaire TTC, MACHINE A CAFE 2 GR')).toHaveValue(30000);
+    fireEvent.change(search, { target: { value: 'zzz' } });
+    expect(await screen.findByText(/Aucun produit/)).toBeInTheDocument();
+  });
+
+  it('edits every line and adds a product outside the catalogue', async () => {
+    open('/leads/liste?lead=l1');
+    const create = await screen.findByRole('button', { name: 'Créer le devis' });
+    const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    fireEvent.click(screen.getByRole('button', { name: 'Machine à café 2 groupes' }));
+    type('Nom du produit sur le devis', 'Machine pro');
+    fireEvent.click(screen.getByRole('button', { name: 'Terminé' }));
+    type('Prix unitaire TTC, Machine pro', '27000');
+    type('Remise (%), Machine pro', '10');
+    // The line the catalogue does not have only needs a price.
+    type('Prix unitaire TTC, tables inox', '900');
+    expect(create).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Produit hors catalogue' }));
+    type('Désignation *', 'Hotte sur mesure');
+    type('Prix unitaire TTC *', '4200');
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter au devis' }));
+    service.update.mockResolvedValue(detail());
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(service.update).toHaveBeenCalledWith('l1', { discount: 0, items: [
+      { barcode: 'MC-2G', label: 'machine à café', quantity: 1, name: 'Machine pro', price: 27000, discount: 10 },
+      { barcode: null, label: 'tables inox', quantity: 3, name: 'tables inox', price: 900 },
+      { barcode: null, label: 'Hotte sur mesure', quantity: 1, name: 'Hotte sur mesure', brand: '', code: '', price: 4200, added: true },
+    ] }));
+  });
+
   it('has the AI read again an email it could not sort', async () => {
     open('/leads/liste?lead=l1');
     service.get.mockResolvedValue(detail({ items: [], need: 'Devis' }));
@@ -75,6 +119,8 @@ describe('Leads', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Relire l’email avec l’IA' }));
     expect(await screen.findByText('Une machine à café et des tables', { selector: 'article p' })).toBeInTheDocument();
     expect(service.reread).toHaveBeenCalledWith('l1');
+    expect(await screen.findByText('Machine à café 2 groupes')).toBeInTheDocument();
+    expect(screen.getByText('Demandé : machine à café')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Relire l’email avec l’IA' })).toBeNull();
   });
 
