@@ -1,6 +1,7 @@
 import { supabase } from './supabaseClient';
 import { getToken } from './session';
 import { describeEdgeError } from './edgeError';
+import type { MailboxHealth } from '../../supabase/functions/_shared/leads';
 
 const FUNCTION_NAME = 'leads';
 
@@ -86,6 +87,7 @@ export interface LeadMailbox {
   scan_days: number;
   last_checked_at: string | null;
   last_error: string | null;
+  health: MailboxHealth;
 }
 
 export interface LeadSettings {

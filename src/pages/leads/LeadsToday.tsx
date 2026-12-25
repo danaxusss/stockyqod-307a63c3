@@ -5,7 +5,7 @@ import { btnPrimary, btnSecondary, EmptyState, KpiTile, panel } from '../../comp
 import { useToast } from '../../context/ToastContext';
 import { LEADS_PATH } from '../../lib/navigation';
 import { formatMoney } from '../../utils/format';
-import { isSnoozed, leadValue, todayQueue } from '../../utils/leadLogic';
+import { isSnoozed, leadValue, mailboxProblems, readerActive, todayQueue } from '../../utils/leadLogic';
 import { LeadsService, type Lead } from '../../utils/leadsService';
 import { LeadPanel } from './LeadPanel';
 import { LeadTags, leadTitle, type LeadsViewProps } from './leadsUi';
@@ -22,7 +22,11 @@ export function LeadsToday(props: LeadsViewProps) {
   const sum = (status: Lead['status']) => formatMoney(data.leads.filter(l => l.box === 'leads' && l.status === status).reduce((s, l) => s + value(l), 0));
   const waiting = queue.filter(t => t.urgent).length;
   const snoozed = data.leads.filter(l => isSnoozed(l));
-  const failing = data.mailboxes.filter(m => m.enabled && m.last_error);
+  const failing = data.mailboxes.filter(m => mailboxProblems(m).length);
+  const readerDown = data.mailboxes.some(m => m.enabled) && !readerActive(data.settings.reader_seen_at);
+  const alert = readerDown ? 'Les boîtes mail ne sont plus lues : le lecteur est arrêté.'
+    : failing.length === 1 ? `${failing[0].email} : ${mailboxProblems(failing[0])[0].text}`
+      : failing.length ? `${failing.length} boîtes mail sont à vérifier.` : '';
 
   if (focus) {
     const next = (skipped: string[]) => {
@@ -48,10 +52,10 @@ export function LeadsToday(props: LeadsViewProps) {
 
   return (
     <div className="space-y-5">
-      {failing.length > 0 && (
+      {alert && (
         <Link to={`${LEADS_PATH}/reglages`} className="flex items-start gap-2 rounded-xl bg-amber-100 px-4 py-3 text-sm text-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span><strong>{failing.length === 1 ? `${failing[0].email} n’est plus lue.` : `${failing.length} boîtes ne sont plus lues.`}</strong> Voir les réglages</span>
+          <span><strong>{alert}</strong> Voir les réglages</span>
         </Link>
       )}
       <div className="grid gap-3 sm:grid-cols-3">

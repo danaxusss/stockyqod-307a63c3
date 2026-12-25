@@ -5,6 +5,8 @@ Stocky (Leads > Réglages) et les transmet à la fonction `leads`, qui les trie.
 
 - Il lit seulement : aucun email n'est marqué comme lu, déplacé ou supprimé.
 - Il n'a pas accès à la base Stocky, seulement à la fonction `leads`, avec sa clé.
+- Il contrôle aussi chaque boîte toutes les 30 minutes : espace, domaine, serveurs
+  mail (MX), SPF et dernier email reçu. Stocky affiche ce qu'il faut réparer.
 - Les mots de passe des boîtes sont chiffrés dans le navigateur. Seul ce
   programme peut les ouvrir, avec `reader-private-key.pem`, créé au premier
   démarrage. Ce fichier ne doit jamais quitter le serveur. S'il est perdu :
@@ -46,5 +48,8 @@ RestartSec=10
 [Install]
 WantedBy=multi-user.target
 ```
+
+Sur un VPS avec Docker, `docker-compose.yml` fait tout cela : il suffit de lui donner
+`LEADS_READER_KEY` et `READER_COMMIT` (le commit à utiliser).
 
 `npm test` vérifie la lecture sans toucher à une vraie boîte.

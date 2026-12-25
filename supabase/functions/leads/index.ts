@@ -9,9 +9,10 @@ import { clientIp, corsHeaders, guard, json, rateLimit, timingSafeEqual, tooMany
 import { verifySessionLive } from "../_shared/session.ts";
 import { liveModels, PAID_MODELS } from "../_shared/freeModels.ts";
 import { canUsePaid, chainErrorMessage, complete, dailyBudget, runChain, type ChainError } from "../_shared/aiChain.ts";
+import { pushTo } from "../_shared/push.ts";
 import {
-  catalogueWords, detectProvider, isEmail, isMailHost, parseIncoming, parseItems, parseSorting, provider, sortQuestion, SORT_PROMPT, unsorted,
-  type IncomingEmail, type LeadItem, type SortedEmail,
+  catalogueWords, detectProvider, isEmail, isMailHost, mailboxIssues, parseFacts, parseIncoming, parseItems, parseSorting, provider, sortQuestion, SORT_PROMPT, unsorted, worthAlert,
+  type IncomingEmail, type LeadItem, type MailboxIssue, type SortedEmail,
 } from "../_shared/leads.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -19,8 +20,11 @@ const BASE64_RE = /^[A-Za-z0-9+/]{100,1400}={0,2}$/;
 const STATUSES = ["nouveau", "discussion", "devis", "gagne", "perdu"];
 const LEAD_COLUMNS = "id, lead_number, box, status, lost_reason, hot, confidence, reason, name, phone, email, city, language, site, other_sites, company_id, need, missing, items, discount, subject, received_at, last_inbound_at, last_outbound_at, assigned_user_id, snoozed_until, quote_id, quote_number";
 // Without the encrypted password, which has no use in the browser.
-const MAILBOX_COLUMNS = "id, email, provider, imap_host, imap_port, username, site, company_id, enabled, scan_days, last_checked_at, last_error, created_at";
+const MAILBOX_COLUMNS = "id, email, provider, imap_host, imap_port, username, site, company_id, enabled, scan_days, last_checked_at, last_error, health, created_at";
 const IGNORED_KEPT_DAYS = 30;
+/** A mailbox that stops answering for a minute is not worth an alert. */
+const ALERT_AFTER_MS = 10 * 60_000;
+const NEWS_MS = 6 * 3_600_000;
 
 /** Client emails never go to free models, which may keep what they read. */
 const SORT_MODELS = ["anthropic/claude-haiku-5.5", ...PAID_MODELS];
@@ -142,6 +146,25 @@ async function mailServers(domain: string): Promise<string[]> {
 }
 
 // ── The mailbox reader ──────────────────────────────────────────────────
+/** On the phones where the super admin turned notifications on. Never blocks the work in progress. */
+async function notify(db: Db, note: Parameters<typeof pushTo>[2]) {
+  try {
+    const { data, error } = await db.from("app_users").select("id").eq("is_superadmin", true);
+    if (error) throw error;
+    await pushTo(db, data.map((a: { id: string }) => a.id), note);
+  } catch (e) { console.warn("[leads] notification not sent:", (e as Error).message); }
+}
+
+/** Sends each lasting problem once to the super admin's phone. A solved one can alert again later. */
+async function alertOnce(db: Db, box: { id: string; email: string; alerted: string[] }, scope: (code: string) => boolean, issues: MailboxIssue[]) {
+  const fresh = issues.filter(i => !box.alerted.includes(i.code));
+  const alerted = [...box.alerted.filter(c => !scope(c) || issues.some(i => i.code === c)), ...fresh.map(i => i.code)];
+  if (!fresh.length && alerted.length === box.alerted.length) return;
+  const { error } = await db.from("lead_mailboxes").update({ alerted }).eq("id", box.id);
+  if (error) throw error;
+  if (fresh.length) await notify(db, { title: `Boîte mail à réparer : ${box.email}`, body: fresh.map(i => i.text).join(" "), url: "/leads/reglages", tag: `lead-mailbox-${box.id}` });
+}
+
 async function readerAction(db: Db, action: string, body: Record<string, unknown>): Promise<unknown> {
   if (action === "reader_mailboxes") {
     const key = text(body.public_key, 1000);
@@ -183,20 +206,45 @@ async function readerAction(db: Db, action: string, body: Record<string, unknown
       p_lead: { ...sorted, items },
     });
     if (error) throw error;
-    return { outcome: (Array.isArray(data) ? data[0] : data)?.outcome };
+    const filed = Array.isArray(data) ? data[0] : data;
+    // A scan of the past weeks must not ring for each old request.
+    // "merged": the same request sent to another site, already announced.
+    if (sorted.verdict === "lead" && filed?.lead_id && filed.outcome !== "merged" && Date.now() - new Date(email.received_at).getTime() < NEWS_MS) {
+      await notify(db, { title: `${filed.outcome === "reply" ? "Réponse de" : "Demande de prix :"} ${sorted.name || email.from_name || email.from_email}`, body: sorted.need || email.subject, url: `/leads/liste?lead=${filed.lead_id}`, tag: `lead-${filed.lead_id}` });
+    }
+    return { outcome: filed?.outcome };
   }
 
   if (action === "reader_progress") {
     const number = (v: unknown) => (Number.isSafeInteger(Number(v)) && Number(v) >= 0 && v !== null ? Number(v) : null);
     const failed = text(body.error, 300);
     const uid = number(body.last_uid), validity = number(body.uid_validity);
+    const { data: box, error: boxError } = await db.from("lead_mailboxes").select("id, email, failing_since, alerted").eq("id", mailboxId).maybeSingle();
+    if (boxError) throw boxError;
+    if (!box) return { ok: true };
+    const since = failed ? box.failing_since || new Date().toISOString() : null;
     const { error } = await db.from("lead_mailboxes").update({
-      last_error: failed || null,
+      last_error: failed || null, failing_since: since,
       ...(failed ? {} : { last_checked_at: new Date().toISOString() }),
       ...(uid !== null && validity !== null ? { last_uid: uid, uid_validity: validity } : {}),
     }).eq("id", mailboxId);
     if (error) throw error;
+    const lasting = since && Date.now() - new Date(since).getTime() >= ALERT_AFTER_MS;
+    if (!failed || lasting) await alertOnce(db, box, c => c === "read", failed ? [{ code: "read", level: "error", text: failed, fix: "" }] : []);
     return { ok: true };
+  }
+
+  if (action === "reader_health") {
+    const { data: box, error: boxError } = await db.from("lead_mailboxes").select("id, email, provider, health, alerted").eq("id", mailboxId).maybeSingle();
+    if (boxError) throw boxError;
+    if (!box) return { issues: 0 };
+    const facts = parseFacts(body), issues = mailboxIssues(box, facts);
+    const { error } = await db.from("lead_mailboxes").update({ health: { checked_at: new Date().toISOString(), storage: facts.storage, issues } }).eq("id", mailboxId);
+    if (error) throw error;
+    // Seen by two checks in a row (5 minutes apart): not a passing glitch.
+    const before = ((box.health.issues || []) as MailboxIssue[]).map(i => i.code);
+    await alertOnce(db, box, c => c !== "read", issues.filter(i => worthAlert(i) && before.includes(i.code)));
+    return { issues: issues.length };
   }
   throw new Refused(400, "Unknown action");
 }
@@ -271,7 +319,7 @@ async function adminAction(db: Db, action: string, body: Record<string, unknown>
     const scan = [0, 30, 90].includes(Number(m.scan_days)) ? Number(m.scan_days) : 0;
     const values = {
       email, provider: chosen.id, imap_host: host, imap_port: 993, username: text(m.username, 200) || email, site,
-      company_id: uuid(m.company_id), enabled: m.enabled !== false, last_error: null, ...(secret ? { secret } : {}),
+      company_id: uuid(m.company_id), enabled: m.enabled !== false, last_error: null, failing_since: null, ...(secret ? { secret } : {}),
     };
     if (!id) {
       const { error } = await db.from("lead_mailboxes").insert({ ...values, scan_days: scan });
@@ -285,7 +333,7 @@ async function adminAction(db: Db, action: string, body: Record<string, unknown>
     // The position is only valid for the mailbox it was read from.
     const moved = before.email !== email || before.imap_host !== host;
     if (moved && !secret) throw new Refused(400, "Saisissez le mot de passe de cette boîte.");
-    const { error } = await db.from("lead_mailboxes").update({ ...values, ...(moved ? { scan_days: scan, uid_validity: null, last_uid: null, last_checked_at: null } : {}) }).eq("id", id);
+    const { error } = await db.from("lead_mailboxes").update({ ...values, ...(moved ? { scan_days: scan, uid_validity: null, last_uid: null, last_checked_at: null, health: {}, alerted: [] } : {}) }).eq("id", id);
     if (error?.code === "23505") throw new Refused(409, "Cette boîte est déjà reliée.");
     if (error) throw error;
     return { ok: true };

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  catalogueWords, clientAddress, detectProvider, isMailHost, parseIncoming, parseItems, parseSorting, sortQuestion, unsorted, type IncomingEmail,
+  catalogueWords, clientAddress, detectProvider, isMailHost, mailboxIssues, parseFacts, parseIncoming, parseItems, parseSorting, sortQuestion, unsorted, worthAlert, type IncomingEmail,
 } from '../../supabase/functions/_shared/leads';
-import { amounts, draftMessage, handOffMessage, leadValue, mailtoUrl, resultsBySite, suggestedTemplate, todayQueue } from '../utils/leadLogic';
+import { amounts, draftMessage, handOffMessage, leadValue, mailboxProblems, mailtoUrl, resultsBySite, suggestedTemplate, todayQueue } from '../utils/leadLogic';
 import type { Lead, LeadProducts } from '../utils/leadsService';
 
 const OWN = ['contact@restonet.ma', 'ventes.exemple@gmail.com'];
@@ -137,5 +137,44 @@ describe('the day', () => {
   it('adds up results by site, without the doubtful ones', () => {
     expect(resultsBySite([lead({ status: 'gagne', quote_id: 'q' }), lead({}), lead({ box: 'verifier' })], () => 100))
       .toEqual([{ site: 'restonet.ma', received: 2, quoted: 1, won: 1, amount: 100 }]);
+  });
+});
+
+describe('checking a mailbox', () => {
+  const NOW = Date.parse('2026-12-25T12:00:00Z');
+  const FINE = { dns: 'ok', mx: ['mx1.titan.email'], spf: true, storage: { used: 40, limit: 100 }, last_received_at: '2026-12-25T10:00:00Z' };
+  const check = (facts: Record<string, unknown>, box = { email: 'contact@restonet.ma', provider: 'titan' }) => mailboxIssues(box, parseFacts({ ...FINE, ...facts }), NOW);
+  const codes = (...args: Parameters<typeof check>) => check(...args).map(i => i.code);
+
+  it('says nothing when all is well, or when a fact is unknown', () => {
+    expect(check({})).toEqual([]);
+    expect(check({ dns: 'unknown', mx: 'x', spf: null, storage: null, last_received_at: null })).toEqual([]);
+  });
+
+  it('names what to repair', () => {
+    expect(codes({ dns: 'missing', mx: [], spf: null })).toEqual(['domain']);
+    expect(codes({ dns: 'broken', mx: [], spf: null })).toEqual(['dns']);
+    expect(codes({ dns: 'no_mail', mx: [], spf: null })).toEqual(['mx']);
+    expect(check({ mx: ['mx1.hostinger.com'] })[0].text).toContain('arrivent chez Hostinger');
+    expect(check({ storage: { used: 99, limit: 100 } })[0]).toMatchObject({ code: 'storage', level: 'error' });
+    expect(check({ storage: { used: 90, limit: 100 } })[0]).toMatchObject({ code: 'storage', level: 'warning' });
+    expect(codes({ last_received_at: '2026-12-15T10:00:00Z' })).toEqual(['silent']);
+    expect(codes({ spf: false })).toEqual(['spf']);
+  });
+
+  it('leaves unknown mail servers and public domains alone', () => {
+    expect(codes({ mx: ['filtre.antispam.example'] })).toEqual([]);
+    expect(codes({ mx: ['mx1.titan.email'] }, { email: 'contact@restonet.ma', provider: 'autre' })).toEqual([]);
+    expect(codes({ dns: 'no_mail', mx: [], spf: false }, { email: 'ventes.exemple@gmail.com', provider: 'gmail' })).toEqual([]);
+  });
+
+  it('alerts the phone for what loses clients, not for advice', () => {
+    expect(check({ dns: 'missing', spf: false, storage: { used: 90, limit: 100 }, last_received_at: '2026-12-01T10:00:00Z' }).filter(worthAlert).map(i => i.code)).toEqual(['domain', 'storage']);
+  });
+
+  it('lists the most serious first, and nothing for a paused mailbox', () => {
+    const mailbox = { enabled: true, last_error: 'Mot de passe refusé', health: { issues: check({ spf: false, storage: { used: 99, limit: 100 } }) } };
+    expect(mailboxProblems(mailbox).map(p => p.code)).toEqual(['read', 'storage', 'spf']);
+    expect(mailboxProblems({ ...mailbox, enabled: false })).toEqual([]);
   });
 });

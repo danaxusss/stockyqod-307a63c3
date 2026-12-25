@@ -4,9 +4,10 @@ import { mkdtempSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { domainFacts, mailboxFacts } from './health.js';
 import { loadKeys } from './keys.js';
 import { readMessage, withoutHistory } from './mail.js';
-import { explain, readMailbox, StockyError } from './reader.js';
+import { explain, readMailbox, StockyError, visit } from './reader.js';
 
 const raw = (id, { from = 'Salma <salma@example.com>', subject = 'Devis', body = 'Bonjour, prix svp', extra = '' } = {}) =>
   Buffer.from(`From: ${from}\r\nTo: contact@restonet.ma\r\nSubject: ${subject}\r\nMessage-ID: <${id}@example.com>\r\n${extra}Content-Type: text/plain; charset=utf-8\r\n\r\n${body}\r\n`);
@@ -114,4 +115,47 @@ test('the browser encrypts with the public key, only this program can read', () 
   const key = createPublicKey({ key: Buffer.from(keys.publicKey, 'base64'), type: 'spki', format: 'der' });
   const secret = publicEncrypt({ key, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, Buffer.from('Mot de passe é')).toString('base64');
   assert.equal(keys.open(secret), 'Mot de passe é');
+});
+
+const fails = code => async () => { throw Object.assign(new Error(code), { code }); };
+const MX = async () => [{ priority: 20, exchange: 'mx2.titan.email' }, { priority: 10, exchange: 'mx1.titan.email' }];
+
+test('domain check: gone, without mail server, silent, or our own network at fault', async () => {
+  const noSpf = async () => [['google-site-verification=x']];
+  assert.deepEqual(await domainFacts('x.ma', { resolveMx: MX, resolveTxt: async () => [['v=spf1 include:', 'spf.titan.email ~all']] }), { dns: 'ok', mx: ['mx1.titan.email', 'mx2.titan.email'], spf: true });
+  assert.equal((await domainFacts('x.ma', { resolveMx: MX, resolveTxt: noSpf })).spf, false);
+  assert.equal((await domainFacts('x.ma', { resolveMx: MX, resolveTxt: fails('ETIMEOUT') })).spf, null);
+  assert.equal((await domainFacts('x.ma', { resolveMx: fails('ENOTFOUND') })).dns, 'missing');
+  assert.equal((await domainFacts('x.ma', { resolveMx: fails('ENODATA') })).dns, 'no_mail');
+  assert.equal((await domainFacts('x.ma', { resolveMx: fails('ESERVFAIL') })).dns, 'unknown');
+  assert.equal((await domainFacts('x.ma', { resolveMx: name => (name === 'gmail.com' ? MX() : fails('ESERVFAIL')()) })).dns, 'broken');
+});
+
+test('storage and last email received, or nothing when the server does not say', async () => {
+  const client = { mailbox: { exists: 3 }, async getQuota() { return { storage: { usage: 90, limit: 100 } }; }, async fetchOne() { return { internalDate: at('2026-12-01T10:00:00Z') }; } };
+  assert.deepEqual(await mailboxFacts(client), { storage: { used: 90, limit: 100 }, last_received_at: '2026-12-01T10:00:00.000Z' });
+  assert.deepEqual(await mailboxFacts({ mailbox: { exists: 0 }, getQuota: async () => false }), { storage: null, last_received_at: null });
+});
+
+test('a mailbox is checked every 30 minutes, every 5 while something is wrong, even when it cannot be opened', async () => {
+  const sent = [], checks = new Map();
+  let issues = 1;
+  const go = (now, connect) => visit(box({ last_uid: 0, uid_validity: 7 }), {
+    checks, now, connect, openSecret: () => 'pw', dns: { resolveMx: MX, resolveTxt: async () => [] },
+    call: async (action, body) => { if (action === 'reader_health') sent.push(body); return { issues }; },
+  });
+  const closed = () => ({ ...fakeMailbox([]), async connect() { throw Object.assign(new Error('x'), { authenticationFailed: true }); } });
+  const opened = () => Object.assign(fakeMailbox([]), { getQuota: async () => ({ storage: { usage: 1, limit: 2 } }) });
+  await go(NOW, closed);
+  assert.deepEqual(sent[0], { mailbox_id: 'box', storage: null, last_received_at: null, dns: 'ok', mx: ['mx1.titan.email', 'mx2.titan.email'], spf: false });
+  await go(NOW + 4 * 60_000, opened);
+  assert.equal(sent.length, 1);
+  issues = 0;
+  await go(NOW + 6 * 60_000, opened);
+  assert.equal(sent.length, 2);
+  assert.deepEqual(sent[1].storage, { used: 1, limit: 2 });
+  await go(NOW + 30 * 60_000, opened);
+  assert.equal(sent.length, 2);
+  await go(NOW + 37 * 60_000, opened);
+  assert.equal(sent.length, 3);
 });

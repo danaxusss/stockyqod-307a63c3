@@ -1,15 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { btnDanger, btnPrimary, btnSecondary, checkbox, EmptyState, field, fieldLabel, panel, textArea } from '../../components/backoffice/BackOfficeUi';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { useToast } from '../../context/ToastContext';
-import { since } from '../../utils/leadLogic';
+import { useAuth } from '../../hooks/useAuth';
+import { enablePush, isPushEnabled, pushSupported } from '../../tasks/lib/push';
+import { mailboxProblems, readerActive, since } from '../../utils/leadLogic';
 import { encryptPassword, LeadsService, type LeadMailbox, type SortedPreview } from '../../utils/leadsService';
 import { detectProvider, provider, PROVIDERS } from '../../../supabase/functions/_shared/leads';
 import { Tag, type LeadsViewProps } from './leadsUi';
-
-const READER_SILENT_MS = 5 * 60_000;
-const readerActive = (seen: string | null) => !!seen && Date.now() - new Date(seen).getTime() < READER_SILENT_MS;
 
 export function LeadsSettings({ data, reload }: LeadsViewProps) {
   const [editing, setEditing] = useState<LeadMailbox | 'new' | null>(null);
@@ -29,26 +28,63 @@ export function LeadsSettings({ data, reload }: LeadsViewProps) {
         )}
         {mailboxes.length === 0 ? <EmptyState title="Aucune boîte reliée" /> : (
           <ul className="divide-y divide-border">
-            {mailboxes.map(m => (
-              <li key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm sm:flex-nowrap">
-                <div className="min-w-0 flex-1 basis-full sm:basis-0">
-                  <p className="truncate font-medium">{m.email}</p>
-                  <p className={m.last_error ? 'text-destructive' : 'text-muted-foreground'}>{m.last_error || `${provider(m.provider).name}, ${m.site}`}</p>
-                </div>
-                <span className="mr-auto sm:mr-0">{!m.enabled ? <Tag>En pause</Tag> : m.last_error ? <Tag tone="red">Erreur</Tag> : m.last_checked_at ? <Tag tone="green">Lue {since(m.last_checked_at) === 'à l’instant' ? 'à l’instant' : `il y a ${since(m.last_checked_at)}`}</Tag> : <Tag tone="amber">En attente</Tag>}</span>
-                <button className={btnSecondary} aria-label={`Modifier ${m.email}`} onClick={() => setEditing(m)}>Modifier</button>
-              </li>
-            ))}
+            {mailboxes.map(m => <MailboxRow key={m.id} mailbox={m} onEdit={() => setEditing(m)} />)}
           </ul>
         )}
       </section>
       <div className="space-y-5">
+        <PhoneAlerts />
         <TryEmail />
         <Delays data={data} reload={reload} />
         {settings.reader_public_key && !active && <ResetReader reload={reload} />}
       </div>
       {editing && <MailboxDialog mailbox={editing === 'new' ? null : editing} data={data} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await reload(); }} />}
     </div>
+  );
+}
+
+function MailboxRow({ mailbox: m, onEdit }: { mailbox: LeadMailbox; onEdit: () => void }) {
+  const problems = mailboxProblems(m), storage = m.health.storage;
+  const read = since(m.last_checked_at);
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm sm:flex-nowrap">
+      <div className="min-w-0 flex-1 basis-full sm:basis-0">
+        <p className="truncate font-medium">{m.email}</p>
+        <p className="text-muted-foreground">{[provider(m.provider).name, m.site, storage && `${Math.floor((storage.used / storage.limit) * 100)} % de l’espace utilisé`].filter(Boolean).join(', ')}</p>
+        {problems.length > 0 && (
+          <ul className="mt-1.5 space-y-1.5">
+            {problems.map(p => <li key={p.code}><strong className={p.level === 'error' ? 'text-destructive' : 'text-amber-700 dark:text-amber-300'}>{p.text}</strong> {p.fix}</li>)}
+          </ul>
+        )}
+      </div>
+      <span className="mr-auto sm:mr-0">
+        {!m.enabled ? <Tag>En pause</Tag>
+          : problems.length ? <Tag tone={problems[0].level === 'error' ? 'red' : 'amber'}>{problems[0].level === 'error' ? 'À réparer' : 'À surveiller'}</Tag>
+            : m.last_checked_at ? <Tag tone="green">Lue {read === 'à l’instant' ? read : `il y a ${read}`}</Tag> : <Tag tone="amber">En attente</Tag>}
+      </span>
+      <button className={btnSecondary} aria-label={`Modifier ${m.email}`} onClick={onEdit}>Modifier</button>
+    </li>
+  );
+}
+
+/** New requests and lasting mailbox problems are pushed to the devices where this is on. */
+function PhoneAlerts() {
+  const { showToast } = useToast();
+  const { currentUser } = useAuth();
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => { isPushEnabled().then(setOn, () => setOn(false)); }, []);
+  const turnOn = async () => {
+    try {
+      if (currentUser && await enablePush(currentUser.id)) setOn(true);
+      else showToast({ type: 'error', message: 'Autorisez les notifications de Stocky dans votre navigateur.' });
+    } catch (e) { showToast({ type: 'error', message: (e as Error).message }); }
+  };
+  if (on === null) return null;
+  return (
+    <section className={`${panel} flex flex-wrap items-center justify-between gap-3 p-4`}>
+      <div><h2 className="font-semibold">Alertes</h2><p className="text-sm text-muted-foreground">Une notification à chaque demande de prix, et quand une boîte est à réparer.</p></div>
+      {on ? <Tag tone="green">Actives sur cet appareil</Tag> : pushSupported() ? <button className={btnSecondary} onClick={() => void turnOn()}>Activer ici</button> : <Tag>Indisponibles ici</Tag>}
+    </section>
   );
 }
 

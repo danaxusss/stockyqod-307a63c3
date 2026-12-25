@@ -49,6 +49,11 @@ CREATE TABLE IF NOT EXISTS public.lead_mailboxes (
   last_uid bigint,
   last_checked_at timestamptz,
   last_error text,
+  failing_since timestamptz,
+  -- Last check: { checked_at, storage: { used, limit }, issues: [{ code, level, text, fix }] }
+  health jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(health) = 'object'),
+  -- Problems already sent to the super admin's phone.
+  alerted text[] NOT NULL DEFAULT '{}',
   created_at timestamptz NOT NULL DEFAULT now()
 );
 

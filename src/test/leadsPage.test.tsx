@@ -30,8 +30,8 @@ const DATA: LeadsData = {
 };
 const detail = (values: Partial<Lead> = {}) => ({ lead: { ...LEAD, ...values, body: 'Texte <b>brut</b>' }, messages: [], products: { 'MC-2G': MACHINE } });
 
-function open(path: string) {
-  service.load.mockResolvedValue(DATA);
+function open(path: string, values: Record<string, unknown> = {}) {
+  service.load.mockResolvedValue({ ...DATA, ...values });
   service.get.mockResolvedValue(detail());
   render(<ToastProvider><MemoryRouter initialEntries={[path]}><Routes><Route path="/leads/:view?" element={<LeadsPage />} /></Routes></MemoryRouter></ToastProvider>);
 }
@@ -82,6 +82,15 @@ describe('Leads', () => {
   it('shows the email as plain text', async () => {
     open('/leads/liste?lead=l1');
     expect(await screen.findByText('Texte <b>brut</b>')).toBeInTheDocument();
+  });
+
+  it('says which mailbox to repair, and how', async () => {
+    const mailbox = { id: 'm1', email: 'contact@restonet.ma', provider: 'titan', imap_host: 'imap.titan.email', username: 'contact@restonet.ma', site: 'restonet.ma', company_id: null, enabled: true, scan_days: 0, last_checked_at: null, last_error: null,
+      health: { storage: { used: 99, limit: 100 }, issues: [{ code: 'storage', level: 'error', text: 'Boîte pleine (99 %).', fix: 'Videz la corbeille.' }] } };
+    open('/leads', { mailboxes: [mailbox] });
+    fireEvent.click(await screen.findByRole('link', { name: /contact@restonet.ma : Boîte pleine/ }));
+    expect(await screen.findByText('À réparer')).toBeInTheDocument();
+    expect(screen.getByText('Videz la corbeille.', { exact: false })).toBeInTheDocument();
   });
 
   it('never sends a mailbox password as typed', async () => {

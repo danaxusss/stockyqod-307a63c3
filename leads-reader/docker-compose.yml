@@ -1,0 +1,45 @@
+# The reader on a VPS with Docker, without copying any file by hand.
+# Environment: LEADS_READER_KEY (same value as the Supabase secret) and
+# READER_COMMIT (full id of the commit to run). It opens no port. The volume
+# holds the private key: without it, the mailbox passwords must be typed again.
+services:
+  leads-reader:
+    image: node:22-bookworm-slim
+    user: node
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 60s
+    mem_limit: 512m
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    volumes:
+      - reader-home:/home/node
+    environment:
+      STOCKY_LEADS_URL: https://hraxkydlctyoflcilgnz.supabase.co/functions/v1/leads
+      LEADS_READER_KEY: ${LEADS_READER_KEY:?missing}
+      READER_COMMIT: ${READER_COMMIT:?missing}
+      LEADS_KEY_FILE: /home/node/reader-private-key.pem
+    logging:
+      options: { max-size: 5m, max-file: "3" }
+    command:
+      - sh
+      - -ec
+      - |
+        mkdir -p "/home/node/app-$$READER_COMMIT"
+        cd "/home/node/app-$$READER_COMMIT"
+        if [ ! -f .ready ]; then
+          node -e '
+            const base = "https://raw.githubusercontent.com/danaxusss/stockyqod-307a63c3/" + process.env.READER_COMMIT + "/leads-reader/";
+            (async () => {
+              for (const file of ["package.json", "package-lock.json", "reader.js", "mail.js", "health.js", "keys.js"]) {
+                const answer = await fetch(base + file);
+                if (!answer.ok) throw new Error(file + ": HTTP " + answer.status);
+                require("node:fs").writeFileSync(file, await answer.text());
+              }
+            })().catch(error => { console.error(error.message); process.exit(1); });'
+          npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+          touch .ready
+        fi
+        exec node reader.js
+volumes:
+  reader-home:

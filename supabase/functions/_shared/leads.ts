@@ -254,3 +254,60 @@ export function detectProvider(email: string, mx: string[] = []): MailProvider {
 /** A public server name: no IP address, no local machine. */
 export const isMailHost = (host: string) =>
   /^(?=.{4,200}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(host) && !/\.(local|internal|localhost|lan|home|arpa)$/i.test(host);
+
+// ── Mailbox check ────────────────────────────────────────────────────────
+
+export interface MailboxFacts {
+  dns: "ok" | "missing" | "no_mail" | "broken" | "unknown";
+  mx: string[];
+  spf: boolean | null;
+  /** Bytes. */
+  storage: { used: number; limit: number } | null;
+  last_received_at: string | null;
+}
+export interface MailboxIssue { code: string; level: "error" | "warning"; text: string; fix: string }
+export interface MailboxHealth { checked_at?: string; storage?: MailboxFacts["storage"]; issues?: MailboxIssue[] }
+
+const SILENT_DAYS = 7;
+const NAMES = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string").slice(0, 20) : []);
+
+export function parseFacts(body: Record<string, unknown>): MailboxFacts {
+  const dns = (["ok", "missing", "no_mail", "broken"] as const).find(v => v === body.dns) || "unknown";
+  const storage = (body.storage || {}) as Record<string, unknown>;
+  const used = Number(storage.used), limit = Number(storage.limit), last = new Date(String(body.last_received_at));
+  return {
+    dns, mx: NAMES(body.mx), spf: typeof body.spf === "boolean" ? body.spf : null,
+    storage: limit > 0 && used >= 0 ? { used, limit } : null,
+    last_received_at: body.last_received_at && !isNaN(last.getTime()) ? last.toISOString() : null,
+  };
+}
+
+/** What to repair, in the words shown in Stocky. The most serious first. */
+export function mailboxIssues(box: { email: string; provider: string }, facts: MailboxFacts, now = Date.now()): MailboxIssue[] {
+  const domain = domainOf(box.email), chosen = provider(box.provider);
+  const issues: MailboxIssue[] = [];
+  const add = (level: MailboxIssue["level"], code: string, text: string, fix: string) => { issues.push({ code, level, text, fix }); };
+
+  // Nobody here can repair gmail.com.
+  if (!PUBLIC_DOMAINS.has(domain)) {
+    if (facts.dns === "missing") add("error", "domain", `Le domaine ${domain} n'existe plus.`, "Il a sans doute expiré. Renouvelez-le chez le vendeur du domaine : aucun email n'arrive.");
+    if (facts.dns === "broken") add("error", "dns", `Les serveurs DNS de ${domain} ne répondent pas.`, "Vérifiez que le domaine est payé et que ses serveurs de noms sont les bons.");
+    if (facts.dns === "no_mail") add("error", "mx", `${domain} ne peut pas recevoir d'emails.`, `Il n'a aucun enregistrement MX. Ajoutez dans ses DNS ceux donnés par ${chosen.id === "autre" ? "votre hébergeur mail" : chosen.name}.`);
+    const actual = detectProvider(box.email, facts.mx);
+    if (facts.dns === "ok" && chosen.id !== "autre" && actual.id !== "autre" && actual.id !== chosen.id) {
+      add("error", "elsewhere", `Les emails de ${domain} arrivent chez ${actual.name}, pas dans cette boîte ${chosen.name}.`, `Corrigez les enregistrements MX du domaine, ou reliez la boîte ${actual.name}.`);
+    }
+  }
+  if (facts.storage) {
+    const percent = Math.floor((facts.storage.used / facts.storage.limit) * 100);
+    if (percent >= 98) add("error", "storage", `Boîte pleine (${percent} %).`, "Les nouveaux emails peuvent être refusés. Supprimez de vieux emails, videz la corbeille ou augmentez l'espace.");
+    else if (percent >= 85) add("warning", "storage", `Boîte presque pleine (${percent} %).`, "Supprimez de vieux emails, videz la corbeille ou augmentez l'espace.");
+  }
+  const silent = facts.last_received_at ? Math.floor((now - new Date(facts.last_received_at).getTime()) / 86_400_000) : 0;
+  if (silent >= SILENT_DAYS) add("warning", "silent", `Aucun email reçu depuis ${silent} jours.`, "Envoyez-lui un email de test pour vérifier qu'elle reçoit encore.");
+  if (facts.spf === false && !PUBLIC_DOMAINS.has(domain)) add("warning", "spf", "Vos réponses risquent d'arriver en spam.", `${domain} n'a pas d'enregistrement SPF. Ajoutez dans ses DNS celui donné par votre hébergeur mail.`);
+  return issues;
+}
+
+/** Worth a phone alert: not the ones that only deserve a look in Stocky. */
+export const worthAlert = (issue: MailboxIssue) => issue.level === "error" || issue.code === "storage";

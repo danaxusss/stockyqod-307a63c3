@@ -12,6 +12,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ImapFlow } from 'imapflow';
+import { domainFacts, mailboxFacts } from './health.js';
 import { loadKeys } from './keys.js';
 import { readMessage } from './mail.js';
 
@@ -19,6 +20,8 @@ const MAX_SIZE = 25 * 1024 * 1024;
 /** Emails per mailbox and per round, so that a long scan never starves the others. */
 const BATCH = 50;
 const HOUR = 3_600_000;
+/** Between two checks of a mailbox: sooner while something is wrong. */
+const CHECK_MS = 30 * 60_000, RECHECK_MS = 5 * 60_000;
 
 const log = (...parts) => console.log(new Date().toISOString().slice(0, 19).replace('T', ' '), ...parts);
 
@@ -61,9 +64,10 @@ async function sentFolder(client) {
 
 /**
  * Reads one mailbox from where it stopped. `call` talks to Stocky, `connect`
- * opens the IMAP connection (replaced in the tests).
+ * opens the IMAP connection (replaced in the tests), `onOpen` looks at the open
+ * inbox when a check is due.
  */
-export async function readMailbox(box, { call, openSecret, connect = connectImap, now = Date.now() }) {
+export async function readMailbox(box, { call, openSecret, connect = connectImap, now = Date.now(), onOpen }) {
   let password;
   try { password = openSecret(box.secret); } catch {
     await call('reader_progress', { mailbox_id: box.id, error: 'Mot de passe illisible par le lecteur. Saisissez-le de nouveau.' });
@@ -98,6 +102,7 @@ export async function readMailbox(box, { call, openSecret, connect = connectImap
         const { source } = await client.fetchOne(String(uid), { source: info.size > MAX_SIZE ? { start: 0, maxLength: 1024 * 1024 } : true }, { uid: true }) || {};
         pending.push({ uid, ...(source ? await readMessage(source, info.internalDate) : {}) });
       }
+      if (onOpen) await onOpen(client);
     } finally { inbox.release(); }
 
     // An old email someone already answered is not a missed request.
@@ -142,11 +147,22 @@ export async function readMailbox(box, { call, openSecret, connect = connectImap
   return { read, more };
 }
 
+/** Reads one mailbox and, when due, checks its storage and its domain. */
+export async function visit(box, options) {
+  const { call, checks, now = Date.now(), dns } = options;
+  if (now < (checks.get(box.id) || 0)) return readMailbox(box, options);
+  let facts = { storage: null, last_received_at: null };
+  const result = await readMailbox(box, { ...options, onOpen: async client => { facts = await mailboxFacts(client); } });
+  const { issues } = await call('reader_health', { mailbox_id: box.id, ...facts, ...await domainFacts(box.email.split('@')[1], dns) });
+  checks.set(box.id, now + (issues ? RECHECK_MS : CHECK_MS));
+  return result;
+}
+
 export async function round(options) {
   const { mailboxes } = await options.call('reader_mailboxes', { public_key: options.publicKey });
   let more = false;
   // One slow or broken mailbox must not hold up the others.
-  const results = await Promise.allSettled(mailboxes.map(box => readMailbox(box, options)));
+  const results = await Promise.allSettled(mailboxes.map(box => visit(box, options)));
   results.forEach((result, i) => {
     if (result.status === 'rejected') log(`${mailboxes[i].email}: ${result.reason?.message || result.reason}`);
     else { if (result.value.read) log(`${mailboxes[i].email}: ${result.value.read} email(s)`); more ||= result.value.more; }
@@ -161,7 +177,7 @@ async function main() {
     process.exit(1);
   }
   const keys = loadKeys(process.env.LEADS_KEY_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), 'reader-private-key.pem'));
-  const options = { call: stocky({ url, key }), publicKey: keys.publicKey, openSecret: keys.open };
+  const options = { call: stocky({ url, key }), publicKey: keys.publicKey, openSecret: keys.open, checks: new Map() };
   let stopping = false;
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { if (stopping) process.exit(0); stopping = true; log('Arrêt après ce tour.'); });
   log('Lecteur démarré.');

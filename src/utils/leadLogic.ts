@@ -1,6 +1,7 @@
 // What the Leads pages work out from the leads: what to do today, amounts and
 // ready-made messages.
-import type { Lead, LeadAgent, LeadItem, LeadProducts, LeadSettings } from './leadsService';
+import type { MailboxIssue } from '../../supabase/functions/_shared/leads';
+import type { Lead, LeadAgent, LeadItem, LeadMailbox, LeadProducts, LeadSettings } from './leadsService';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -25,6 +26,16 @@ export function since(value: string | null, now = Date.now()): string {
   if (minutes < 1440) return `${Math.floor(minutes / 60)} h`;
   return `${Math.floor(minutes / 1440)} j`;
 }
+
+/** Everything to repair on a mailbox, the most serious first. */
+export function mailboxProblems(m: Pick<LeadMailbox, 'enabled' | 'last_error' | 'health'>): MailboxIssue[] {
+  if (!m.enabled) return [];
+  const reading: MailboxIssue[] = m.last_error ? [{ code: 'read', level: 'error', text: m.last_error, fix: '' }] : [];
+  return [...reading, ...(m.health.issues || [])].sort((a, b) => Number(b.level === 'error') - Number(a.level === 'error'));
+}
+
+/** The reader calls every minute, even with nothing new. */
+export const readerActive = (seen: string | null, now = Date.now()) => !!seen && now - time(seen) < 5 * 60_000;
 
 export interface Task { lead: Lead; why: string; urgent: boolean; action: string }
 
