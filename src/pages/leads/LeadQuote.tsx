@@ -3,6 +3,10 @@ import { Link } from 'react-router-dom';
 import { Check, ChevronDown, ChevronUp, Edit3, ExternalLink, Minus, Package, Plus, Search, Trash2 } from 'lucide-react';
 import { ProductImg } from '../../components/ProductImg';
 import { btnPrimary, btnSecondary, btnSoft, field, fieldAuto, fieldLabel, iconBtnDanger, panel } from '../../components/backoffice/BackOfficeUi';
+import { useAppContext } from '../../context/AppContext';
+import { useProductOverrides } from '../../hooks/useProductOverrides';
+import type { Product } from '../../types';
+import { searchCatalogue } from '../../utils/catalogueSearch';
 import { formatMoney } from '../../utils/format';
 import { amounts, lineView } from '../../utils/leadLogic';
 import { LeadsService, type LeadDetail, type LeadItem, type LeadProduct, type LeadProducts, type LeadsData } from '../../utils/leadsService';
@@ -223,21 +227,27 @@ function CustomProduct({ onAdd }: { onAdd: (item: LeadItem) => void }) {
   );
 }
 
+/** A product of the app's catalogue, with what the quote needs. */
+const forLead = (p: Product): LeadProduct => ({
+  barcode: p.barcode, name: p.name, brand: p.brand || '', image: p.image || null, price: Number(p.price) || 0, buyprice: Number(p.buyprice) || 0,
+  stock: Object.values(p.stock_levels || {}).reduce((sum, level) => sum + (Number(level) || 0), 0),
+});
+
 function ProductSearch({ initial, autoFocus, onChoose, children }: { initial: string; autoFocus?: boolean; onChoose: (product: LeadProduct) => void; children?: ReactNode }) {
   const [query, setQuery] = useState(initial);
-  const [state, setState] = useState<{ products: LeadProduct[]; message: string }>({ products: [], message: '' });
+  const [result, setResult] = useState<ReturnType<typeof searchCatalogue>>({ products: [], close: false });
+  const [searched, setSearched] = useState('');
+  const { state } = useAppContext();
+  const { overrides } = useProductOverrides();
   useEffect(() => {
     const search = query.trim();
-    if (search.length < 2) { setState({ products: [], message: '' }); return; }
-    let current = true;
-    const timer = setTimeout(async () => {
-      try {
-        const products = await LeadsService.searchProducts(search);
-        if (current) setState({ products, message: products.length ? '' : 'Aucun produit. Essayez moins de mots.' });
-      } catch (e) { if (current) setState({ products: [], message: (e as Error).message }); }
-    }, 300);
-    return () => { current = false; clearTimeout(timer); };
-  }, [query]);
+    if (search.length < 2) { setResult({ products: [], close: false }); setSearched(''); return; }
+    const timer = setTimeout(() => { setResult(searchCatalogue(state.products, search, overrides)); setSearched(search); }, 200);
+    return () => clearTimeout(timer);
+  }, [query, state.products, overrides]);
+  const products = result.products.map(forLead);
+  const message = !searched ? '' : result.close ? 'Rien d’exact. Les produits les plus proches :'
+    : products.length ? '' : state.products.length ? 'Aucun produit. Essayez d’autres mots, ou ajoutez-le hors catalogue.' : 'Le catalogue se charge…';
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-x-3 rounded-lg border border-dashed border-primary/40 bg-primary/5 px-3 focus-within:border-solid focus-within:border-primary">
@@ -246,10 +256,10 @@ function ProductSearch({ initial, autoFocus, onChoose, children }: { initial: st
           className="h-11 min-w-0 flex-1 basis-48 border-0 bg-transparent p-0 text-sm outline-none placeholder:text-muted-foreground focus:ring-0" />
         {children}
       </div>
-      {state.message && <p className="text-sm text-muted-foreground" role="status">{state.message}</p>}
-      {state.products.length > 0 && (
+      {message && <p className="text-sm text-muted-foreground" role="status">{message}</p>}
+      {products.length > 0 && (
         <ul className="max-h-72 divide-y divide-border overflow-y-auto rounded-lg border border-border bg-card">
-          {state.products.map(p => (
+          {products.map(p => (
             <li key={p.barcode}><button type="button" className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-secondary" onClick={() => { onChoose(p); setQuery(''); }}>
               <span className="flex h-11 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-white"><ProductImg image={p.image} alt="" className="h-full w-full object-contain" fallback={<Package className="h-4 w-4 text-muted-foreground" aria-hidden="true" />} /></span>
               <span className="min-w-0 flex-1"><span className="block font-semibold">{p.name}</span><span className="block truncate text-xs text-muted-foreground">{[p.brand, p.barcode].filter(Boolean).join(' · ')}</span></span>

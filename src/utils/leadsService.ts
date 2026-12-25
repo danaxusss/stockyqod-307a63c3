@@ -193,7 +193,6 @@ export class LeadsService {
   static convert(id: string, companyId: string) {
     return invoke<LeadDetail & { quote: { quote_id: string; quote_number: string } }>({ action: 'convert', id, company_id: companyId });
   }
-  static async searchProducts(search: string) { return (await invoke<{ products: LeadProduct[] }>({ action: 'product_search', search })).products; }
   static async rewrite(message: string, mode: RewriteMode) { return (await invoke<{ message: string }>({ action: 'rewrite', message, mode })).message; }
   static tryEmail(text: string) { return invoke<SortedPreview>({ action: 'try_email', text }); }
   static async detectProvider(email: string) { return (await invoke<{ provider: string }>({ action: 'detect_provider', email })).provider; }

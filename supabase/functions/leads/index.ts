@@ -278,6 +278,7 @@ async function adminAction(db: Db, action: string, body: Record<string, unknown>
     };
   }
 
+  // The app now searches its own catalogue; pages opened before that still ask here.
   if (action === "product_search") {
     const { data, error } = await db.rpc("lead_product_search", { p_search: text(body.search, 100), p_limit: 20 });
     if (error) throw error;
