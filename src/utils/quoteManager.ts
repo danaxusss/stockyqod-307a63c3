@@ -89,6 +89,26 @@ export class QuoteManager {
     this.saveCart(cart);
   }
 
+  /** Add at a price already told to the client, instead of cost + margin. */
+  addAtPrice(product: Product, priceType: 'normal' | 'reseller', price: number, quantity = 1): void {
+    const cart = this.getCart();
+    const cost = Number(product.buyprice) || 0;
+    const qty = Math.max(1, quantity);
+    cart.items.push({
+      id: `${product.barcode}-${Date.now()}-${cart.items.length}`,
+      product,
+      priceType,
+      marginPercentage: cost > 0 ? Math.round((price / cost - 1) * 100) : 0,
+      finalPrice: price,
+      addedAt: new Date(),
+      unitPrice: price,
+      quantity: qty,
+      subtotal: price * qty,
+    });
+    cart.totalItems = cart.items.length;
+    this.saveCart(cart);
+  }
+
   // Remove item from cart
   removeFromCart(itemId: string): void {
     const cart = this.getCart();

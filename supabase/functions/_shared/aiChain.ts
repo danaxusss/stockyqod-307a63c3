@@ -79,8 +79,9 @@ export async function runChain<T>(
   models: string[],
   paidOk: boolean,
   attempt: (model: string, signal: AbortSignal, started: () => void) => Promise<T>,
+  { attemptMs = ATTEMPT_MS, totalMs = TOTAL_MS }: { attemptMs?: number; totalMs?: number } = {},
 ): Promise<{ value: T; model: string } | { error: ChainError }> {
-  const deadline = Date.now() + TOTAL_MS;
+  const deadline = Date.now() + totalMs;
   let paid = paidOk, free = true, nPaid = 0, nFree = 0;
   let last: ChainError = { kind: paidOk ? "other" : "credit", detail: "" };
 
@@ -92,7 +93,7 @@ export async function runChain<T>(
     if (isFreeModel) nFree++; else nPaid++;
 
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), Math.min(ATTEMPT_MS, left));
+    const timer = setTimeout(() => ctl.abort(), Math.min(attemptMs, left));
     try {
       const value = await attempt(model, ctl.signal, () => clearTimeout(timer));
       console.log(`[ai] answered by ${model}`);
@@ -117,9 +118,8 @@ export async function runChain<T>(
   return { error: last };
 }
 
-function post(apiKey: string, payload: Record<string, unknown>, signal: AbortSignal) {
-  const model = String(payload.model);
-  return fetch(`${BASE}/chat/completions`, {
+function send(apiKey: string, path: string, payload: Record<string, unknown>, signal: AbortSignal) {
+  return fetch(`${BASE}${path}`, {
     method: "POST",
     signal,
     headers: {
@@ -129,41 +129,41 @@ function post(apiKey: string, payload: Record<string, unknown>, signal: AbortSig
       "X-Title": "Stocky QOD",
     },
     body: JSON.stringify({
-      // Keep any "thinking" short and out of the reply.
-      reasoning: { effort: "low", exclude: true },
       // Paid calls only go to hosts that do not reuse the data.
-      ...(isFree(model) ? {} : { provider: { data_collection: "deny" } }),
+      ...(isFree(String(payload.model)) ? {} : { provider: { data_collection: "deny" } }),
       ...payload,
     }),
   });
 }
 
-/** One complete (non-streamed) answer. */
-export async function complete(
-  apiKey: string, model: string, messages: unknown[], maxTokens: number, signal: AbortSignal,
+/**
+ * A voice note → text, by a model made for it. No language is given: these
+ * models detect it, also when it changes inside a sentence (darija + French).
+ * An empty text is an answer (nothing was said), not a failure.
+ */
+export async function transcribe(
+  apiKey: string, model: string, audioBase64: string, format: string, signal: AbortSignal,
 ): Promise<string> {
-  const r = await post(apiKey, { model, messages, max_tokens: maxTokens, temperature: 0 }, signal);
+  const r = await send(apiKey, "/audio/transcriptions", { model, input_audio: { data: audioBase64, format } }, signal);
   const raw = await r.text();
   if (!r.ok) throw errorOf(r.status, raw);
   let out: any;
   try { out = JSON.parse(raw); } catch { throw new AttemptError("other", "réponse illisible"); }
-  // OpenRouter can answer 200 with only an error in the body.
   if (out?.error) throw errorOf(Number(out.error.code) || 500, raw);
-  const text = out?.choices?.[0]?.message?.content;
-  if (typeof text !== "string" || !text.trim()) throw new AttemptError("other", "réponse vide");
-  return text.trim();
+  if (typeof out?.text !== "string") throw new AttemptError("other", "réponse vide");
+  return out.text.trim();
 }
 
 /**
- * A streamed answer, returned only once its first words have arrived: a model
+ * A streamed answer, returned only once its first words (or tool calls) have arrived: a model
  * can accept the request (HTTP 200) and then fail or say nothing, and that
  * must move on to the next model instead of leaving the user without a reply.
  */
 export async function openStream(
   apiKey: string, model: string, messages: unknown[], maxTokens: number,
-  signal: AbortSignal, started: () => void,
+  signal: AbortSignal, started: () => void, extra: Record<string, unknown> = {},
 ): Promise<ReadableStream<Uint8Array>> {
-  const r = await post(apiKey, { model, messages, max_tokens: maxTokens, stream: true }, signal);
+  const r = await send(apiKey, "/chat/completions", { model, messages, max_tokens: maxTokens, stream: true, ...extra }, signal);
   if (!r.ok || !r.body) throw errorOf(r.status, await r.text());
 
   const reader = r.body.getReader();
@@ -187,7 +187,8 @@ export async function openStream(
         reader.cancel().catch(() => {});
         throw errorOf(Number(p.error.code) || 500, JSON.stringify(p));
       }
-      if (p?.choices?.[0]?.delta?.content?.trim?.()) { ready = true; break; }
+      const delta = p?.choices?.[0]?.delta;
+      if (delta?.content?.trim?.() || delta?.tool_calls?.length) { ready = true; break; }
     }
   }
   started();
