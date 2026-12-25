@@ -115,6 +115,7 @@ describe('what reaches a model', () => {
   });
   it('only explains the tools the user has', () => {
     expect(systemPrompt({ today: 'x', tools: ['find_page'] })).not.toContain('[DOC:');
+    expect(systemPrompt({ today: 'x', tools: [], question: 'Any fridge?' }).trimEnd()).toMatch(/"Any fridge\?".*language and script/);
   });
 });
 
@@ -155,8 +156,9 @@ describe('a question', () => {
 
   it('ends on a quote proposal without another call', async () => {
     serve(sse(...toolCall));
-    await ask({ result: {}, proposal: { lines: [], customer: {}, missing: [] } });
+    const { text } = await ask({ result: {}, proposal: { lines: [], customer: {}, missing: [] }, message: 'Voilà.' });
     expect(sent).toHaveLength(1);
+    expect(text).toBe('Voilà.');
   });
 
   it('stops calling tools after a few rounds', async () => {

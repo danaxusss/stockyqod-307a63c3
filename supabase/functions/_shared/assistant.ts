@@ -60,6 +60,7 @@ export const TOOLS = [
   tool("propose_quote",
     "Affiche une proposition de devis que l'utilisateur valide d'un bouton (rien n'est enregistré avant). Appelle-le dès que les produits sont choisis ; le client est facultatif. Rappelle-le avec la liste COMPLÈTE pour modifier la proposition.",
     {
+      message: text("UNE phrase courte affichée au-dessus de la proposition, dans la langue du dernier message : ce que tu as choisi, ce qui manque."),
       items: {
         type: "array",
         items: {
@@ -82,7 +83,7 @@ export const TOOLS = [
       },
       missing: { type: "array", items: { type: "string" }, description: "Articles demandés introuvables au catalogue." },
       notes: text("Note à écrire sur le devis, si l'utilisateur en dicte une."),
-    }, ["items"]),
+    }, ["message", "items"]),
   tool("find_page", "Trouve une page de Stocky quand l'utilisateur demande où faire quelque chose ou veut l'ouvrir.",
     { query: text("Un ou deux mots en français : « tva », « bon de livraison », « congés ».") }, ["query"]),
 ];
@@ -170,7 +171,7 @@ export function conversationFor(messages: WireMessage[], options: { free: boolea
   });
 }
 
-export function systemPrompt(o: { userName?: string; today: string; page?: string; tools: string[]; extra?: string }): string {
+export function systemPrompt(o: { userName?: string; today: string; page?: string; tools: string[]; extra?: string; question?: string }): string {
   const can = (name: string) => o.tools.includes(name);
   return [
     `Tu es l'assistant de Stocky, le logiciel de stock, devis et facturation d'un fournisseur marocain de matériel CHR (cuisines professionnelles, froid, vaisselle, mobilier). Tu aides l'équipe : vendeurs et gestionnaires, souvent au téléphone devant un client.`,
@@ -193,8 +194,11 @@ L'application transforme ces codes en fiches cliquables avec photo, prix et stoc
 - [BARCODE:référence] pour un produit (6 au plus, les plus pertinents, en stock d'abord)${can("search_documents") || can("my_work") ? "\n- [DOC:numéro] pour un document" : ""}${can("find_page") ? "\n- [PAGE:/chemin] pour une page rendue par find_page" : ""}`,
     can("propose_quote")
       ? `DEVIS
-Quand on te demande un devis : cherche tous les articles en un appel, choisis le meilleur produit en stock pour chacun, puis appelle propose_quote tout de suite, avec UNE phrase courte écrite dans le même message (ce que tu as choisi, ce qui manque). Rien d'autre ne sera affiché après l'appel. L'utilisateur voit la proposition et la modifie s'il veut ; n'exige pas les coordonnées du client. Si un client est nommé, cherche-le d'abord avec search_clients. Si plusieurs produits très différents conviennent (taille, gaz ou électrique), montre-les et demande lequel. La fiche montre déjà les lignes et le total : ne les recopie pas. Tu n'enregistres jamais un devis toi-même.`
+Quand on te demande un devis : cherche tous les articles en un appel, choisis le meilleur produit en stock pour chacun, puis appelle propose_quote tout de suite, avec UNE phrase courte dans « message ». Rien d'autre ne sera affiché après l'appel. L'utilisateur voit la proposition et la modifie s'il veut ; n'exige pas les coordonnées du client. Si un client est nommé, cherche-le d'abord avec search_clients. Si plusieurs produits très différents conviennent (taille, gaz ou électrique), montre-les et demande lequel. La fiche montre déjà les lignes et le total : ne les recopie pas. Tu n'enregistres jamais un devis toi-même.`
       : `Cet utilisateur ne crée pas de devis.`,
     o.extra ? `CONSIGNES DE LA SOCIÉTÉ\n${o.extra}` : "",
+    // Last, and in English: with everything above in French, small models
+    // otherwise answer English questions in French.
+    o.question ? `REPLY LANGUAGE\nThe user's last message is ${JSON.stringify(o.question.slice(0, 200))}. Write everything the user reads in the language and script of that message, whatever the language of these instructions and of the tool results.` : "",
   ].filter(Boolean).join("\n\n");
 }

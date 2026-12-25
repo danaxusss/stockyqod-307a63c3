@@ -40,6 +40,7 @@ serve(async (req) => {
     const ip = clientIp(req);
     const body = await req.json();
     const warm = body?.mode === "warm";
+    const received = Date.now();
 
     // Everything that does not depend on the answer of another runs together.
     // One question takes two or three calls (tools), hence the limits.
@@ -89,6 +90,8 @@ serve(async (req) => {
     const today = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Casablanca", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date())
       + ` (${new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Casablanca" }).format(new Date())})`;
 
+    const question = messages.filter((m) => m.role === "user").pop()?.content || undefined;
+    const asked = Date.now();
     const res = await runChain(
       chatModelChain(live, company?.ai_model || Deno.env.get("AI_MODEL")), paidOk,
       (model, signal, started) => {
@@ -100,6 +103,7 @@ serve(async (req) => {
           page: typeof body?.page === "string" ? body.page.slice(0, 80) : undefined,
           tools: tools.map((t) => t.function.name),
           extra: company?.ai_system_prompt || undefined,
+          question,
         });
         const chat = [{ role: "system", content: system }, ...conversationFor(messages, { free, sameModel: body?.last_model === model })];
         return openStream(apiKey, model, chat, MAX_ANSWER_TOKENS, signal, started, {
@@ -116,6 +120,7 @@ serve(async (req) => {
       const { status, message } = chainErrorMessage(res.error);
       return reply({ error: message }, status);
     }
+    console.log(`[assistant] step: checks ${asked - received} ms, first words ${Date.now() - asked} ms`);
     return new Response(res.value, { headers: { ...corsHeaders, "Content-Type": "text/event-stream", "x-ai-model": res.model } });
   } catch (e) {
     console.error("assistant error:", e);

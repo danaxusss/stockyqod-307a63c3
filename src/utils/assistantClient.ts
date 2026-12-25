@@ -141,7 +141,11 @@ export async function askAssistant({ messages, tools, page, run, onText, onTool,
     onTool(names, outcomes);
     answer.tool_calls.forEach((c, i) => added.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(outcomes[i].result) }));
     // A quote proposal is the answer: no need to wait for a closing sentence.
-    if (outcomes.every(o => o.proposal)) break;
+    if (outcomes.every(o => o.proposal)) {
+      const message = outcomes.find(o => o.message)?.message;
+      if (message && !answer.content?.trim()) onText(written + message);
+      break;
+    }
   }
   // The model's notes are only needed while it works on this question.
   return added.map(({ reasoning_details: _notes, ...m }) => m);

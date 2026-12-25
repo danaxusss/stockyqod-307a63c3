@@ -38,7 +38,13 @@ export interface Proposal {
 }
 
 /** What a tool shows the user besides what it tells the model. */
-export interface ToolOutcome { result: unknown; docs?: HomeDoc[]; proposal?: Proposal }
+export interface ToolOutcome {
+  result: unknown;
+  docs?: HomeDoc[];
+  proposal?: Proposal;
+  /** The sentence that goes with a proposal. */
+  message?: string;
+}
 
 export function toolNames(access: Access): string[] {
   return [
@@ -334,6 +340,7 @@ function runProposal(args: Record<string, any>, scope: AssistantScope): ToolOutc
   }
   const total = lines.reduce((s, l) => s + priceOf(byCode.get(l.barcode)!, l.priceType) * l.quantity, 0);
   return {
+    message: String(args.message || '').trim() || undefined,
     proposal: {
       lines, customer, notes: String(args.notes || '').trim() || undefined,
       missing: (Array.isArray(args.missing) ? args.missing : []).map(String).filter(Boolean),
