@@ -1,11 +1,16 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, FileDown, Trash2, Copy, Truck, Search, Loader, ClipboardList } from 'lucide-react';
+import { Plus, FileDown, Trash2, Copy, Truck, Search, Loader } from 'lucide-react';
 import { Quote } from '../../types';
 import { SupabaseDocumentsService } from '../../utils/supabaseDocuments';
 import { PdfExportService } from '../../utils/pdfExport';
 import { CompanySettingsService } from '../../utils/companySettings';
 import { useAuth } from '../../hooks/useAuth';
+import { PageHeader } from '../../components/PageHeader';
+import { DocumentCard, documentCardList } from '../../components/lists/DocumentCard';
+import { RowMenu } from '../../components/lists/RowMenu';
+import { StatusPill } from '../../components/lists/StatusPill';
+import { useCompactList } from '../../hooks/use-mobile';
 import { useToast } from '../../context/ToastContext';
 
 export default function BonCommandeDirectoryPage() {
@@ -18,6 +23,7 @@ export default function BonCommandeDirectoryPage() {
   const [showBLPicker, setShowBLPicker] = useState(false);
   const [bls, setBls] = useState<Quote[]>([]);
   const [blLoading, setBlLoading] = useState(false);
+  const compactList = useCompactList();
   const [exporting, setExporting] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -129,29 +135,22 @@ export default function BonCommandeDirectoryPage() {
 
   return (
     <div className="max-w-[110rem] mx-auto space-y-4">
-      <div className="glass rounded-xl shadow-lg p-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-primary rounded-lg">
-              <ClipboardList className="h-4 w-4 text-primary-foreground" />
-            </div>
-            <div>
-              <h1 className="text-lg font-bold text-foreground">Bons de Commande</h1>
-              <p className="text-xs text-muted-foreground">{bcs.length} document(s)</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button onClick={handleOpenBLPicker} className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-border rounded-lg hover:bg-accent">
-              <Truck className="h-3.5 w-3.5" />
+      <PageHeader
+        title="Bons de commande"
+        subtitle={`${bcs.length} document${bcs.length !== 1 ? 's' : ''}`}
+        actions={
+          <>
+            <button onClick={handleOpenBLPicker} className="flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-card px-3.5 py-2 text-sm font-semibold hover:bg-accent">
+              <Truck className="h-4 w-4" />
               Depuis BL
             </button>
-            <button onClick={handleCreateNew} className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-primary text-primary-foreground rounded-lg hover:bg-primary/90">
-              <Plus className="h-3.5 w-3.5" />
+            <button onClick={handleCreateNew} className="flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
+              <Plus className="h-4 w-4" />
               Nouveau BC
             </button>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       <div className="glass rounded-xl shadow-lg overflow-hidden">
         {/* Search */}
@@ -176,6 +175,23 @@ export default function BonCommandeDirectoryPage() {
           <div className="py-12 text-center text-muted-foreground text-sm">
             {search ? 'Aucun résultat' : 'Aucun Bon de Commande. Créez-en un.'}
           </div>
+        ) : compactList ? (
+          <ul className={documentCardList}>
+            {filtered.map(bc => (
+              <DocumentCard key={bc.id} to={`/compta/bons-commande/${bc.id}`}
+                number={bc.quoteNumber}
+                status={<StatusPill tone={bc.status === 'final' ? 'success' : bc.status === 'pending' ? 'warning' : bc.status === 'solde' ? 'info' : 'neutral'}>{statusLabel(bc.status)}</StatusPill>}
+                title={bc.customer?.fullName || '—'}
+                subtitle={`${bc.items?.length || 0} article${(bc.items?.length || 0) !== 1 ? 's' : ''}`}
+                date={formatDate(bc.createdAt)}
+                menu={<RowMenu label={`Actions pour ${bc.quoteNumber}`} items={[
+                  { label: 'Télécharger le PDF', icon: <FileDown className="h-4 w-4" />, onSelect: () => handleExportPdf(bc), disabled: exporting === bc.id },
+                  { label: 'Dupliquer', icon: <Copy className="h-4 w-4" />, onSelect: () => handleDuplicate(bc.id) },
+                  { label: 'Supprimer', icon: <Trash2 className="h-4 w-4" />, onSelect: () => handleDelete(bc.id), danger: true, separated: true },
+                ]} />}
+              />
+            ))}
+          </ul>
         ) : (
           <table className="w-full text-sm">
             <thead>
@@ -226,7 +242,7 @@ export default function BonCommandeDirectoryPage() {
           <div className="glass rounded-xl shadow-2xl w-full max-w-lg p-5 max-h-[80vh] flex flex-col">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-semibold">Choisir un BL source</h2>
-              <button onClick={() => setShowBLPicker(false)} className="p-1 hover:bg-accent rounded">
+              <button onClick={() => setShowBLPicker(false)} aria-label="Fermer" className="flex h-9 w-9 items-center justify-center rounded text-lg hover:bg-accent">
                 ×
               </button>
             </div>
@@ -238,10 +254,10 @@ export default function BonCommandeDirectoryPage() {
               <div className="overflow-y-auto divide-y divide-border">
                 {bls.map(bl => (
                   <button key={bl.id} onClick={() => handleCreateFromBL(bl.id)}
-                    className="w-full flex items-center justify-between px-3 py-2 hover:bg-accent text-left text-sm">
-                    <span className="font-mono text-xs">{bl.quoteNumber}</span>
-                    <span className="text-muted-foreground text-xs">{bl.customer?.fullName || '—'}</span>
-                    <span className="text-xs text-muted-foreground">{formatDate(bl.createdAt)}</span>
+                    className="w-full flex items-center justify-between gap-3 px-3 py-2 hover:bg-accent text-left text-sm">
+                    <span className="shrink-0 font-mono text-xs">{bl.quoteNumber}</span>
+                    <span className="min-w-0 flex-1 truncate text-muted-foreground text-xs">{bl.customer?.fullName || '—'}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{formatDate(bl.createdAt)}</span>
                   </button>
                 ))}
                 {bls.length === 0 && <p className="py-6 text-center text-xs text-muted-foreground">Aucun BL disponible</p>}

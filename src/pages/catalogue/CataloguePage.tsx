@@ -257,16 +257,16 @@ export default function CataloguePage() {
   const scopeItems = selected.size ? products.filter(p => selected.has(p.id)) : filtered;
 
   return (
-    <div className="max-w-[110rem] mx-auto py-6 px-3">
+    <div className="max-w-[110rem] mx-auto md:px-3 md:py-6">
       <input ref={photoInput} type="file" accept="image/*" className="hidden"
         onChange={e => { onPhoto(e.target.files?.[0]); e.target.value = ''; }} />
 
       {/* Toolbar */}
       <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
         <div className="flex items-center gap-2">
-          <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-primary/10"><BookImage className="h-5 w-5 text-primary" /></div>
+          <div className="hidden md:inline-flex items-center justify-center w-9 h-9 rounded-lg bg-primary/10"><BookImage className="h-5 w-5 text-primary" /></div>
           <div>
-            <h1 className="text-lg font-bold text-foreground leading-tight">Catalogue</h1>
+            <h1 className="sr-only md:not-sr-only md:text-lg md:font-bold md:text-foreground md:leading-tight">Catalogue</h1>
             <p className="text-xs text-muted-foreground">{products.length} produits · {families.length} familles · données produits partagées avec Stocky</p>
           </div>
         </div>
@@ -398,7 +398,7 @@ export default function CataloguePage() {
             <input value={famQuery} onChange={e => setFamQuery(e.target.value)} placeholder="Filtrer…"
               className="w-full px-2 py-1.5 text-xs rounded bg-secondary border border-border" />
           </div>
-          <div className="max-h-[520px] overflow-y-auto">
+          <div className="max-h-52 overflow-y-auto lg:max-h-[520px]">
             <button onClick={() => setFamFilter('')}
               className={`w-full text-left px-3 py-1.5 text-xs ${!famFilter ? 'bg-primary/10 text-primary font-medium' : 'hover:bg-secondary/40'}`}>
               Toutes les familles
@@ -412,11 +412,11 @@ export default function CataloguePage() {
                   className={`flex-1 min-w-0 text-left py-1.5 text-xs truncate ${famFilter === f.id ? 'text-primary font-medium' : ''}`} title={f.name}>
                   {f.name} <span className="text-muted-foreground">({countByFam.get(f.id) || 0})</span>
                 </button>
-                <div className="hidden group-hover:flex items-center shrink-0">
-                  <button onClick={() => moveFamily(f, -1)} disabled={busy} className="p-0.5 hover:bg-secondary rounded"><ChevronUp className="h-3 w-3" /></button>
-                  <button onClick={() => moveFamily(f, 1)} disabled={busy} className="p-0.5 hover:bg-secondary rounded"><ChevronDown className="h-3 w-3" /></button>
-                  <button onClick={() => renameFamily(f)} className="p-0.5 hover:bg-secondary rounded"><Pencil className="h-3 w-3" /></button>
-                  <button onClick={() => delFamily(f)} className="p-0.5 hover:bg-secondary rounded text-destructive"><Trash2 className="h-3 w-3" /></button>
+                <div className={`items-center shrink-0 group-hover:flex ${famFilter === f.id ? 'flex' : 'hidden'}`}>
+                  <button onClick={() => moveFamily(f, -1)} disabled={busy} className="p-0.5 touch:p-2.5 hover:bg-secondary rounded"><ChevronUp className="h-3 w-3" /></button>
+                  <button onClick={() => moveFamily(f, 1)} disabled={busy} className="p-0.5 touch:p-2.5 hover:bg-secondary rounded"><ChevronDown className="h-3 w-3" /></button>
+                  <button onClick={() => renameFamily(f)} className="p-0.5 touch:p-2.5 hover:bg-secondary rounded"><Pencil className="h-3 w-3" /></button>
+                  <button onClick={() => delFamily(f)} className="p-0.5 touch:p-2.5 hover:bg-secondary rounded text-destructive"><Trash2 className="h-3 w-3" /></button>
                 </div>
               </div>
             ))}
@@ -431,10 +431,10 @@ export default function CataloguePage() {
               <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Réf. ou désignation…"
                 className="w-full pl-8 pr-3 py-2 text-sm rounded-lg bg-secondary border border-border" />
             </div>
-            <div className="flex rounded-lg border border-border overflow-hidden text-xs">
+            <div className="flex max-w-full overflow-x-auto rounded-lg border border-border text-xs">
               {(['all', 'visible', 'hidden', 'nophoto'] as VisFilter[]).map(v => (
                 <button key={v} onClick={() => setVis(v)}
-                  className={`px-2.5 py-2 font-medium ${vis === v ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground'}`}>
+                  className={`whitespace-nowrap px-2.5 py-2 font-medium ${vis === v ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground'}`}>
                   {{ all: 'Tous', visible: 'Visibles', hidden: 'Masqués', nophoto: 'Sans photo' }[v]}
                 </button>
               ))}
@@ -455,7 +455,7 @@ export default function CataloguePage() {
 
           <div className="bg-card border border-border/60 rounded-lg overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="stack-table w-full text-sm">
                 <thead>
                   <tr className="bg-secondary/50 text-xs text-muted-foreground border-b border-border/60">
                     <th className="px-2 py-2 w-8">
@@ -483,44 +483,44 @@ export default function CataloguePage() {
                     const dirty = Object.keys(e).length > 0;
                     return (
                       <tr key={p.id} className={`border-b border-border/40 ${p.hidden ? 'opacity-50' : ''}`}>
-                        <td className="px-2 py-1.5">
-                          <input type="checkbox" checked={selected.has(p.id)} className="accent-[hsl(var(--primary))]"
+                        <td className="px-2 py-1.5 max-md:col-span-1 max-md:self-center">
+                          <input type="checkbox" aria-label={`Sélectionner ${p.designation || p.ref}`} checked={selected.has(p.id)} className="accent-[hsl(var(--primary))]"
                             onChange={ev => setSelected(prev => { const n = new Set(prev); ev.target.checked ? n.add(p.id) : n.delete(p.id); return n; })} />
                         </td>
-                        <td className="px-2 py-1.5">
+                        <td className="px-2 py-1.5 max-md:col-span-1">
                           <button onClick={() => pickPhoto(p)} title="Ajouter / remplacer la photo"
                             className="w-10 h-10 rounded border border-border bg-secondary/40 flex items-center justify-center overflow-hidden">
                             <ProductImg image={p.image} alt="" className="w-full h-full object-contain"
                               fallback={<ImageOff className="h-4 w-4 text-muted-foreground/50" />} />
                           </button>
                         </td>
-                        <td className="px-2 py-1.5">
+                        <td className="px-2 py-1.5 max-md:col-span-2">
                           <input value={val('ref') || ''} readOnly title="Identifiant produit partagé avec Stocky"
                             className="w-full px-1.5 py-1 text-xs font-mono rounded bg-muted border border-border text-muted-foreground cursor-not-allowed" />
                         </td>
-                        <td className="px-2 py-1.5">
-                          <input value={val('designation') || ''} onChange={ev => edit(p.id, 'designation', ev.target.value)}
+                        <td className="px-2 py-1.5 max-md:order-2">
+                          <input aria-label="Désignation" value={val('designation') || ''} onChange={ev => edit(p.id, 'designation', ev.target.value)}
                             className="w-full px-1.5 py-1 text-xs rounded bg-secondary border border-border" />
                         </td>
-                        <td className="px-2 py-1.5">
+                        <td data-label="Famille" className="px-2 py-1.5 max-md:order-3">
                           <select value={val('family_id') || ''} onChange={ev => edit(p.id, 'family_id', ev.target.value || null)}
                             className="w-full px-1 py-1 text-xs rounded bg-secondary border border-border">
                             <option value="">— hors famille —</option>
                             {families.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
                           </select>
                         </td>
-                        <td className="px-2 py-1.5">
+                        <td data-label="Prix TTC" className="px-2 py-1.5 max-md:order-3 max-md:col-span-3">
                           <input type="number" step="0.01" value={val('price') ?? ''} onChange={ev => edit(p.id, 'price', ev.target.value === '' ? null : Number(ev.target.value))}
                             className="w-full px-1.5 py-1 text-xs text-right rounded bg-secondary border border-border" />
                         </td>
-                        <td className="px-2 py-1.5">
+                        <td data-label="Prix Pro" className="px-2 py-1.5 max-md:order-3 max-md:col-span-3">
                           <input type="number" step="0.01" value={val('price_pro') ?? ''} onChange={ev => edit(p.id, 'price_pro', ev.target.value === '' ? null : Number(ev.target.value))}
                             className="w-full px-1.5 py-1 text-xs text-right rounded bg-secondary border border-border" />
                         </td>
-                        <td className="px-2 py-1.5">
+                        <td className="px-2 py-1.5 max-md:order-1 max-md:col-span-2">
                           <div className="flex items-center justify-end gap-0.5">
-                            {dirty && <button onClick={() => saveRow(p)} title="Enregistrer" className="p-1 rounded bg-primary/10 text-primary"><Save className="h-3.5 w-3.5" /></button>}
-                            <button onClick={() => toggleHidden(p)} title={p.hidden ? 'Réafficher' : 'Masquer du PDF'} className="p-1 rounded hover:bg-secondary">
+                            {dirty && <button onClick={() => saveRow(p)} title="Enregistrer" className="p-1 touch:p-3 rounded bg-primary/10 text-primary"><Save className="h-3.5 w-3.5" /></button>}
+                            <button onClick={() => toggleHidden(p)} title={p.hidden ? 'Réafficher' : 'Masquer du PDF'} className="p-1 touch:p-3 rounded hover:bg-secondary">
                               {p.hidden ? <EyeOff className="h-4 w-4 text-muted-foreground" /> : <Eye className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />}
                             </button>
                           </div>
@@ -528,7 +528,7 @@ export default function CataloguePage() {
                       </tr>
                     );
                   })}
-                  {pageItems.length === 0 && <tr><td colSpan={8} className="px-3 py-10 text-center text-muted-foreground text-sm">Aucun produit</td></tr>}
+                  {pageItems.length === 0 && <tr><td colSpan={8} className="px-3 py-10 max-md:!py-8 text-center text-muted-foreground text-sm">Aucun produit</td></tr>}
                 </tbody>
               </table>
             </div>

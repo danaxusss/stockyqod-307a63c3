@@ -306,7 +306,7 @@ export default function TvaPage() {
   ) : (
     <>
       <button type="button" onClick={saveDraft} disabled={!!busy} className={btnSecondary}>{busy === 'draft' ? <Loader className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}Enregistrer</button>
-      <button type="button" onClick={markFiled} disabled={!!busy} className={btnPrimary}>{busy === 'file' ? <Loader className="h-4 w-4 animate-spin" /> : <FileCheck className="h-4 w-4" />}Marquer comme déposée</button>
+      <button type="button" onClick={markFiled} disabled={!!busy} className={btnPrimary}>{busy === 'file' ? <Loader className="h-4 w-4 animate-spin" /> : <FileCheck className="h-4 w-4 shrink-0" />}<span className="max-sm:hidden">Marquer comme déposée</span><span className="sm:hidden">Déposée</span></button>
     </>
   );
 

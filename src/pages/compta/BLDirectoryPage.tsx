@@ -197,7 +197,7 @@ export default function BLDirectoryPage() {
     return (
       <button disabled={bl.status === 'final'} onClick={() => toggleRow(bl.id)} aria-pressed={isSelected}
         aria-label={`Sélectionner ${bl.quoteNumber}`} title={bl.status === 'final' ? 'BL finalisé' : undefined}
-        className="text-primary disabled:cursor-not-allowed disabled:opacity-30">
+        className="text-primary disabled:cursor-not-allowed disabled:opacity-30 touch:-m-3 touch:p-3">
         {isSelected ? <CheckSquare className={size} /> : <Square className={`${size} text-muted-foreground`} />}
       </button>
     );

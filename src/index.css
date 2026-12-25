@@ -250,6 +250,47 @@ html, body { height: 100%; }
   }
 }
 
+/* Phones: grid cells may shrink below their content's width. Without this one
+   long name or select widens its whole card past the screen and the page
+   slides sideways. :where() keeps it weaker than any utility class. */
+@media (max-width: 767px) {
+  :where(#main-content .grid > *) { min-width: 0; }
+  :where(#main-content select) { max-width: 100%; }
+}
+
+/* A table whose rows become labelled cards on phones: each cell gives its name
+   in data-label, and its width with col-span-* on a 6-column row. */
+@media (max-width: 767px) {
+  :where(.stack-table), :where(.stack-table > tbody), :where(.stack-table > tfoot) { display: block; }
+  :where(.stack-table > tfoot > tr) { display: flex; justify-content: space-between; padding: 0.25rem 0; }
+  :where(.stack-table > thead) { display: none; }
+  :where(.stack-table > tbody > tr) {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+  }
+  .stack-table > tbody > tr > td { padding: 0; }
+  :where(.stack-table > tbody > tr > td) { min-width: 0; grid-column: 1 / -1; }
+  .stack-table > tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.125rem;
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    text-align: left;
+    color: hsl(var(--muted-foreground));
+  }
+  .stack-table > tbody > tr > td input:not([type="checkbox"]) { width: 100%; }
+}
+
+/* Phones: a dialog taller than the screen scrolls inside instead of losing its
+   title and buttons off both edges. Dialogs that set their own height win. */
+@media (max-width: 767px) {
+  :where(.fixed.inset-0.items-center:not(.overflow-y-auto) > *) { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+  :where(.fixed.inset-0.items-start:not(.overflow-y-auto) > *) { max-height: calc(100dvh - 5rem); overflow-y: auto; }
+}
+
 /* Reduced motion: drop decorative movement, keep loading spinners turning. */
 @media (prefers-reduced-motion: reduce) {
   *:not(.animate-spin), *::before, *::after {
@@ -276,14 +317,6 @@ input[type="month"]::-webkit-calendar-picker-indicator {
   border-radius: 3px;
   opacity: 0.55;
   padding: 2px;
-  filter: invert(0);
-}
-.dark input[type="date"]::-webkit-calendar-picker-indicator,
-.dark input[type="datetime-local"]::-webkit-calendar-picker-indicator,
-.dark input[type="time"]::-webkit-calendar-picker-indicator,
-.dark input[type="month"]::-webkit-calendar-picker-indicator {
-  filter: invert(1);
-  opacity: 0.65;
 }
 input[type="date"]::-webkit-calendar-picker-indicator:hover,
 input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {

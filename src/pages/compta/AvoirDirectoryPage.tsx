@@ -8,11 +8,21 @@ import { SupabaseCompaniesService } from '../../utils/supabaseCompanies';
 import { PdfExportService } from '../../utils/pdfExport';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
+import { PageHeader } from '../../components/PageHeader';
+import { DocumentCard, documentCardList } from '../../components/lists/DocumentCard';
+import { RowMenu } from '../../components/lists/RowMenu';
+import { useCompactList } from '../../hooks/use-mobile';
+import { formatMoney } from '../../utils/format';
 import { useEscapeKey } from '../../hooks/useShortcuts';
 
 function fmt(n: number) {
   return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2 }).format(n);
 }
+
+const clientCodeOf = (doc: Quote) => {
+  const customer = doc.customer as { clientCode?: string; client_code?: string } | undefined;
+  return customer?.clientCode || customer?.client_code || '';
+};
 
 export default function AvoirDirectoryPage() {
   const { isSuperAdmin, isCompta, companyId: authCompanyId } = useAuth();
@@ -29,6 +39,7 @@ export default function AvoirDirectoryPage() {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [pageSize, setPageSize] = useState(20);
   const [page, setPage] = useState(1);
+  const compactList = useCompactList();
 
   // New avoir modal
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -154,38 +165,32 @@ export default function AvoirDirectoryPage() {
 
   return (
     <div className="max-w-[110rem] mx-auto space-y-4">
-      <div className="glass rounded-xl shadow-lg p-4">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center space-x-2.5">
-            <div className="p-2 bg-primary rounded-lg">
-              <FileX className="h-4 w-4 text-white" />
-            </div>
-            <div>
-              <h1 className="text-lg font-bold text-foreground">Avoirs</h1>
-              <p className="text-xs text-muted-foreground">{filtered.length} avoir{filtered.length !== 1 ? 's' : ''}</p>
-            </div>
+      <PageHeader
+        title="Avoirs"
+        subtitle={`${filtered.length} avoir${filtered.length !== 1 ? 's' : ''}`}
+        actions={
+          <button onClick={openCreateModal}
+            className="flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
+            <Plus className="h-4 w-4" /><span>Nouvel avoir</span>
+          </button>
+        }
+      >
+        <div className="flex flex-wrap gap-2">
+          <div className="relative min-w-0 flex-1 basis-52 sm:max-w-md">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input type="text" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }}
+              placeholder="N° avoir, client, code..."
+              className="w-full rounded-lg border border-input bg-background py-2 pl-9 pr-3 text-sm text-foreground focus:ring-2 focus:ring-ring" />
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-              <input type="text" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }}
-                placeholder="Rechercher..."
-                className="pl-8 pr-3 py-1.5 text-sm border border-input rounded-lg bg-background text-foreground focus:ring-2 focus:ring-ring w-48" />
-            </div>
-            {isSuperAdmin && (
-              <select value={companyFilter} onChange={e => { setCompanyFilter(e.target.value); setPage(1); }}
-                className="px-2 py-1.5 text-sm border border-input rounded-lg bg-background text-foreground focus:ring-2 focus:ring-ring">
-                <option value="">Toutes sociétés</option>
-                {allCompanyList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            )}
-            <button onClick={openCreateModal}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-primary hover:bg-primary/90 text-white rounded-lg transition-colors">
-              <Plus className="h-3.5 w-3.5" /><span>Nouvel avoir</span>
-            </button>
-          </div>
+          {isSuperAdmin && (
+            <select value={companyFilter} onChange={e => { setCompanyFilter(e.target.value); setPage(1); }} aria-label="Société"
+              className="rounded-lg border border-input bg-background px-2 py-2 text-sm text-foreground focus:ring-2 focus:ring-ring max-sm:w-full">
+              <option value="">Toutes sociétés</option>
+              {allCompanyList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          )}
         </div>
-      </div>
+      </PageHeader>
 
       <div className="glass rounded-xl shadow-lg overflow-hidden">
         {isLoading ? (
@@ -197,6 +202,23 @@ export default function AvoirDirectoryPage() {
           </div>
         ) : (
           <>
+          {compactList ? (
+            <ul className={documentCardList}>
+              {paginated.map(av => (
+                <DocumentCard key={av.id} to={`/compta/avoirs/${av.id}`}
+                  number={av.quoteNumber}
+                  title={av.customer?.fullName || '—'}
+                  subtitle={[clientCodeOf(av), av.customer?.phoneNumber, av.issuing_company_id && companies[av.issuing_company_id]].filter(Boolean).join(' · ')}
+                  date={new Date(av.createdAt).toLocaleDateString('fr-FR')}
+                  amount={formatMoney(av.totalAmount)}
+                  menu={<RowMenu label={`Actions pour ${av.quoteNumber}`} items={[
+                    { label: 'Télécharger le PDF', icon: <Download className="h-4 w-4" />, onSelect: () => handleExportPdf(av) },
+                    { label: 'Supprimer', icon: <Trash2 className="h-4 w-4" />, onSelect: () => handleDelete(av), danger: true, separated: true },
+                  ]} />}
+                />
+              ))}
+            </ul>
+          ) : (
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="bg-secondary/50">
@@ -247,6 +269,7 @@ export default function AvoirDirectoryPage() {
               </tbody>
             </table>
           </div>
+          )}
           <div className="px-4 py-2.5 border-t border-border flex items-center justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground">Afficher</span>

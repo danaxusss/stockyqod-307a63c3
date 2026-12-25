@@ -14,6 +14,8 @@ import { billingSettingsError, iceError, normalizeIce } from '../utils/legalIds'
 import {
   CompanySettingsService, CompanySettings, QuoteVisibleFields, QuoteStyle, DEFAULT_SHARE_TEMPLATES
 } from '../utils/companySettings';
+import { PageHeader } from '../components/PageHeader';
+import { RowMenu } from '../components/lists/RowMenu';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
@@ -470,15 +472,15 @@ export default function CompaniesPage() {
       <div className="max-w-[110rem] mx-auto space-y-4">
         {/* Top bar */}
         <div className="glass rounded-xl shadow-lg p-4 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <button onClick={() => setEditingCompany(null)} className="p-1.5 rounded-lg hover:bg-accent text-muted-foreground">
+          <div className="flex min-w-0 items-center space-x-3">
+            <button onClick={() => setEditingCompany(null)} aria-label="Retour" className="p-1.5 touch:p-3 rounded-lg hover:bg-accent text-muted-foreground">
               <ArrowLeft className="h-4 w-4" />
             </button>
-            <div className="p-2 bg-primary rounded-lg" style={{ boxShadow: 'var(--shadow-glow)' }}>
+            <div className="hidden p-2 bg-primary rounded-lg sm:block" style={{ boxShadow: 'var(--shadow-glow)' }}>
               <Building2 className="h-4 w-4 text-primary-foreground" />
             </div>
-            <div>
-              <h1 className="text-lg font-bold text-foreground">{editingCompany.name}</h1>
+            <div className="min-w-0">
+              <h1 className="truncate text-lg font-bold text-foreground">{editingCompany.name}</h1>
               <p className="text-xs text-muted-foreground">Paramètres de la société</p>
             </div>
           </div>
@@ -802,31 +804,24 @@ export default function CompaniesPage() {
   // ---- LIST VIEW ----
   return (
     <div className="max-w-[110rem] mx-auto space-y-4">
-      {/* Header */}
-      <div className="glass rounded-xl shadow-lg p-4">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center space-x-2.5">
-            <div className="p-2 bg-primary rounded-lg" style={{ boxShadow: 'var(--shadow-glow)' }}>
-              <Building2 className="h-4 w-4 text-primary-foreground" />
-            </div>
-            <div>
-              <h1 className="text-lg font-bold text-foreground">Gestion des Sociétés</h1>
-              <p className="text-xs text-muted-foreground">{companies.length} société{companies.length !== 1 ? 's' : ''} · Superadmin</p>
-            </div>
-          </div>
+      <PageHeader
+        title="Gestion des sociétés"
+        subtitle={`${companies.length} société${companies.length !== 1 ? 's' : ''} · Superadmin`}
+        actions={
           <button onClick={() => { setCreateFormData(emptyForm); setShowCreateModal(true); }}
-            className="flex items-center space-x-1.5 px-3 py-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg transition-colors text-sm">
-            <Plus className="h-3.5 w-3.5" /><span>Nouvelle</span>
+            className="flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
+            <Plus className="h-4 w-4" /><span>Nouvelle société</span>
           </button>
-        </div>
+        }
+      >
         <div className="relative">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input type="text" value={searchQuery}
             onChange={e => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-            className="w-full pl-8 pr-3 py-1.5 text-sm border border-input rounded-lg focus:ring-2 focus:ring-ring bg-background text-foreground"
-            placeholder="Rechercher par nom, email, téléphone..." />
+            className="w-full rounded-lg border border-input bg-background py-2 pl-9 pr-3 text-sm text-foreground focus:ring-2 focus:ring-ring"
+            placeholder="Nom, email, téléphone..." />
         </div>
-      </div>
+      </PageHeader>
 
       {/* Table */}
       <div className="glass rounded-xl shadow-lg overflow-hidden">
@@ -851,7 +846,24 @@ export default function CompaniesPage() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <ul className="divide-y divide-border md:hidden">
+              {currentCompanies.map(company => (
+                <li key={company.id} className="flex items-start">
+                  <button type="button" onClick={() => openEdit(company)} className="min-w-0 flex-1 px-4 py-3 text-left active:bg-secondary">
+                    <span className="block truncate font-medium text-foreground">{company.name}</span>
+                    <span className="block truncate text-sm text-muted-foreground">{[company.phone, company.email].filter(Boolean).join(' · ') || 'Coordonnées à compléter'}</span>
+                    {company.ice && <span className="block truncate text-xs text-muted-foreground">ICE {company.ice}</span>}
+                  </button>
+                  <div className="pr-1 pt-1">
+                    <RowMenu label={`Actions pour ${company.name}`} items={[
+                      { label: 'Modifier', icon: <Edit className="h-4 w-4" />, onSelect: () => openEdit(company) },
+                      { label: 'Supprimer', icon: <Trash2 className="h-4 w-4" />, onSelect: () => handleDelete(company), danger: true, separated: true },
+                    ]} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full">
                 <thead className="bg-secondary">
                   <tr>

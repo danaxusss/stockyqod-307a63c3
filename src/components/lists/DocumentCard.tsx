@@ -10,7 +10,8 @@ export const documentCardList = 'max-md:divide-y max-md:divide-border md:grid md
  */
 export function DocumentCard({ to, number, status, title, subtitle, date, amount, note, menu, leading }: {
   to: string;
-  number: ReactNode;
+  /** Document number; left out in lists of people. */
+  number?: ReactNode;
   status?: ReactNode;
   title: ReactNode;
   subtitle?: ReactNode;
@@ -26,11 +27,13 @@ export function DocumentCard({ to, number, status, title, subtitle, date, amount
     <li className="flex items-stretch gap-1">
       {leading && <div className="flex items-center pl-3">{leading}</div>}
       <Link to={to} className="block min-w-0 flex-1 px-4 py-3 active:bg-secondary">
-        <div className="flex items-center justify-between gap-2">
-          <span className="truncate font-mono text-sm font-semibold text-primary">{number}</span>
-          {status}
-        </div>
-        <p className="mt-1 truncate font-medium text-foreground">{title}</p>
+        {(number || status) && (
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <span className="truncate font-mono text-sm font-semibold text-primary">{number}</span>
+            {status}
+          </div>
+        )}
+        <p className="truncate font-medium text-foreground">{title}</p>
         {subtitle && <p className="truncate text-xs text-muted-foreground">{subtitle}</p>}
         <div className="mt-1.5 flex items-end justify-between gap-2">
           <span className="text-xs text-muted-foreground">{date}</span>
@@ -40,7 +43,7 @@ export function DocumentCard({ to, number, status, title, subtitle, date, amount
           </span>
         </div>
       </Link>
-      {menu && <div className="flex items-start pr-2 pt-2">{menu}</div>}
+      {menu && <div className="flex items-start pr-1 pt-1">{menu}</div>}
     </li>
   );
 }

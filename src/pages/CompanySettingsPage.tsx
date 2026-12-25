@@ -861,8 +861,8 @@ export default function CompanySettingsPage() {
 
   return (
     <div className="max-w-[110rem] mx-auto space-y-4">
-      {/* Header */}
-      <div className="glass rounded-xl shadow-lg p-4">
+      {/* Header: the phone top bar already shows this title */}
+      <div className="glass hidden rounded-xl shadow-lg p-4 md:block">
         <div className="flex items-center space-x-2.5">
           <div className="p-2 bg-primary rounded-lg" style={{ boxShadow: 'var(--shadow-glow)' }}>
             <Settings className="h-4 w-4 text-primary-foreground" />
@@ -875,20 +875,20 @@ export default function CompanySettingsPage() {
       </div>
 
       <Tabs defaultValue={defaultTab} onValueChange={(v) => setSearchParams({ tab: v })} className="w-full">
-        <TabsList className="w-full">
-          <TabsTrigger value="company" className="flex-1">
+        <TabsList className="w-full max-md:justify-start max-md:overflow-x-auto">
+          <TabsTrigger value="company" className="flex-1 max-md:flex-none">
             <Building className="h-3.5 w-3.5 mr-1.5" />Entreprise
           </TabsTrigger>
-          <TabsTrigger value="users" className="flex-1">
+          <TabsTrigger value="users" className="flex-1 max-md:flex-none">
             <Users className="h-3.5 w-3.5 mr-1.5" />Utilisateurs
           </TabsTrigger>
-          <TabsTrigger value="products" className="flex-1">
+          <TabsTrigger value="products" className="flex-1 max-md:flex-none">
             <Package className="h-3.5 w-3.5 mr-1.5" />Produits
           </TabsTrigger>
-          <TabsTrigger value="ai" className="flex-1">
+          <TabsTrigger value="ai" className="flex-1 max-md:flex-none">
             <Bot className="h-3.5 w-3.5 mr-1.5" />IA
           </TabsTrigger>
-          <TabsTrigger value="locations" className="flex-1">
+          <TabsTrigger value="locations" className="flex-1 max-md:flex-none">
             <Truck className="h-3.5 w-3.5 mr-1.5" />Emplacements
           </TabsTrigger>
         </TabsList>

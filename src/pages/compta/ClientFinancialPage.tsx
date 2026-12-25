@@ -1,10 +1,15 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Calculator, Search, Download, Plus, Trash2, FileDown, Loader } from 'lucide-react';
+import { Search, Download, Plus, Trash2, FileDown, Loader } from 'lucide-react';
 import { SupabaseDocumentsService, ClientFinancialRow } from '../../utils/supabaseDocuments';
 import { SupabaseClientsService } from '../../utils/supabaseClients';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
+import { PageHeader } from '../../components/PageHeader';
+import { DocumentCard, documentCardList } from '../../components/lists/DocumentCard';
+import { RowMenu } from '../../components/lists/RowMenu';
+import { useCompactList } from '../../hooks/use-mobile';
+import { formatMoney } from '../../utils/format';
 import { exportToCSV } from '../../utils/csvExport';
 import { ClientFormModal } from '../../components/ClientFormModal';
 import { PdfExportService } from '../../utils/pdfExport';
@@ -22,10 +27,11 @@ export default function ClientFinancialPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [showClientForm, setShowClientForm] = useState(false);
+  const compactList = useCompactList();
   const [exportingPdf, setExportingPdf] = useState<string | null>(null);
 
-  const handleExportClientPdf = async (row: ClientFinancialRow, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleExportClientPdf = async (row: ClientFinancialRow, e?: React.MouseEvent) => {
+    e?.stopPropagation();
     const key = row.clientId || row.clientName;
     setExportingPdf(key);
     try {
@@ -70,8 +76,8 @@ export default function ClientFinancialPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const handleDelete = useCallback(async (row: ClientFinancialRow, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleDelete = useCallback(async (row: ClientFinancialRow, e?: React.MouseEvent) => {
+    e?.stopPropagation();
     if (!row.clientId) {
       showToast({ type: 'error', message: 'Client non enregistré — suppression impossible.' });
       return;
@@ -132,26 +138,11 @@ export default function ClientFinancialPage() {
 
   return (
     <div className="space-y-4">
-      <div className="glass rounded-xl shadow-lg p-4">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center space-x-2.5">
-            <div className="p-2 bg-primary rounded-lg">
-              <Calculator className="h-4 w-4 text-white" />
-            </div>
-            <div>
-              <h1 className="text-lg font-bold text-foreground">Clients (financier)</h1>
-              <p className="text-xs text-muted-foreground">
-                {filtered.length} client{filtered.length !== 1 ? 's' : ''}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowClientForm(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-primary text-primary-foreground rounded-lg hover:bg-primary/90"
-            >
-              <Plus className="h-3.5 w-3.5" /><span>Nouveau client</span>
-            </button>
+      <PageHeader
+        title="Clients (financier)"
+        subtitle={`${filtered.length} client${filtered.length !== 1 ? 's' : ''}`}
+        actions={
+          <>
             <button
               onClick={() => {
                 const exportRows = filtered.map(r => ({
@@ -168,38 +159,44 @@ export default function ClientFinancialPage() {
                 }));
                 exportToCSV(exportRows, `clients-financier-${new Date().toISOString().slice(0, 10)}`);
               }}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-border rounded-lg hover:bg-accent text-foreground"
+              className="flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold border border-border rounded-lg hover:bg-accent text-foreground"
             >
-              <Download className="h-3.5 w-3.5" /><span>CSV</span>
+              <Download className="h-4 w-4" /><span>CSV</span>
             </button>
-          </div>
-        </div>
-
+            <button
+              onClick={() => setShowClientForm(true)}
+              className="flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+            >
+              <Plus className="h-4 w-4" /><span>Nouveau client</span>
+            </button>
+          </>
+        }
+      >
         <div className="relative mb-4">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             type="text" value={search} onChange={e => setSearch(e.target.value)}
-            placeholder="Rechercher par nom, code ou téléphone..."
-            className="w-full pl-8 pr-3 py-1.5 text-sm border border-input rounded-lg bg-secondary text-foreground"
+            placeholder="Nom, code ou téléphone..."
+            className="w-full rounded-lg border border-input bg-background py-2 pl-9 pr-3 text-sm text-foreground"
           />
         </div>
 
         {/* Summary */}
         <div className="grid grid-cols-2 gap-3">
-          <div className="bg-secondary rounded-lg p-3 text-center">
+          <div className="rounded-lg border border-border bg-card p-3 text-center">
             <div className="text-base font-bold text-emerald-600 dark:text-emerald-400 finance-amount">
               {fmt(totalBilled)} Dh
             </div>
             <div className="text-[11px] text-muted-foreground mt-0.5">Total Facturé</div>
           </div>
-          <div className="bg-secondary rounded-lg p-3 text-center">
+          <div className="rounded-lg border border-border bg-card p-3 text-center">
             <div className="text-base font-bold text-destructive finance-amount">
               {fmt(totalRemaining)} Dh
             </div>
             <div className="text-[11px] text-muted-foreground mt-0.5">Reste à Payer</div>
           </div>
         </div>
-      </div>
+      </PageHeader>
 
       <div className="glass rounded-xl shadow-lg overflow-hidden">
         {isLoading ? (
@@ -208,6 +205,24 @@ export default function ClientFinancialPage() {
           </div>
         ) : filtered.length === 0 ? (
           <div className="p-8 text-center text-sm text-muted-foreground">Aucun client trouvé</div>
+        ) : compactList ? (
+          <ul className={documentCardList}>
+            {filtered.map((row, idx) => (
+              <DocumentCard key={row.clientId || `${row.clientName}-${idx}`}
+                to={`/compta/proformas?client=${encodeURIComponent(row.clientName)}`}
+                title={row.clientName}
+                subtitle={[row.clientCode, row.phoneNumber].filter(Boolean).join(' · ')}
+                date={`${row.proformaCount} proforma${row.proformaCount !== 1 ? 's' : ''} · ${row.invoiceCount} facture${row.invoiceCount !== 1 ? 's' : ''}`}
+                amount={formatMoney(row.totalAmount)}
+                note={row.remaining > 0.005 ? <span className="text-destructive">reste {formatMoney(row.remaining)}</span>
+                  : row.totalAmount > 0 ? <span className="text-emerald-700 dark:text-emerald-300">réglé</span> : undefined}
+                menu={<RowMenu label={`Actions pour ${row.clientName}`} items={[
+                  { label: 'Situation du client (PDF)', icon: <FileDown className="h-4 w-4" />, onSelect: () => { handleExportClientPdf(row); }, disabled: exportingPdf === (row.clientId || row.clientName) },
+                  ...(row.clientId && (isSuperAdmin || isCompta) ? [{ label: 'Supprimer', icon: <Trash2 className="h-4 w-4" />, onSelect: () => { handleDelete(row); }, danger: true, separated: true }] : []),
+                ]} />}
+              />
+            ))}
+          </ul>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full">

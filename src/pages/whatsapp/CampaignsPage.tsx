@@ -61,12 +61,12 @@ export default function CampaignsPage() {
   if (loading) return <div className="flex items-center justify-center py-24 text-muted-foreground"><Loader className="h-5 w-5 animate-spin mr-2" />Chargement…</div>;
 
   return (
-    <div className="max-w-[110rem] mx-auto py-6 px-3">
+    <div className="max-w-[110rem] mx-auto md:px-3 md:py-6">
       <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
         <div className="flex items-center gap-2">
-          <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-primary/10"><Megaphone className="h-5 w-5 text-primary" /></div>
+          <div className="hidden md:inline-flex items-center justify-center w-9 h-9 rounded-lg bg-primary/10"><Megaphone className="h-5 w-5 text-primary" /></div>
           <div>
-            <h1 className="text-lg font-bold text-foreground leading-tight">Campagnes WhatsApp</h1>
+            <h1 className="sr-only md:not-sr-only md:text-lg md:font-bold md:text-foreground md:leading-tight">Campagnes WhatsApp</h1>
             <p className="text-xs text-muted-foreground">Diffusion segmentée · envois espacés et sécurisés par le runner</p>
           </div>
         </div>
@@ -96,7 +96,7 @@ export default function CampaignsPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <h3 className="text-sm font-semibold text-foreground truncate">{c.name}</h3>
-                    <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${st.cls}`}>{st.txt}</span>
+                    <span className={`shrink-0 whitespace-nowrap text-[10px] font-semibold px-2 py-0.5 rounded-full ${st.cls}`}>{st.txt}</span>
                   </div>
                   <p className="text-xs text-muted-foreground truncate mt-0.5">{c.body || '— média seul —'}</p>
                 </div>
@@ -397,7 +397,7 @@ function Detail({ campaign, currentUser, onClose, onEdit, onChanged }: {
         <div className="flex items-center justify-between px-4 py-3 border-b border-border/60">
           <div className="flex items-center gap-2 min-w-0">
             <h2 className="text-sm font-semibold text-foreground truncate">{c.name}</h2>
-            <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${st.cls}`}>{st.txt}</span>
+            <span className={`shrink-0 whitespace-nowrap text-[10px] font-semibold px-2 py-0.5 rounded-full ${st.cls}`}>{st.txt}</span>
           </div>
           <div className="flex items-center gap-1">
             <button onClick={refresh} className="p-1 rounded hover:bg-secondary text-muted-foreground" title="Rafraîchir"><RefreshCw className="h-4 w-4" /></button>

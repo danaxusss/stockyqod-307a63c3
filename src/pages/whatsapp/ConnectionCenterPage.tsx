@@ -112,12 +112,12 @@ export default function ConnectionCenterPage() {
       : { txt: 'Déconnecté', cls: 'bg-red-500/15 text-red-600 dark:text-red-400' };
 
   return (
-    <div className="max-w-[110rem] mx-auto py-6 px-3">
+    <div className="max-w-[110rem] mx-auto md:px-3 md:py-6">
       <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
         <div className="flex items-center gap-2">
-          <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-primary/10"><MessageCircle className="h-5 w-5 text-primary" /></div>
+          <div className="hidden md:inline-flex items-center justify-center w-9 h-9 rounded-lg bg-primary/10"><MessageCircle className="h-5 w-5 text-primary" /></div>
           <div>
-            <h1 className="text-lg font-bold text-foreground leading-tight">WhatsApp — Centre de connexion</h1>
+            <h1 className="sr-only md:not-sr-only md:text-lg md:font-bold md:text-foreground md:leading-tight">WhatsApp — Centre de connexion</h1>
             <p className="text-xs text-muted-foreground">{session?.label} · {session?.phone_number || 'non lié'}</p>
           </div>
         </div>
@@ -295,9 +295,9 @@ export default function ConnectionCenterPage() {
         <table className="w-full text-sm">
           <tbody>
             {outbox.map(m => (
-              <tr key={m.id} className="border-b border-border/40 last:border-0">
+              <tr key={m.id} className="border-b border-border/40 last:border-0 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto]">
                 <td className="px-3 py-2 font-mono text-xs">{m.to_phone}</td>
-                <td className="px-3 py-2 text-muted-foreground truncate max-w-[260px]">{m.body}</td>
+                <td className="px-3 py-2 text-muted-foreground truncate max-w-[260px] max-md:order-last max-md:col-span-2 max-md:max-w-none max-md:pt-0">{m.body}</td>
                 <td className="px-3 py-2 text-right">
                   {m.status === 'sent'
                     ? <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 dark:text-emerald-400">{m.ack >= 2 ? <CheckCheck className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}{ackLabel(m.ack) || 'Envoyé'}</span>

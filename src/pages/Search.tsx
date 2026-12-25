@@ -176,7 +176,7 @@ export function SearchPage() {
 
   return (
     <div className="max-w-[110rem] mx-auto">
-      <div className="text-center mb-8">
+      <div className="mb-8 hidden text-center md:block">
         <div className="inline-flex items-center justify-center w-16 h-16 bg-primary rounded-2xl mb-4" style={{ boxShadow: 'var(--shadow-glow)' }}>
           <Search className="h-8 w-8 text-primary-foreground" />
         </div>
@@ -185,7 +185,7 @@ export function SearchPage() {
       </div>
 
       {/* Search Input */}
-      <div className="glass rounded-2xl shadow-xl p-6 md:p-8 mb-8">
+      <div className="glass rounded-xl shadow p-3 mb-4 md:rounded-2xl md:shadow-xl md:p-8 md:mb-8">
         <div className="relative flex items-center space-x-2">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-muted-foreground" />
@@ -194,8 +194,8 @@ export function SearchPage() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Entrez l'identifiant, nom du produit ou marque... (min. 3 caractères)"
-              className="w-full pl-12 pr-4 py-4 text-lg border-2 border-input rounded-xl focus:ring-4 focus:ring-ring/30 focus:border-ring transition-all duration-200 bg-background text-foreground placeholder-muted-foreground shadow-inner"
+              placeholder={isMobile ? 'Nom, code-barres, marque…' : "Entrez l'identifiant, nom du produit ou marque... (min. 3 caractères)"}
+              className="w-full pl-10 pr-10 py-2.5 text-base md:pl-12 md:py-4 md:text-lg border-2 border-input rounded-xl focus:ring-4 focus:ring-ring/30 focus:border-ring transition-all duration-200 bg-background text-foreground placeholder-muted-foreground shadow-inner"
             />
             {query && (
               <button onClick={handleClearSearch} className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground hover:text-foreground p-1 hover:bg-accent rounded-full transition-colors">
@@ -204,18 +204,11 @@ export function SearchPage() {
             )}
           </div>
           {isMobile && (
-            <button onClick={() => setShowScanner(true)} className="flex items-center justify-center w-14 h-14 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl transition-all duration-200 shadow-lg" title="Scanner code-barres">
-              <ScanLine className="h-7 w-7" />
+            <button onClick={() => setShowScanner(true)} className="flex items-center justify-center w-12 h-12 shrink-0 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl transition-all duration-200 shadow-lg" title="Scanner code-barres" aria-label="Scanner un code-barres">
+              <ScanLine className="h-6 w-6" />
             </button>
           )}
         </div>
-
-        {isMobile && (
-          <div className="mt-4 flex items-center justify-center space-x-2 text-sm text-muted-foreground bg-accent/50 rounded-lg py-2 px-4">
-            <ScanLine className="h-4 w-4" />
-            <span className="font-medium">Appuyez sur l'icône pour scanner un code-barres</span>
-          </div>
-        )}
 
         {query.length > 0 && query.length < 3 && !selectedBrand && !selectedStockLocation && (
           <div className="mt-3 text-sm text-amber-600 bg-amber-500/10 rounded-lg py-2 px-4 border border-amber-500/20">
@@ -224,12 +217,12 @@ export function SearchPage() {
         )}
 
         {/* Filters */}
-        <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="mt-3 grid grid-cols-2 gap-2 md:mt-6 md:gap-6">
           <div>
-            <label className="block text-sm font-semibold text-foreground mb-3">Filtrer par Marque</label>
+            <label className="block text-sm font-semibold text-foreground mb-3 max-md:sr-only">Filtrer par Marque</label>
             <div className="relative">
               <select value={selectedBrand} onChange={(e) => setSelectedBrand(e.target.value)}
-                className="w-full px-4 py-3 border-2 border-input rounded-xl focus:ring-4 focus:ring-ring/30 focus:border-ring transition-all bg-background text-foreground shadow-sm">
+                className="w-full px-2 py-2 md:px-4 md:py-3 border-2 border-input rounded-lg md:rounded-xl focus:ring-4 focus:ring-ring/30 focus:border-ring transition-all bg-background text-foreground shadow-sm">
                 <option value="">Toutes les marques</option>
                 {uniqueBrands.map((brand) => <option key={brand} value={brand}>{getDisplayName('brand', brand)}</option>)}
               </select>
@@ -241,10 +234,10 @@ export function SearchPage() {
             </div>
           </div>
           <div>
-            <label className="block text-sm font-semibold text-foreground mb-3">Filtrer par Emplacement</label>
+            <label className="block text-sm font-semibold text-foreground mb-3 max-md:sr-only">Filtrer par Emplacement</label>
             <div className="relative">
               <select value={selectedStockLocation} onChange={(e) => setSelectedStockLocation(e.target.value)}
-                className="w-full px-4 py-3 border-2 border-input rounded-xl focus:ring-4 focus:ring-ring/30 focus:border-ring transition-all bg-background text-foreground shadow-sm">
+                className="w-full px-2 py-2 md:px-4 md:py-3 border-2 border-input rounded-lg md:rounded-xl focus:ring-4 focus:ring-ring/30 focus:border-ring transition-all bg-background text-foreground shadow-sm">
                 <option value="">Tous les emplacements</option>
                 {uniqueStockLocations.map((location) => (
                   <option key={location} value={location}>{location.replace(/_/g, ' ').charAt(0).toUpperCase() + location.replace(/_/g, ' ').slice(1)}</option>
@@ -284,9 +277,9 @@ export function SearchPage() {
 
       {/* Sorting */}
       {filteredResults.length > 0 && (
-        <div className="glass rounded-xl shadow-lg p-4 mb-6">
+        <div className="glass rounded-xl shadow p-3 mb-4 md:shadow-lg md:p-4 md:mb-6">
           <div className="flex items-center justify-between flex-wrap gap-4">
-            <div className="flex items-center space-x-2">
+            <div className="hidden items-center space-x-2 md:flex">
               <Filter className="h-4 w-4 text-muted-foreground" />
               <span className="text-sm font-medium text-foreground">Trier par:</span>
             </div>
@@ -359,8 +352,8 @@ export function SearchPage() {
                 <div key={product.barcode} className="glass rounded-lg px-3 py-2.5 shadow hover:shadow-md transition-all duration-200 group">
                   <div className="flex items-center justify-between gap-3">
                     <Link to={`/product/${encodeURIComponent(product.barcode)}`} className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-semibold text-foreground text-sm truncate">{product.name}</h3>
+                      <div className="flex items-center gap-2 max-md:flex-wrap max-md:gap-y-1">
+                        <h3 className="font-semibold text-foreground text-sm max-md:w-full md:truncate">{product.name}</h3>
                         {(productSheetCounts[product.barcode] || 0) > 0 && (
                           <Link to={`/product/${encodeURIComponent(product.barcode)}`} onClick={(e) => e.stopPropagation()} title={`${productSheetCounts[product.barcode]} fiche(s) technique(s)`} className="shrink-0 text-primary hover:text-primary/80 transition-colors">
                             <Paperclip className="h-3.5 w-3.5" />
@@ -388,7 +381,7 @@ export function SearchPage() {
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 [&>span]:whitespace-nowrap text-xs text-muted-foreground mt-0.5">
                         <span>#{product.barcode}</span>
                         <span className="font-semibold text-emerald-500">{displayPrice.toFixed(2)} Dh</span>
                         <span>Stock: {totalStock}</span>
@@ -414,17 +407,18 @@ export function SearchPage() {
                             value={qtyMap[product.barcode] ?? 1}
                             onChange={e => setQtyMap(m => ({ ...m, [product.barcode]: Math.max(1, parseInt(e.target.value) || 1) }))}
                             onClick={e => e.preventDefault()}
-                            className="w-12 h-7 text-xs text-center border border-border rounded bg-background px-1"
+                            className="w-12 h-7 touch:h-10 text-xs text-center border border-border rounded bg-background px-1"
                           />
                           <button onClick={(e) => handleAddToCart(product, e)}
-                            className={`p-1.5 rounded-lg transition-all duration-200 ${
+                            aria-label={`Ajouter ${product.name} au devis`}
+                            className={`p-1.5 touch:p-3 rounded-lg transition-all duration-200 ${
                               isAdded ? 'bg-emerald-600 text-white' : 'bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm'
                             }`}>
                             {isAdded ? <span className="text-xs px-0.5">✓</span> : <Plus className="h-4 w-4" />}
                           </button>
                         </>
                       )}
-                      <Link to={`/product/${encodeURIComponent(product.barcode)}`} className="p-1.5 text-muted-foreground hover:text-primary transition-colors">
+                      <Link to={`/product/${encodeURIComponent(product.barcode)}`} aria-label={`Ouvrir ${product.name}`} className="p-1.5 text-muted-foreground hover:text-primary transition-colors max-md:hidden">
                         <ArrowRight className="h-3.5 w-3.5" />
                       </Link>
                     </div>
