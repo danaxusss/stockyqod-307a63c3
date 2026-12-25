@@ -1,0 +1,19 @@
+{
+  "name": "stocky-leads-reader",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Reads the sales mailboxes over IMAP and hands new emails to Stocky's \"leads\" function.",
+  "type": "module",
+  "main": "reader.js",
+  "scripts": {
+    "start": "node reader.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "imapflow": "^2.15.2",
+    "mailparser": "^3.15.12"
+  }
+}

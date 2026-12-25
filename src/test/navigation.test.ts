@@ -35,6 +35,12 @@ describe('menu by role', () => {
     expect(links({ isManager: true, isStock: true })).toContain('/inventaire/niveaux');
   });
 
+  it('shows the leads to the super admin alone', () => {
+    const everyoneElse = { canCreateQuote: true, isAdmin: true, isFacturation: true, isCompta: true, isManager: true, isStock: true, isPaie: true, isTasks: true, tasksRole: 'super_admin' };
+    expect(ids(everyoneElse)).not.toContain('leads');
+    expect(links({ isSuperAdmin: true })).toContain('/leads');
+  });
+
   it('gives field staff their own tasks and nothing else', () => {
     const flags = { isTasks: true, isTasksOnly: true, tasksRole: 'technician' };
     expect(ids(flags)).toEqual(['taches']);
@@ -44,7 +50,7 @@ describe('menu by role', () => {
 
   it('gives the super admin every module and the system tools', () => {
     const flags = { isSuperAdmin: true, isAdmin: true, isStock: true, isPaie: true, isTasks: true, tasksRole: 'super_admin' };
-    expect(ids(flags)).toEqual(['ventes', 'documents', 'stock', 'comptabilite', 'paie', 'taches', 'marketing', 'admin']);
+    expect(ids(flags)).toEqual(['ventes', 'leads', 'documents', 'stock', 'comptabilite', 'paie', 'taches', 'marketing', 'admin']);
     expect(links(flags)).toEqual(expect.arrayContaining(['/admin/tools', '/admin/users', '/tasks/dashboard']));
   });
 });

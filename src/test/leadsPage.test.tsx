@@ -1,0 +1,110 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import LeadsPage from '../pages/leads/LeadsPage';
+import { ToastProvider } from '../context/ToastContext';
+import { LeadsService, type Lead, type LeadsData } from '../utils/leadsService';
+
+const user = vi.hoisted(() => ({ superAdmin: true }));
+vi.mock('../hooks/useAccess', () => ({ useAccess: () => ({ access: user }) }));
+vi.mock('../utils/leadsService', () => ({
+  encryptPassword: vi.fn(async (password: string) => `chiffré(${password.length})`),
+  LeadsService: {
+    load: vi.fn(), get: vi.fn(), update: vi.fn(), addMessage: vi.fn(), deleteMessage: vi.fn(), ignore: vi.fn(), rescue: vi.fn(), convert: vi.fn(),
+    searchProducts: vi.fn(), rewrite: vi.fn(), tryEmail: vi.fn(), detectProvider: vi.fn(), saveMailbox: vi.fn(), deleteMailbox: vi.fn(), saveSettings: vi.fn(), resetReader: vi.fn(),
+  },
+}));
+const service = vi.mocked(LeadsService);
+
+const LEAD: Lead = {
+  id: 'l1', lead_number: 'L-1001', box: 'leads', status: 'nouveau', lost_reason: null, hot: true, confidence: 93, reason: '', name: 'Salma Berrada', phone: '0612345678', email: '',
+  city: 'Casablanca', language: 'fr', site: 'restonet.ma', other_sites: [], company_id: 'c1', need: 'Une machine à café et des tables', missing: [],
+  items: [{ barcode: 'MC-2G', label: 'machine à café', quantity: 1 }, { barcode: null, label: 'tables inox', quantity: 3 }], discount: 0, subject: 'Devis',
+  received_at: '2026-12-01T10:00:00Z', last_inbound_at: '2026-12-01T10:00:00Z', last_outbound_at: null, assigned_user_id: null, snoozed_until: null, quote_id: null, quote_number: null,
+};
+const MACHINE = { barcode: 'MC-2G', name: 'Machine à café 2 groupes', brand: '', image: null, price: 28500, buyprice: 21400, stock: 3 };
+const TABLE = { barcode: 'T1', name: 'Table inox 180 cm', brand: '', image: null, price: 100, buyprice: 50, stock: 0 };
+const DATA: LeadsData = {
+  leads: [LEAD], ignored: [], mailboxes: [], settings: { response_hours: 2, followup_days: 2, reader_public_key: 'PUB', reader_seen_at: new Date().toISOString() },
+  agents: [], companies: [{ id: 'c1', name: 'Restonet' }], products: { 'MC-2G': MACHINE }, quote_totals: {},
+};
+const detail = (values: Partial<Lead> = {}) => ({ lead: { ...LEAD, ...values, body: 'Texte <b>brut</b>' }, messages: [], products: { 'MC-2G': MACHINE } });
+
+function open(path: string, values: Record<string, unknown> = {}) {
+  service.load.mockResolvedValue({ ...DATA, ...values });
+  service.get.mockResolvedValue(detail());
+  render(<ToastProvider><MemoryRouter initialEntries={[path]}><Routes><Route path="/leads/:view?" element={<LeadsPage />} /></Routes></MemoryRouter></ToastProvider>);
+}
+afterEach(() => { vi.clearAllMocks(); vi.unstubAllGlobals(); user.superAdmin = true; });
+
+describe('Leads', () => {
+  it('shows nothing to anyone but the super admin, and asks the server nothing', () => {
+    user.superAdmin = false;
+    open('/leads');
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(service.load).not.toHaveBeenCalled();
+  });
+
+  it('shows who waits today', async () => {
+    open('/leads');
+    expect(await screen.findByText('1 client attend une réponse')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Répondre : Salma Berrada' })).toHaveAttribute('href', '/leads/liste?lead=l1');
+  });
+
+  it('makes the quote only once every line has a catalogue product', async () => {
+    open('/leads/liste?lead=l1');
+    const create = await screen.findByRole('button', { name: 'Créer le devis' });
+    expect(create).toBeDisabled();
+    service.searchProducts.mockResolvedValue([TABLE]);
+    fireEvent.click(screen.getByRole('button', { name: 'Chercher' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Table inox 180 cm/ }));
+    expect(create).toBeEnabled();
+    const items = [LEAD.items[0], { barcode: 'T1', label: 'tables inox', quantity: 3 }];
+    service.update.mockResolvedValue(detail({ items }));
+    service.convert.mockResolvedValue({ ...detail({ items, quote_id: 'q1', quote_number: 'QT-1' }), quote: { quote_id: 'q1', quote_number: 'QT-1' } });
+    fireEvent.click(create);
+    expect(await screen.findByRole('link', { name: 'Ouvrir le devis' })).toHaveAttribute('href', '/quote-cart/q1');
+    expect(service.update).toHaveBeenCalledWith('l1', { items, discount: 0 });
+    expect(service.convert).toHaveBeenCalledWith('l1', 'c1');
+  });
+
+  it('opens WhatsApp with the message and notes it', async () => {
+    const opened = vi.fn();
+    vi.stubGlobal('open', opened);
+    open('/leads/liste?lead=l1');
+    fireEvent.click(await screen.findByRole('tab', { name: 'Messages' }));
+    service.addMessage.mockResolvedValue(detail({ status: 'discussion' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir dans WhatsApp' }));
+    expect(opened.mock.calls[0][0]).toContain('phone=212612345678');
+    await waitFor(() => expect(service.addMessage).toHaveBeenCalledWith('l1', expect.objectContaining({ channel: 'whatsapp', direction: 'out' })));
+  });
+
+  it('shows the email as plain text', async () => {
+    open('/leads/liste?lead=l1');
+    expect(await screen.findByText('Texte <b>brut</b>')).toBeInTheDocument();
+  });
+
+  it('says which mailbox to repair, and how', async () => {
+    const mailbox = { id: 'm1', email: 'contact@restonet.ma', provider: 'titan', imap_host: 'imap.titan.email', username: 'contact@restonet.ma', site: 'restonet.ma', company_id: null, enabled: true, scan_days: 0, last_checked_at: null, last_error: null,
+      health: { storage: { used: 99, limit: 100 }, issues: [{ code: 'storage', level: 'error', text: 'Boîte pleine (99 %).', fix: 'Videz la corbeille.' }] } };
+    open('/leads', { mailboxes: [mailbox] });
+    fireEvent.click(await screen.findByRole('link', { name: /contact@restonet.ma : Boîte pleine/ }));
+    expect(await screen.findByText('À réparer')).toBeInTheDocument();
+    expect(screen.getByText('Videz la corbeille.', { exact: false })).toBeInTheDocument();
+  });
+
+  it('never sends a mailbox password as typed', async () => {
+    open('/leads/reglages');
+    fireEvent.click(await screen.findByRole('button', { name: 'Relier une boîte' }));
+    fireEvent.change(screen.getByLabelText('Adresse email'), { target: { value: 'ventes@gmail.com' } });
+    fireEvent.blur(screen.getByLabelText('Adresse email'));
+    await waitFor(() => expect(screen.getByLabelText('Fournisseur')).toHaveValue('gmail'));
+    fireEvent.change(screen.getByLabelText('Site ou activité'), { target: { value: 'restonet.ma' } });
+    fireEvent.change(screen.getByLabelText('Mot de passe'), { target: { value: 'abcd efgh ijkl mnop' } });
+    service.saveMailbox.mockResolvedValue({ ok: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Relier' }));
+    await waitFor(() => expect(service.saveMailbox).toHaveBeenCalled());
+    expect(service.saveMailbox.mock.calls[0][0].secret).toBe('chiffré(16)');
+    expect(JSON.stringify(service.saveMailbox.mock.calls)).not.toContain('abcd');
+  });
+});

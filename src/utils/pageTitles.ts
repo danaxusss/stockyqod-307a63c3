@@ -17,6 +17,10 @@ const TITLES: [string, string][] = [
   ['/quotes-history', 'Historique des devis'],
   ['/kiosk-admin', 'Demandes kiosque'],
   ['/demandes-en-ligne', 'Demandes en ligne'],
+  ['/leads', 'Leads du jour'],
+  ['/leads/liste', 'Tous les leads'],
+  ['/leads/resultats', 'Résultats des leads'],
+  ['/leads/reglages', 'Réglages des leads'],
   ['/compta/bons-commande', 'Bons de commande'],
   ['/compta/bons-commande/', 'Bon de commande'],
   ['/compta/bls', 'Bons de livraison'],
@@ -111,7 +115,7 @@ export function documentTitle(pathname: string): string {
 // Pages with nothing to add to a quote: the floating quote cart would only
 // cover their content there.
 // The quote editor is the cart itself.
-const CART_HIDDEN_PREFIXES = ['/quote-cart', '/compta', '/inventaire', '/tasks', '/paie', '/comptabilite', '/whatsapp', '/admin', '/companies', '/tools'];
+const CART_HIDDEN_PREFIXES = ['/quote-cart', '/compta', '/inventaire', '/tasks', '/paie', '/comptabilite', '/whatsapp', '/leads', '/admin', '/companies', '/tools'];
 export const cartHiddenOn = (pathname: string) =>
   CART_HIDDEN_PREFIXES.some(prefix => pathname === prefix || pathname.startsWith(prefix + '/'));
 

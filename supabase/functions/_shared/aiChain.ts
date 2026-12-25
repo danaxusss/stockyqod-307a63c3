@@ -154,6 +154,22 @@ export async function transcribe(
   return out.text.trim();
 }
 
+/** A whole answer at once, for work done in the background (sorting an email). */
+export async function complete(
+  apiKey: string, model: string, messages: unknown[], maxTokens: number,
+  signal: AbortSignal, extra: Record<string, unknown> = {},
+): Promise<string> {
+  const r = await send(apiKey, "/chat/completions", { model, messages, max_tokens: maxTokens, ...extra }, signal);
+  const raw = await r.text();
+  if (!r.ok) throw errorOf(r.status, raw);
+  let out: any;
+  try { out = JSON.parse(raw); } catch { throw new AttemptError("other", "réponse illisible"); }
+  if (out?.error) throw errorOf(Number(out.error.code) || 500, raw);
+  const content = out?.choices?.[0]?.message?.content;
+  if (typeof content !== "string" || !content.trim()) throw new AttemptError("other", "réponse vide");
+  return content.trim();
+}
+
 /**
  * A streamed answer, returned only once its first words (or tool calls) have arrived: a model
  * can accept the request (HTTP 200) and then fail or say nothing, and that
