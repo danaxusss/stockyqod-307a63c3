@@ -1,6 +1,6 @@
 import { ChevronDown, ExternalLink, Trash2 } from 'lucide-react';
 import type { KioskCustomItem, KioskPlanDetails, KioskRequestItem } from '../../utils/kioskService';
-import { ZONE_LABELS, customSize, planByZone } from '../../utils/configurator';
+import { ZONE_LABELS, customSize, planByZone, rangePrice } from '../../utils/configurator';
 
 const money = (value: number) => new Intl.NumberFormat('fr-MA', {
   minimumFractionDigits: 2, maximumFractionDigits: 2,
@@ -39,17 +39,18 @@ export function KioskRequestPlan({ plan, items, custom }: { plan: KioskPlanDetai
   );
 }
 
-/** Products the client added that aren't in the catalogue, to price before the quote. */
+/** Products to price before the quote: added by the client, or furniture chosen by range. */
 export function KioskCustomItems({ items, onChange }: { items: KioskCustomItem[]; onChange: (items: KioskCustomItem[]) => void }) {
   const patch = (index: number, values: Partial<KioskCustomItem>) => onChange(items.map((item, i) => i === index ? { ...item, ...values } : item));
   return (
     <div className="space-y-3">
-      <p className="text-sm font-semibold">Hors catalogue, ajoutés par le client</p>
+      <p className="text-sm font-semibold">Hors catalogue, à vérifier et à chiffrer</p>
       {items.map((item, index) => (
         <div key={item.id || index} className={`grid items-center gap-3 rounded-xl border p-3 md:grid-cols-[minmax(0,1fr)_90px_130px_40px] ${item.unit_price === null ? 'border-amber-300 bg-amber-50/60' : ''}`}>
           <div className="min-w-0">
             <input value={item.name} maxLength={120} onChange={e => patch(index, { name: e.target.value })} aria-label="Nom du produit" className="field" />
             <div className="mt-1 text-xs text-muted-foreground">{[customSize(item), item.floor_name, item.zone ? ZONE_LABELS[item.zone] : ''].filter(Boolean).join(' · ')}</div>
+            {rangePrice(item.name) && <div className="mt-0.5 text-xs font-medium text-amber-800">Prix habituel de cette gamme : {rangePrice(item.name)}</div>}
           </div>
           <label className="block text-[11px] font-medium text-muted-foreground">Qté<input type="number" min={1} max={999} value={item.quantity} onChange={e => patch(index, { quantity: Math.max(1, Math.min(999, Math.floor(Number(e.target.value)) || 1)) })} className="field mt-1.5" /></label>
           <label className="block text-[11px] font-medium text-muted-foreground">Prix unitaire (DH)<input type="number" min={0} step="0.01" placeholder="À chiffrer" value={item.unit_price ?? ''} onChange={e => patch(index, { unit_price: e.target.value === '' ? null : Math.max(0, Number(e.target.value) || 0) })} className="field mt-1.5" /></label>

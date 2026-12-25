@@ -82,3 +82,26 @@ export function planByZone(plan: KioskPlanDetails, items: KioskRequestItem[], cu
 
 export const customSize = (item: Pick<KioskCustomItem, 'width_cm' | 'depth_cm' | 'height_cm'>) =>
   item.width_cm && item.depth_cm && item.height_cm ? `${item.width_cm} × ${item.depth_cm} × ${item.height_cm} cm` : '';
+
+/**
+ * Sale prices in Stocky for the configurator's furniture ranges, in DH: up to
+ * the first figure is economical, from the second is luxury. Read on 2026-12-25.
+ * A dining table is priced as its top plus its base.
+ */
+const RANGE_LIMITS: [RegExp, number, number][] = [
+  [/^Chaise,/, 550, 1000],
+  [/^Tabouret de bar,/, 900, 1100],
+  [/^Table (ronde Ø (6|7|8)\d|(6|7|8)\d × (6|7|8)\d),/, 950, 1500],
+  [/^Table 1[1-4]\d × (6|7|8)\d,/, 1500, 2200],
+];
+
+/** Usual price of "Chaise, milieu de gamme" and the like; '' when Stocky has nothing to compare with. */
+export function rangePrice(name: string): string {
+  const limits = RANGE_LIMITS.find(([pattern]) => pattern.test(name));
+  const range = /, (économique|milieu de gamme|luxe)$/.exec(name)?.[1];
+  if (!limits || !range) return '';
+  const [, low, high] = limits;
+  const amount = (value: number) => value.toLocaleString('fr-FR').replace(/\s/g, ' ');
+  if (range === 'économique') return `jusqu'à ${amount(low)} DH`;
+  return range === 'luxe' ? `à partir de ${amount(high)} DH` : `de ${amount(low)} à ${amount(high)} DH`;
+}
