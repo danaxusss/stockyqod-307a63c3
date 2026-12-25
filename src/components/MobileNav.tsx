@@ -1,13 +1,14 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Home, ShoppingBag, FileText, Receipt, ListTodo, Menu, ChevronLeft, Search, type LucideIcon } from 'lucide-react';
+import { Home, ShoppingBag, FileText, Receipt, ListTodo, Menu, ChevronLeft, Search, Bot, type LucideIcon } from 'lucide-react';
 import { useAccess } from '../hooks/useAccess';
 import { useHomeData } from '../hooks/useHomeData';
 import { pageTitle } from '../utils/pageTitles';
 import { openSearch } from '../utils/searchEvents';
+import { openAssistant } from '../utils/assistantEvents';
 
 interface Tab { to: string; label: string; icon: LucideIcon; match: string[]; badge?: number; }
 
-/** Phone header: page name, a back arrow on detail pages, and search. */
+/** Phone header: page name, a back arrow on detail pages, the assistant and search. */
 export function MobileHeader() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -26,6 +27,9 @@ export function MobileHeader() {
         </button>
       )}
       <h1 className={`min-w-0 flex-1 truncate text-lg font-bold text-foreground ${isMenuPage ? 'pl-2' : ''}`}>{title}</h1>
+      <button onClick={openAssistant} className="flex h-11 w-11 items-center justify-center rounded-full text-primary hover:bg-secondary" aria-label="Assistant IA">
+        <Bot className="h-5 w-5" aria-hidden="true" />
+      </button>
       {!access.tasksOnly && (
         <button onClick={openSearch} className="flex h-11 w-11 items-center justify-center rounded-full text-foreground hover:bg-secondary" aria-label="Rechercher">
           <Search className="h-5 w-5" aria-hidden="true" />

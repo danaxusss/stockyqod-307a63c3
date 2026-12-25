@@ -118,9 +118,9 @@ export function Sidebar({ mobileOpen = false, onMobileClose, onRequestOpen, onOp
   const isTabletUp = useMediaQuery('(min-width: 768px)');
   const isTabletRail = isTabletUp && !isWide;
   const isTouch = useIsTouch();
-  // The assistant panel opens from 768 px; its floating tab is only shown on
-  // wide mouse-driven screens, so elsewhere it is offered here.
-  const assistantInMenu = !!onOpenAssistant && isTabletUp && (!isWide || isTouch);
+  // The assistant's floating tab is only shown on wide mouse-driven screens,
+  // so elsewhere it is offered here (and in the phone header).
+  const assistantInMenu = !!onOpenAssistant && (!isWide || isTouch);
   const showExpanded = mobileOpen || (isWide && !collapsed);
   // A tablet has no hover tooltips: the rail names each icon.
   const railLabels = isTabletRail && !mobileOpen;

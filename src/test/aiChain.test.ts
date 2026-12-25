@@ -1,29 +1,34 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { audioModelChain, chatModelChain, isFree, type LiveModel } from '../../supabase/functions/_shared/freeModels';
-import { chainErrorMessage, classify, complete, dailyBudget, openStream, paidAllowed, runChain } from '../../supabase/functions/_shared/aiChain';
+import { chatModelChain, isFree, speechModelChain, type LiveModel } from '../../supabase/functions/_shared/freeModels';
+import { chainErrorMessage, classify, dailyBudget, openStream, paidAllowed, runChain, transcribe } from '../../supabase/functions/_shared/aiChain';
 import { AI_MODEL_PRESETS, DEFAULT_AI_MODEL, normalizeAiModel } from '../utils/aiModels';
 
-const m = (id: string, input = ['text'], output = ['text']): LiveModel => ({ id, input, output });
+const m = (id: string, tools?: boolean, output = ['text']): LiveModel => ({ id, output, tools });
 const LIVE = [
-  m('google/lyria-4', ['text', 'audio'], ['text', 'audio']),
-  m('google/gemini-3.1-flash-lite', ['text', 'audio']),
+  m('google/lyria-4', undefined, ['text', 'audio']),
+  m('google/gemini-3.1-flash-lite', true),
   m('particle-ai/particle-1:free'),
   m('new/model:free'),
   m('scaledown/toolcall:free'),
-  m('nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', ['text', 'audio']),
-  m('openai/gpt-6.3-astra', ['text', 'audio']),
+  m('no/tools:free', false),
+  m('openai/gpt-6.3-astra'),
 ];
 
 describe('which models are tried', () => {
   it('never treats a per-request model as free', () => {
     expect(isFree('google/lyria-4')).toBe(false);
-    expect(audioModelChain(LIVE)).not.toContain('google/lyria-4');
     expect(chatModelChain(LIVE)).not.toContain('google/lyria-4');
   });
 
-  it('hears voice notes with the low-cost model, then the only free one, twice', () => {
-    const free = 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free';
-    expect(audioModelChain(LIVE)).toEqual(['google/gemini-3.1-flash-lite', free, free]);
+  it('hears voice notes with transcription models, the free one last', () => {
+    expect(speechModelChain()[0]).toBe('google/gemini-3.5-transcribe');
+    expect(speechModelChain().filter(isFree)).toEqual([speechModelChain().at(-1)]);
+    expect(speechModelChain('my/model, google/gemini-3.5-transcribe').slice(0, 2)).toEqual(['my/model', 'google/gemini-3.5-transcribe']);
+  });
+
+  it('leaves out models that cannot use tools', () => {
+    expect(chatModelChain(LIVE)).not.toContain('no/tools:free');
+    expect(chatModelChain(LIVE, 'no/tools:free')).not.toContain('no/tools:free');
   });
 
   it('chats with the low-cost model, then live free ones', () => {
@@ -40,7 +45,6 @@ describe('which models are tried', () => {
 
   it('still has models to try when the list cannot be read', () => {
     expect(chatModelChain(null).length).toBeGreaterThan(4);
-    expect(audioModelChain(null).some(isFree)).toBe(true);
   });
 });
 
@@ -74,7 +78,7 @@ describe('moving to the next model', () => {
   const PAID = 'google/gemini-3.1-flash-lite', PAID2 = 'google/gemini-3.5-flash-lite';
   const F1 = 'a/one:free', F2 = 'b/two:free';
   const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-  const answer = (t: string) => reply({ choices: [{ message: { content: t } }] });
+  const answer = (t: string) => reply({ text: t });
   const sse = (...events: unknown[]) =>
     new Response([': OPENROUTER PROCESSING\n\n', ...events.map(e => `data: ${JSON.stringify(e)}\n\n`), 'data: [DONE]\n\n'].join(''));
   const delta = (content: string) => ({ choices: [{ delta: { content } }] });
@@ -89,7 +93,7 @@ describe('moving to the next model', () => {
     }));
   };
   const ask = (models: string[], paidOk = true) =>
-    runChain(models, paidOk, (model, signal) => complete('k', model, [], 100, signal));
+    runChain(models, paidOk, (model, signal) => transcribe('k', model, 'QUJD', 'webm', signal));
   const stream = async (models: string[]) => {
     const r = await runChain(models, true, (model, signal, started) => openStream('k', model, [], 100, signal, started));
     return 'error' in r ? r : { model: r.model, text: await new Response(r.value).text() };
@@ -111,7 +115,7 @@ describe('moving to the next model', () => {
   });
 
   it('only sends paid requests to hosts that keep nothing', async () => {
-    serve({ [PAID]: () => answer(''), [F1]: () => answer('ok') });
+    serve({ [PAID]: () => reply({}, 503), [F1]: () => answer('ok') });
     await ask([PAID, F1]);
     expect(bodies[0].provider).toEqual({ data_collection: 'deny' });
     expect(bodies[1].provider).toBeUndefined();
@@ -120,6 +124,18 @@ describe('moving to the next model', () => {
   it('reads an error sent with HTTP 200', async () => {
     serve({ [PAID]: () => reply({ error: { code: 402, message: 'x' } }), [F1]: () => answer('ok') });
     expect(await ask([PAID, PAID2, F1])).toEqual({ value: 'ok', model: F1 });
+  });
+
+  it('takes silence for an answer, and names no language', async () => {
+    serve({ [PAID]: () => answer(' ') });
+    expect(await ask([PAID, F1])).toEqual({ value: '', model: PAID });
+    expect(bodies[0]).not.toHaveProperty('language');
+    expect(bodies[0].input_audio).toEqual({ data: 'QUJD', format: 'webm' });
+  });
+
+  it('accepts a stream that starts with a tool call', async () => {
+    serve({ [PAID]: () => sse({ choices: [{ delta: { tool_calls: [{ index: 0, id: 'a', function: { name: 'my_work', arguments: '{}' } }] } }] }) });
+    expect(await stream([PAID, F1])).toMatchObject({ model: PAID });
   });
 
   it('stops at a refused key and explains it', async () => {
