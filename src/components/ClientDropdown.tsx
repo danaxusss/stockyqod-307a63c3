@@ -101,7 +101,7 @@ export function ClientDropdown({ value, onChange, placeholder = 'Rechercher un c
           key={client.id}
           type="button"
           onMouseDown={() => handleSelect(client)}
-          className="w-full text-left px-3 py-2 hover:bg-accent transition-colors"
+          className="w-full text-left px-3 py-2 hover:bg-secondary transition-colors"
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2">
@@ -129,7 +129,7 @@ export function ClientDropdown({ value, onChange, placeholder = 'Rechercher un c
             if (debounceRef.current) clearTimeout(debounceRef.current);
             onCreateNew(q);
           }}
-          className="w-full text-left px-3 py-2 hover:bg-accent transition-colors flex items-center space-x-2 text-primary"
+          className="w-full text-left px-3 py-2 hover:bg-secondary transition-colors flex items-center space-x-2 text-primary"
         >
           <Plus className="h-3.5 w-3.5" />
           <span className="text-sm">Aucun résultat — Créer « {query} »</span>
@@ -146,7 +146,7 @@ export function ClientDropdown({ value, onChange, placeholder = 'Rechercher un c
             if (debounceRef.current) clearTimeout(debounceRef.current);
             onCreateNew(q);
           }}
-          className="w-full text-left px-3 py-2 hover:bg-accent transition-colors border-t border-border flex items-center space-x-2 text-primary"
+          className="w-full text-left px-3 py-2 hover:bg-secondary transition-colors border-t border-border flex items-center space-x-2 text-primary"
         >
           <Plus className="h-3.5 w-3.5" />
           <span className="text-sm">Nouveau client...</span>
