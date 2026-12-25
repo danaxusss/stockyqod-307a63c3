@@ -248,10 +248,10 @@ function ImageFinder() {
     <div className="mx-auto max-w-[110rem]">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <Link to="/photos" className="rounded-lg border border-border p-2 text-muted-foreground hover:bg-accent" aria-label="Retour à la galerie"><ArrowLeft className="h-4 w-4" /></Link>
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10"><ImagePlus className="h-5 w-5 text-primary" /></div>
+          <Link to="/photos" className="hidden rounded-lg border border-border p-2 text-muted-foreground hover:bg-accent md:block" aria-label="Retour à la galerie"><ArrowLeft className="h-4 w-4" /></Link>
+          <div className="hidden h-9 w-9 items-center justify-center rounded-xl bg-primary/10 md:flex"><ImagePlus className="h-5 w-5 text-primary" /></div>
           <div>
-            <h1 className="text-lg font-bold leading-none text-foreground">Trouver des images</h1>
+            <h1 className="sr-only md:not-sr-only md:text-lg md:font-bold md:leading-none md:text-foreground">Trouver des images</h1>
             <p className="mt-0.5 text-xs text-muted-foreground">{missingCount} produit(s) sans image · cliquez une image puis enregistrez, Stocky la lie au produit</p>
           </div>
         </div>
@@ -272,7 +272,7 @@ function ImageFinder() {
       )}
 
       <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
-        <aside className="flex max-h-[calc(100vh-11rem)] flex-col overflow-hidden rounded-xl border border-border bg-card lg:sticky lg:top-4">
+        <aside className="flex max-h-[calc(100dvh-11rem)] flex-col overflow-hidden rounded-xl border border-border bg-card lg:sticky lg:top-4">
           <button onClick={() => setQueueOpen(open => !open)} aria-expanded={queueOpen}
             className="flex items-center justify-between gap-2 px-3 py-2.5 text-left text-sm lg:hidden">
             <span className="font-medium text-foreground">Liste des produits <span className="text-muted-foreground">· {queue.length}</span></span>
@@ -315,7 +315,7 @@ function ImageFinder() {
                 <p className="font-mono text-xs text-muted-foreground">{current.barcode}{currentImage ? ' · a déjà une image' : ''}</p>
               </div>
               <div className="flex items-center gap-1.5">
-                <button onClick={goPrevious} disabled={currentIndex <= 0} className="rounded-lg border border-border p-2 hover:bg-accent disabled:opacity-40" aria-label="Produit précédent"><ChevronLeft className="h-4 w-4" /></button>
+                <button onClick={goPrevious} disabled={currentIndex <= 0} className="rounded-lg border border-border p-2 touch:p-3 hover:bg-accent disabled:opacity-40" aria-label="Produit précédent"><ChevronLeft className="h-4 w-4" /></button>
                 <span className="min-w-16 text-center text-xs text-muted-foreground">{currentIndex >= 0 ? `${currentIndex + 1} / ${queue.length}` : '—'}</span>
                 <button onClick={goNext} disabled={currentIndex >= queue.length - 1} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm hover:bg-accent disabled:opacity-40"><SkipForward className="h-4 w-4" />Passer</button>
               </div>
@@ -331,7 +331,7 @@ function ImageFinder() {
                 <span>Essayer :</span>
                 <button onClick={() => { const text = buildImageQuery(current); setQuery(text); runSearch(text); }} disabled={!!notConfigured} className="rounded-full border border-border px-2 py-0.5 hover:bg-accent disabled:opacity-50">marque + nom</button>
                 {altQuery && <button onClick={() => { setQuery(altQuery); runSearch(altQuery); }} disabled={!!notConfigured} className="rounded-full border border-border px-2 py-0.5 font-mono hover:bg-accent disabled:opacity-50">{altQuery}</button>}
-                <span className="ms-auto inline-flex items-center gap-1"><ClipboardPaste className="h-3.5 w-3.5" />Ctrl+V pour coller une image ou son adresse</span>
+                <span className="ms-auto inline-flex items-center gap-1 touch:hidden"><ClipboardPaste className="h-3.5 w-3.5" />Ctrl+V pour coller une image ou son adresse</span>
               </div>
 
               {searchError && <p className="mt-3 text-sm text-muted-foreground">{searchError}</p>}

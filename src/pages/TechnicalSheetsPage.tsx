@@ -498,14 +498,14 @@ export function TechnicalSheetsPage() {
   return (
     <div className="max-w-[110rem] mx-auto">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4 md:mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
+          <h1 className="sr-only md:not-sr-only md:flex md:items-center md:gap-2 md:text-2xl md:font-bold md:text-foreground">
             <FileText className="h-6 w-6 text-primary" /> Fiches Techniques
           </h1>
           <p className="text-sm text-muted-foreground mt-1">{sheets.length} fiche{sheets.length !== 1 ? 's' : ''} technique{sheets.length !== 1 ? 's' : ''}</p>
         </div>
-        <div className="flex gap-2 flex-wrap justify-end">
+        <div className="flex gap-2 flex-wrap md:justify-end">
           <button onClick={fetchShareLinks} className="flex items-center gap-1.5 px-3 py-2 bg-secondary hover:bg-secondary/80 text-secondary-foreground rounded-lg text-sm transition-colors">
             <Link2 className="h-3.5 w-3.5" /> Liens partagés
           </button>
@@ -543,9 +543,9 @@ export function TechnicalSheetsPage() {
       </div>
 
       {/* Search & Filters */}
-      <div className="glass rounded-xl p-4 mb-6">
-        <div className="flex flex-col md:flex-row gap-3">
-          <div className="relative flex-1">
+      <div className="glass rounded-xl p-3 mb-4 md:p-4 md:mb-6">
+        <div className="grid grid-cols-2 gap-2 md:flex md:gap-3">
+          <div className="relative flex-1 max-md:col-span-2">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Rechercher par titre, fabricant..."
               className="w-full pl-10 pr-4 py-2.5 border border-input rounded-lg bg-background text-foreground text-sm focus:ring-2 focus:ring-ring" />

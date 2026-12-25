@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { FileText, Search, Download, Trash2, ChevronUp, ChevronDown, Plus } from 'lucide-react';
 import { Quote } from '../../types';
 import { SupabaseDocumentsService } from '../../utils/supabaseDocuments';
@@ -8,6 +8,12 @@ import { useAuth } from '../../hooks/useAuth';
 import { getCompanyContext } from '../../utils/supabaseCompanyFilter';
 import { PdfExportService } from '../../utils/pdfExport';
 import { SupabaseCompaniesService } from '../../utils/supabaseCompanies';
+import { PageHeader } from '../../components/PageHeader';
+import { DocumentCard, documentCardList } from '../../components/lists/DocumentCard';
+import { RowMenu } from '../../components/lists/RowMenu';
+import { StatusPill } from '../../components/lists/StatusPill';
+import { useCompactList } from '../../hooks/use-mobile';
+import { formatMoney } from '../../utils/format';
 import { exportToCSV } from '../../utils/csvExport';
 
 type SortKey = 'date' | 'total' | 'remaining';
@@ -22,6 +28,11 @@ function fmt(n: number) {
   return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2 }).format(n);
 }
 
+const clientCodeOf = (doc: Quote) => {
+  const customer = doc.customer as { clientCode?: string; client_code?: string } | undefined;
+  return customer?.clientCode || customer?.client_code || '';
+};
+
 export default function ProformaDirectoryPage() {
   const { isSuperAdmin, isCompta } = useAuth();
   const { showToast } = useToast();
@@ -30,12 +41,15 @@ export default function ProformaDirectoryPage() {
   const [companies, setCompanies] = useState<{ id: string; name: string }[]>([]);
   const [isCreatingNew, setIsCreatingNew] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  // Opened from "Clients (financier)" with ?client=…: show that client's proformas.
+  const [params] = useSearchParams();
+  const [search, setSearch] = useState(() => params.get('client') || '');
   const [filterStatus, setFilterStatus] = useState<'all' | 'encours' | 'solde'>('all');
   const [sortKey, setSortKey] = useState<SortKey>('date');
   const [sortAsc, setSortAsc] = useState(false);
   const [pageSize, setPageSize] = useState(20);
   const [page, setPage] = useState(1);
+  const compactList = useCompactList();
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -146,25 +160,11 @@ export default function ProformaDirectoryPage() {
 
   return (
     <div className="space-y-4">
-      <div className="glass rounded-xl shadow-lg p-4">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center space-x-2.5">
-            <div className="p-2 bg-emerald-600 rounded-lg">
-              <FileText className="h-4 w-4 text-white" />
-            </div>
-            <div>
-              <h1 className="text-lg font-bold text-foreground">Proformas</h1>
-              <p className="text-xs text-muted-foreground">{filtered.length} document{filtered.length !== 1 ? 's' : ''}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handleNewProforma}
-              disabled={isCreatingNew}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50"
-            >
-              <Plus className="h-3.5 w-3.5" /><span>{isCreatingNew ? '...' : 'Nouveau proforma'}</span>
-            </button>
+      <PageHeader
+        title="Proformas"
+        subtitle={`${filtered.length} document${filtered.length !== 1 ? 's' : ''}`}
+        actions={
+          <>
             <button
               onClick={() => {
                 const rows = filtered.map(p => ({
@@ -179,30 +179,37 @@ export default function ProformaDirectoryPage() {
                 }));
                 exportToCSV(rows, `proformas-${new Date().toISOString().slice(0, 10)}`);
               }}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-border rounded-lg hover:bg-accent text-foreground"
+              className="flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold border border-border rounded-lg hover:bg-accent text-foreground"
             >
-              <Download className="h-3.5 w-3.5" /><span>CSV</span>
+              <Download className="h-4 w-4" /><span>CSV</span>
             </button>
-          </div>
-        </div>
-
-        <div className="flex gap-2 flex-wrap">
-          <div className="relative flex-1 min-w-[150px]">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <button
+              onClick={handleNewProforma}
+              disabled={isCreatingNew}
+              className="flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+            >
+              <Plus className="h-4 w-4" /><span>{isCreatingNew ? '...' : 'Nouveau proforma'}</span>
+            </button>
+          </>
+        }
+      >
+        <div className="flex flex-wrap gap-2">
+          <div className="relative min-w-0 flex-1 basis-52">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
-              type="text" value={search} onChange={e => setSearch(e.target.value)}
+              type="text" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }}
               placeholder="N° proforma, client, code..."
-              className="w-full pl-8 pr-3 py-1.5 text-sm border border-input rounded-lg bg-secondary text-foreground"
+              className="w-full rounded-lg border border-input bg-background py-2 pl-9 pr-3 text-sm text-foreground"
             />
           </div>
-          <select value={filterStatus} onChange={e => setFilterStatus(e.target.value as any)}
-            className="px-2.5 py-1.5 text-sm border border-input rounded-lg bg-secondary text-foreground">
+          <select value={filterStatus} onChange={e => { setFilterStatus(e.target.value as typeof filterStatus); setPage(1); }} aria-label="Statut"
+            className="rounded-lg border border-input bg-background px-2.5 py-2 text-sm text-foreground max-sm:w-full">
             <option value="all">Tous statuts</option>
             <option value="encours">En cours</option>
             <option value="solde">Soldés</option>
           </select>
         </div>
-      </div>
+      </PageHeader>
 
       <div className="glass rounded-xl shadow-lg overflow-hidden">
         {isLoading ? (
@@ -213,6 +220,31 @@ export default function ProformaDirectoryPage() {
           <div className="p-8 text-center text-sm text-muted-foreground">Aucun proforma trouvé</div>
         ) : (
           <>
+          {compactList ? (
+            <ul className={documentCardList}>
+              {paginated.map(p => {
+                const remaining = p.totalAmount - (p.paid_amount || 0);
+                return (
+                  <DocumentCard key={p.id} to={`/compta/proformas/${p.id}`}
+                    number={p.quoteNumber}
+                    status={!p.customer?.fullName?.trim() ? <StatusPill tone="neutral">Brouillon vide</StatusPill>
+                      : p.status === 'solde' ? <StatusPill tone="success">Soldé</StatusPill>
+                      : p.status === 'final' ? <StatusPill tone="info">Finalisé</StatusPill>
+                      : <StatusPill tone="warning">En cours</StatusPill>}
+                    title={p.customer?.fullName || '—'}
+                    subtitle={[clientCodeOf(p), p.customer?.phoneNumber].filter(Boolean).join(' · ')}
+                    date={new Date(p.createdAt).toLocaleDateString('fr-FR')}
+                    amount={formatMoney(p.totalAmount)}
+                    note={remaining > 0.005 ? <span className="text-amber-700 dark:text-amber-300">à facturer {formatMoney(remaining)}</span> : undefined}
+                    menu={<RowMenu label={`Actions pour ${p.quoteNumber}`} items={[
+                      { label: 'Télécharger le PDF', icon: <Download className="h-4 w-4" />, onSelect: () => handleExportPdf(p) },
+                      ...(isSuperAdmin ? [{ label: 'Supprimer', icon: <Trash2 className="h-4 w-4" />, onSelect: () => handleDelete(p.id, p.quoteNumber), danger: true, separated: true }] : []),
+                    ]} />}
+                  />
+                );
+              })}
+            </ul>
+          ) : (
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="bg-secondary">
@@ -283,6 +315,7 @@ export default function ProformaDirectoryPage() {
               </tbody>
             </table>
           </div>
+          )}
           <div className="px-4 py-2.5 border-t border-border flex items-center justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground">Afficher</span>

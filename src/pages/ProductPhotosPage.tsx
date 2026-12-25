@@ -340,11 +340,11 @@ export default function ProductPhotosPage() {
       {/* Header */}
       <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-primary/10">
+          <div className="hidden w-9 h-9 rounded-xl md:flex items-center justify-center bg-primary/10">
             <Images className="h-5 w-5 text-primary" />
           </div>
           <div>
-            <h1 className="text-lg font-bold text-foreground leading-none">Galerie Photos</h1>
+            <h1 className="sr-only md:not-sr-only md:text-lg md:font-bold md:text-foreground md:leading-none">Galerie Photos</h1>
             <p className="text-xs text-muted-foreground mt-0.5">
               {filtered.length !== photos.length
                 ? `${filtered.length} / ${photos.length} photos`
@@ -376,7 +376,7 @@ export default function ProductPhotosPage() {
             </>
           )}
           {/* Page size picker */}
-          <div className="flex items-center border border-border rounded-lg overflow-hidden text-xs font-medium">
+          <div className="hidden md:flex items-center border border-border rounded-lg overflow-hidden text-xs font-medium">
             {([50, 100, 200, 500] as const).map(n => (
               <button
                 key={n}
@@ -388,7 +388,7 @@ export default function ProductPhotosPage() {
             ))}
           </div>
           {/* Grid mode toggle */}
-          <div className="flex items-center border border-border rounded-lg overflow-hidden text-xs font-medium">
+          <div className="hidden md:flex items-center border border-border rounded-lg overflow-hidden text-xs font-medium">
             {([6, 9, 12] as const).map(n => (
               <button
                 key={n}
@@ -431,7 +431,7 @@ export default function ProductPhotosPage() {
         </div>
       </div>
 
-      {canEditProducts && <div className="mb-4 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
+      {canEditProducts && <div className="mb-4 hidden rounded-lg border border-primary/20 md:block bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
         Import produit : nommez chaque fichier avec le code-barres du produit, par exemple <span className="font-mono text-foreground">123456789.jpg</span>. Les séparateurs peuvent différer : <span className="font-mono text-foreground">PL1G_130.jpg</span> trouve le produit PL1G/130.
         Maximum {PRODUCT_IMAGE_BATCH_LIMIT} images par lot et 10 Mo par fichier.
         {' '}Plus simple : <Link to="/photos/finder" className="font-medium text-primary hover:underline">Trouver les images manquantes</Link> cherche sur le web et lie l’image au produit sans renommer de fichier.

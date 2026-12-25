@@ -12,6 +12,15 @@ import { onOpenAssistant, openAssistant } from '../utils/assistantEvents';
 
 const AssistantPanel = lazy(() => import('./assistant/AssistantPanel'));
 
+/** A pull starts on the page itself, at its top: not in a dialog or a bar over it, nor in a list that scrolls on its own. */
+function canPullToRefresh(target: EventTarget, main: HTMLElement | null): boolean {
+  if (!main || main.scrollTop > 0 || !(target instanceof Element)) return false;
+  for (let el: Element | null = target; el && el !== main; el = el.parentElement) {
+    if (el.scrollTop > 0 || el.getAttribute('role') === 'dialog' || getComputedStyle(el).position === 'fixed') return false;
+  }
+  return main.contains(target);
+}
+
 interface LayoutProps {
   children: ReactNode;
 }
@@ -24,7 +33,8 @@ export function Layout({ children }: LayoutProps) {
   // Name the browser tab after the page, so tabs and history are readable.
   useEffect(() => { document.title = documentTitle(pathname); }, [pathname]);
 
-  const [startY, setStartY] = useState(0);
+  // Where the finger went down; null when this touch must not pull to refresh.
+  const pullStart = useRef<{ x: number; y: number } | null>(null);
   const [pullDistance, setPullDistance] = useState(0);
   const [isPulling, setIsPulling] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -36,19 +46,28 @@ export function Layout({ children }: LayoutProps) {
 
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
     if (!isUserAuthenticated) return;
-    setStartY(e.touches[0].pageY);
+    pullStart.current = e.touches.length === 1 && canPullToRefresh(e.target, mainRef.current)
+      ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
   }, [isUserAuthenticated]);
 
   const handleTouchMove = useCallback((e: React.TouchEvent) => {
     if (!isUserAuthenticated || !mainRef.current) return;
-    const deltaY = e.touches[0].pageY - startY;
-    if (mainRef.current.scrollTop === 0 && deltaY > 0) {
-      e.preventDefault();
+    const start = pullStart.current;
+    if (!start) return;
+    const deltaY = e.touches[0].clientY - start.y;
+    // Scrolling the page or swiping sideways (tabs, photos) is not a pull.
+    if (mainRef.current.scrollTop > 0 || Math.abs(e.touches[0].clientX - start.x) > Math.abs(deltaY)) {
+      pullStart.current = null;
+      setPullDistance(0);
+      setIsPulling(false);
+      return;
+    }
+    if (deltaY > 0) {
       const distance = Math.min(deltaY * 0.5, MAX_PULL_DISTANCE);
       setPullDistance(distance);
       setIsPulling(distance > 10);
     }
-  }, [isUserAuthenticated, startY]);
+  }, [isUserAuthenticated]);
 
   const handleTouchEnd = useCallback(async () => {
     if (!isUserAuthenticated) return;
@@ -58,7 +77,7 @@ export function Layout({ children }: LayoutProps) {
     }
     setPullDistance(0);
     setIsPulling(false);
-    setStartY(0);
+    pullStart.current = null;
   }, [isUserAuthenticated, isPulling, pullDistance, syncData]);
 
   const [chatOpen, setChatOpen] = useState(false);
@@ -124,18 +143,13 @@ export function Layout({ children }: LayoutProps) {
           tabIndex={-1}
           // Room under the content for the floating quote cart (and, on
           // phones, the bottom bar), so they never cover the last row.
-          className={`flex-1 overflow-y-auto px-4 pt-4 focus:outline-none pb-28 ${cartHiddenOn(pathname) ? 'md:pb-6' : 'md:pb-20'}`}
+          className={`flex-1 overflow-y-auto overscroll-y-contain px-4 pt-4 focus:outline-none pb-28 ${cartHiddenOn(pathname) ? 'md:pb-6' : 'md:pb-20'}`}
           onTouchStart={isUserAuthenticated ? handleTouchStart : undefined}
           onTouchMove={isUserAuthenticated ? handleTouchMove : undefined}
           onTouchEnd={isUserAuthenticated ? handleTouchEnd : undefined}
-          style={{
-            // Only transform while pulling: any transform (even translateY(0))
-            // makes every position:fixed overlay inside the page (dialogs, the
-            // bulk-edit bar…) position against <main> instead of the screen,
-            // shifting it off-screen on phones and under the floating cart.
-            transform: isPulling ? `translateY(${Math.min(pullDistance * 0.3, 30)}px)` : undefined,
-            transition: isPulling ? 'none' : 'transform 0.3s ease-out',
-          }}
+          // Never transform <main> while pulling: a transform makes every
+          // position:fixed element of the page (dialogs, bottom action bars)
+          // position against <main> instead of the screen.
         >
           {children}
         </main>

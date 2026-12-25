@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   FileText, Plus, Loader, Trash2, Save, X, Image as ImageIcon,
-  Link2, Eye, Variable, Send, Dices, Shuffle,
+  Link2, Eye, Pencil, Variable, Send, Dices, Shuffle,
 } from 'lucide-react';
 import { WaCampaignsService, renderMessage, extractVars, type WaTemplate } from '../../utils/supabaseWaCampaigns';
 import { WhatsappService } from '../../utils/supabaseWhatsapp';
@@ -93,12 +93,12 @@ export default function StudioPage() {
   if (loading) return <div className="flex items-center justify-center py-24 text-muted-foreground"><Loader className="h-5 w-5 animate-spin mr-2" />Chargement…</div>;
 
   return (
-    <div className="max-w-[110rem] mx-auto py-6 px-3">
+    <div className="max-w-[110rem] mx-auto md:px-3 md:py-6">
       <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
         <div className="flex items-center gap-2">
-          <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-primary/10"><FileText className="h-5 w-5 text-primary" /></div>
+          <div className="hidden md:inline-flex items-center justify-center w-9 h-9 rounded-lg bg-primary/10"><FileText className="h-5 w-5 text-primary" /></div>
           <div>
-            <h1 className="text-lg font-bold text-foreground leading-tight">Studio de contenu</h1>
+            <h1 className="sr-only md:not-sr-only md:text-lg md:font-bold md:text-foreground md:leading-tight">Studio de contenu</h1>
             <p className="text-xs text-muted-foreground">Modèles de message réutilisables · variables · média · lien d'action</p>
           </div>
         </div>
@@ -119,8 +119,8 @@ export default function StudioPage() {
               <div className="flex items-start justify-between gap-2 mb-1.5">
                 <h3 className="text-sm font-semibold text-foreground truncate">{t.name}</h3>
                 <div className="flex items-center gap-1 shrink-0">
-                  <button onClick={() => setEditing(t)} className="p-1 rounded hover:bg-secondary text-muted-foreground" title="Modifier"><Save className="h-3.5 w-3.5" /></button>
-                  <button onClick={() => remove(t)} className="p-1 rounded hover:bg-secondary text-red-600 dark:text-red-400" title="Supprimer"><Trash2 className="h-3.5 w-3.5" /></button>
+                  <button onClick={() => setEditing(t)} className="p-1 touch:p-3 rounded hover:bg-secondary text-muted-foreground" title="Modifier"><Pencil className="h-3.5 w-3.5 touch:h-4 touch:w-4" /></button>
+                  <button onClick={() => remove(t)} className="p-1 touch:p-3 rounded hover:bg-secondary text-red-600 dark:text-red-400" title="Supprimer"><Trash2 className="h-3.5 w-3.5 touch:h-4 touch:w-4" /></button>
                 </div>
               </div>
               {t.media_url && <img src={t.media_url} alt="" className="w-full h-24 object-cover rounded mb-1.5 border border-border/60" />}

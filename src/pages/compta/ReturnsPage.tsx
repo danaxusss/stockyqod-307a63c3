@@ -4,6 +4,8 @@ import { Return, ReturnItem, Product } from '../../types';
 import { SupabaseReturnsService } from '../../utils/supabaseReturns';
 import { SupabaseClientsService } from '../../utils/supabaseClients';
 import { CompanySettingsService } from '../../utils/companySettings';
+import { PageHeader } from '../../components/PageHeader';
+import { RowMenu } from '../../components/lists/RowMenu';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
 import { useKeyboardSave, useAutoSave, useEscapeKey } from '../../hooks/useShortcuts';
@@ -261,41 +263,34 @@ export default function ReturnsPage() {
 
   return (
     <div className="max-w-[110rem] mx-auto space-y-4">
-      {/* Header */}
-      <div className="glass rounded-xl shadow-lg p-4">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center space-x-2.5">
-            <div className="p-2 bg-primary rounded-lg" style={{ boxShadow: 'var(--shadow-glow)' }}>
-              <RotateCcw className="h-4 w-4 text-primary-foreground" />
-            </div>
-            <div>
-              <h1 className="text-lg font-bold text-foreground">Retours</h1>
-              <p className="text-xs text-muted-foreground">{filtered.length} retour{filtered.length !== 1 ? 's' : ''}</p>
-            </div>
+      <PageHeader
+        title="Retours"
+        subtitle={`${filtered.length} retour${filtered.length !== 1 ? 's' : ''}`}
+        actions={
+          <button onClick={openCreate} className="flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
+            <Plus className="h-4 w-4" /><span>Nouveau retour</span>
+          </button>
+        }
+      >
+        <div className="flex gap-2">
+          <div className="relative min-w-0 flex-1 sm:max-w-md">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="text"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Référence, client..."
+              className="w-full rounded-lg border border-input bg-background py-2 pl-9 pr-3 text-sm text-foreground focus:ring-2 focus:ring-ring"
+            />
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-              <input
-                type="text"
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                placeholder="Rechercher..."
-                className="pl-8 pr-3 py-1.5 text-sm border border-input rounded-lg bg-background text-foreground focus:ring-2 focus:ring-ring w-48"
-              />
-            </div>
-            <select value={statusFilter} onChange={e => setStatusFilter(e.target.value as any)}
-              className="px-2 py-1.5 text-sm border border-input rounded-lg bg-background text-foreground focus:ring-2 focus:ring-ring">
-              <option value="all">Tous</option>
-              <option value="open">Ouverts</option>
-              <option value="closed">Clôturés</option>
-            </select>
-            <button onClick={openCreate} className="flex items-center gap-1.5 px-3 py-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-sm whitespace-nowrap">
-              <Plus className="h-3.5 w-3.5" /><span>Nouveau retour</span>
-            </button>
-          </div>
+          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value as typeof statusFilter)} aria-label="Statut"
+            className="rounded-lg border border-input bg-background px-2 py-2 text-sm text-foreground focus:ring-2 focus:ring-ring">
+            <option value="all">Tous</option>
+            <option value="open">Ouverts</option>
+            <option value="closed">Clôturés</option>
+          </select>
         </div>
-      </div>
+      </PageHeader>
 
       {/* List */}
       <div className="glass rounded-xl shadow-lg overflow-hidden">
@@ -309,7 +304,7 @@ export default function ReturnsPage() {
           </div>
         ) : (
           <>
-          <div className="grid grid-cols-[auto_1fr_auto_auto] bg-secondary/50 border-b border-border text-[11px] font-medium text-muted-foreground uppercase">
+          <div className="hidden md:grid grid-cols-[auto_1fr_auto_auto] bg-secondary/50 border-b border-border text-[11px] font-medium text-muted-foreground uppercase">
             <div className="px-4 py-2 w-8" />
             <div className="py-2 flex gap-6">
               <button onClick={() => toggleSort('reference')} className={`flex items-center gap-0.5 hover:text-foreground select-none cursor-pointer ${sortField === 'reference' ? 'text-foreground' : ''}`}>
@@ -326,7 +321,8 @@ export default function ReturnsPage() {
               <div key={ret.id}>
                 <div className="px-4 py-3 flex items-center gap-2">
                   <button onClick={() => setExpandedId(expandedId === ret.id ? null : ret.id)}
-                    className="text-muted-foreground hover:text-foreground flex-shrink-0">
+                    aria-label={expandedId === ret.id ? 'Masquer les articles' : 'Voir les articles'} aria-expanded={expandedId === ret.id}
+                    className="flex-shrink-0 text-muted-foreground hover:text-foreground touch:-ml-3 touch:p-3">
                     {expandedId === ret.id ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                   </button>
                   <div className="flex-1 min-w-0">
@@ -346,6 +342,15 @@ export default function ReturnsPage() {
                     </p>
                   </div>
                   <span className="text-[11px] text-muted-foreground flex-shrink-0">{ret.return_date ? new Date(ret.return_date).toLocaleDateString('fr-FR') : new Date(ret.created_at).toLocaleDateString('fr-FR')}</span>
+                  <div className="md:hidden">
+                    <RowMenu label={`Actions pour ${ret.reference_number}`} items={[
+                      { label: 'Modifier', icon: <Pencil className="h-4 w-4" />, onSelect: () => requestEdit(ret) },
+                      { label: ret.status === 'open' ? 'Clôturer' : 'Rouvrir', icon: <Check className="h-4 w-4" />, onSelect: () => toggleStatus(ret) },
+                      { label: ret.is_locked ? 'Déverrouiller' : 'Verrouiller', icon: ret.is_locked ? <Unlock className="h-4 w-4" /> : <Lock className="h-4 w-4" />, onSelect: () => toggleLock(ret) },
+                      { label: 'Supprimer', icon: <Trash2 className="h-4 w-4" />, onSelect: () => handleDelete(ret.id), danger: true, separated: true },
+                    ]} />
+                  </div>
+                  <div className="hidden items-center gap-2 md:flex">
                   <button
                     onClick={() => toggleLock(ret)}
                     className={`p-1 rounded hover:bg-accent flex-shrink-0 ${ret.is_locked ? 'text-amber-500' : 'text-muted-foreground'}`}
@@ -363,9 +368,10 @@ export default function ReturnsPage() {
                   <button onClick={() => handleDelete(ret.id)} className="p-1 text-destructive hover:bg-destructive/10 rounded flex-shrink-0">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
+                  </div>
                 </div>
                 {expandedId === ret.id && ret.items.length > 0 && (
-                  <div className="px-10 pb-3">
+                  <div className="px-4 pb-3 md:px-10">
                     <table className="w-full text-xs">
                       <thead>
                         <tr className="text-muted-foreground">
@@ -441,7 +447,7 @@ export default function ReturnsPage() {
                 <label className="block text-xs font-medium text-foreground mb-1">Articles</label>
                 <div className="space-y-2">
                   {form.items.map((item, idx) => (
-                    <div key={idx} className="flex items-center gap-1.5">
+                    <div key={idx} className="grid grid-cols-[auto_minmax(0,1fr)_4rem_auto] items-center gap-1.5 sm:flex">
                       <button
                         type="button"
                         onClick={() => openProductSearch(idx)}
@@ -450,10 +456,10 @@ export default function ReturnsPage() {
                       >
                         <Search className="h-3.5 w-3.5" />
                       </button>
-                      <input className={`${inputCls} flex-1`} value={item.label} onChange={e => updateItem(idx, 'label', e.target.value)} placeholder="Désignation *" />
-                      <input className={`${inputCls} w-28`} value={item.barcode} onChange={e => updateItem(idx, 'barcode', e.target.value)} placeholder="Code-barres" />
-                      <input type="number" min="1" className={`${inputCls} w-16`} value={item.quantity} onChange={e => updateItem(idx, 'quantity', Math.max(1, Number(e.target.value)))} />
-                      <button onClick={() => removeItem(idx)} className="p-1 text-destructive hover:bg-destructive/10 rounded flex-shrink-0">
+                      <input className={`${inputCls} max-sm:col-span-3 sm:flex-1`} value={item.label} onChange={e => updateItem(idx, 'label', e.target.value)} placeholder="Désignation *" />
+                      <input className={`${inputCls} max-sm:col-start-2 sm:w-28`} value={item.barcode} onChange={e => updateItem(idx, 'barcode', e.target.value)} placeholder="Code-barres" />
+                      <input type="number" min="1" aria-label="Quantité" className={`${inputCls} sm:w-16`} value={item.quantity} onChange={e => updateItem(idx, 'quantity', Math.max(1, Number(e.target.value)))} />
+                      <button onClick={() => removeItem(idx)} aria-label="Retirer la ligne" className="p-1 touch:p-3 text-destructive hover:bg-destructive/10 rounded flex-shrink-0">
                         <X className="h-3.5 w-3.5" />
                       </button>
                     </div>

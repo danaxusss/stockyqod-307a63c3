@@ -410,7 +410,7 @@ export default function BLDetailPage() {
             </div>
             {isEditing ? (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="stack-table w-full text-sm">
                   <thead className="bg-secondary/40">
                     <tr>
                       <th className={`${docTh} w-8 text-left`}>#</th>
@@ -424,13 +424,13 @@ export default function BLDetailPage() {
                   <tbody className="divide-y divide-border">
                     {draftItems.map((item, idx) => (
                       <tr key={item.id}>
-                        <td className="px-3 py-2 text-xs text-muted-foreground">{idx + 1}</td>
-                        <td className="px-2 py-1.5"><input value={item.quoteName || ''} onChange={e => updateDraftItem(idx, 'quoteName', e.target.value)} className={docInputCls} placeholder="Désignation" aria-label="Désignation" /></td>
-                        <td className="px-2 py-1.5"><input value={item.quoteBrand || ''} onChange={e => updateDraftItem(idx, 'quoteBrand', e.target.value)} className={docInputCls} placeholder="Marque" aria-label="Marque" /></td>
-                        <td className="px-2 py-1.5"><input value={item.quoteBarcode || ''} onChange={e => updateDraftItem(idx, 'quoteBarcode', e.target.value)} className={docInputCls} placeholder="Référence" aria-label="Référence" /></td>
-                        <td className="px-2 py-1.5"><input type="number" min="1" value={item.quantity} onChange={e => updateDraftItem(idx, 'quantity', Math.max(1, Number(e.target.value)))} className={`${docInputCls} ml-auto w-20 text-right`} aria-label="Quantité" /></td>
-                        <td className="px-2 py-1.5 text-center">
-                          <button type="button" onClick={() => removeDraftItem(idx)} aria-label="Retirer la ligne" className="rounded p-1.5 text-destructive hover:bg-destructive/10">
+                        <td className="px-3 py-2 max-md:hidden text-xs text-muted-foreground">{idx + 1}</td>
+                        <td className="px-2 py-1.5 max-md:order-1 max-md:col-span-5"><input value={item.quoteName || ''} onChange={e => updateDraftItem(idx, 'quoteName', e.target.value)} className={docInputCls} placeholder="Désignation" aria-label="Désignation" /></td>
+                        <td data-label="Marque" className="px-2 py-1.5 max-md:order-3 max-md:col-span-3"><input value={item.quoteBrand || ''} onChange={e => updateDraftItem(idx, 'quoteBrand', e.target.value)} className={docInputCls} placeholder="Marque" aria-label="Marque" /></td>
+                        <td data-label="Référence" className="px-2 py-1.5 max-md:order-3 max-md:col-span-3"><input value={item.quoteBarcode || ''} onChange={e => updateDraftItem(idx, 'quoteBarcode', e.target.value)} className={docInputCls} placeholder="Référence" aria-label="Référence" /></td>
+                        <td data-label="Quantité" className="px-2 py-1.5 max-md:order-3 max-md:col-span-2"><input type="number" min="1" value={item.quantity} onChange={e => updateDraftItem(idx, 'quantity', Math.max(1, Number(e.target.value)))} className={`${docInputCls} ml-auto w-20 text-right`} aria-label="Quantité" /></td>
+                        <td className="px-2 py-1.5 text-center max-md:order-2 max-md:col-span-1">
+                          <button type="button" onClick={() => removeDraftItem(idx)} aria-label="Retirer la ligne" className="rounded p-1.5 text-destructive hover:bg-destructive/10 touch:p-3">
                             <Trash2 className="h-4 w-4" />
                           </button>
                         </td>

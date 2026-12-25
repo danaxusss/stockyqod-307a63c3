@@ -57,7 +57,7 @@ export function RowMenu({ label, items, className = '' }: { label: string; items
   const toggle = () => {
     if (position) { setPosition(null); return; }
     const rect = buttonRef.current!.getBoundingClientRect();
-    const height = shown.length * 40 + 16;
+    const height = shown.length * 44 + 16;
     const top = window.innerHeight - rect.bottom < height + 8 ? Math.max(8, rect.top - height - 4) : rect.bottom + 4;
     const left = Math.min(Math.max(8, rect.right - MENU_WIDTH), window.innerWidth - MENU_WIDTH - 8);
     setPosition({ top, left });
@@ -69,7 +69,7 @@ export function RowMenu({ label, items, className = '' }: { label: string; items
     <>
       <button ref={buttonRef} type="button" onClick={event => { event.stopPropagation(); toggle(); }}
         aria-label={label} title="Plus d’actions" aria-haspopup="menu" aria-expanded={!!position}
-        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground ${className}`}>
+        className={`flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground ${className}`}>
         <MoreHorizontal className="h-4 w-4" />
       </button>
       {position && createPortal(

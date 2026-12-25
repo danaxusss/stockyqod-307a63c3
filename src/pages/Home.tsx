@@ -59,7 +59,7 @@ function Kpi({ to, icon: Icon, tone, label, value, sub, cta, loading }: {
 }
 
 function SeeAll({ to, children }: { to: string; children: ReactNode }) {
-  return <Link to={to} className="text-sm font-semibold text-primary hover:underline">{children}</Link>;
+  return <Link to={to} className="shrink-0 text-sm font-semibold text-primary hover:underline touch:-my-3 touch:py-3">{children}</Link>;
 }
 
 function Empty({ children }: { children: ReactNode }) {
@@ -166,6 +166,7 @@ export function Home() {
                   <Link to={docPath(d)} className="min-w-0 flex-1">
                     <span className="block truncate font-semibold text-foreground">{d.client}</span>
                     <span className="block truncate text-sm text-muted-foreground">{d.number} · envoyé il y a {daysSince(d.updatedAt)} j</span>
+                    <span className="block text-sm font-semibold tabular-nums text-foreground sm:hidden">{formatMoney(d.total)}</span>
                   </Link>
                   <span className="hidden w-32 shrink-0 text-right font-semibold tabular-nums text-foreground sm:block">{formatMoney(d.total)}</span>
                   {wa && (
@@ -223,6 +224,7 @@ export function Home() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium text-foreground">{d.client}</span>
                       <span className="block truncate text-xs text-muted-foreground tabular-nums">{d.number} · {formatRelativeDay(d.createdAt)}</span>
+                      <span className="block text-xs font-semibold tabular-nums text-foreground sm:hidden">{formatMoney(d.total)}</span>
                     </span>
                     <span className="hidden shrink-0 font-semibold tabular-nums text-foreground sm:block">{formatMoney(d.total)}</span>
                     <Pill tone={st.tone}>{st.label}</Pill>
@@ -324,20 +326,20 @@ export function Home() {
           <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">Bonjour{firstName ? ` ${firstName}` : ''}</h1>
           <p className="mt-1 text-sm text-muted-foreground first-letter:uppercase">{today}<span className="hidden sm:inline"> · voici ce qui demande votre attention</span></p>
         </div>
-        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+        <div className="grid w-full auto-cols-fr grid-flow-col gap-2 sm:flex sm:w-auto sm:flex-wrap">
           {access.billing && (
-            <button type="button" onClick={newInvoice} disabled={creatingInvoice} className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2 text-sm font-semibold text-foreground hover:bg-secondary disabled:opacity-60 sm:flex-none">
-              <Receipt className="h-4 w-4" aria-hidden="true" />Nouvelle facture
+            <button type="button" onClick={newInvoice} disabled={creatingInvoice} className="flex flex-col items-center justify-center gap-1 rounded-lg sm:flex-row sm:gap-2 border border-border bg-card px-2 py-2.5 text-center text-xs font-semibold leading-tight sm:px-3.5 sm:py-2 sm:text-sm text-foreground hover:bg-secondary disabled:opacity-60 sm:flex-none">
+              <Receipt className="h-5 w-5 sm:h-4 sm:w-4" aria-hidden="true" />Nouvelle facture
             </button>
           )}
           {access.kioskRequests && (
-            <Link to={KIOSK_AGENT_PATH} className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2 text-sm font-semibold text-foreground hover:bg-secondary sm:flex-none">
-              <MonitorSmartphone className="h-4 w-4" aria-hidden="true" />Kiosque vendeur
+            <Link to={KIOSK_AGENT_PATH} className="flex flex-col items-center justify-center gap-1 rounded-lg sm:flex-row sm:gap-2 border border-border bg-card px-2 py-2.5 text-center text-xs font-semibold leading-tight sm:px-3.5 sm:py-2 sm:text-sm text-foreground hover:bg-secondary sm:flex-none">
+              <MonitorSmartphone className="h-5 w-5 sm:h-4 sm:w-4" aria-hidden="true" />Kiosque vendeur
             </Link>
           )}
           {access.quotes && (
-            <Link to="/quote-cart" className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground shadow-sm hover:bg-primary/90 sm:flex-none">
-              <Plus className="h-4 w-4" aria-hidden="true" />Nouveau devis
+            <Link to="/quote-cart" className="flex flex-col items-center justify-center gap-1 rounded-lg sm:flex-row sm:gap-2 bg-primary px-2 py-2.5 text-center text-xs font-semibold leading-tight sm:px-3.5 sm:py-2 sm:text-sm text-primary-foreground shadow-sm hover:bg-primary/90 sm:flex-none">
+              <Plus className="h-5 w-5 sm:h-4 sm:w-4" aria-hidden="true" />Nouveau devis
             </Link>
           )}
         </div>

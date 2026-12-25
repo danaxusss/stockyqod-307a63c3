@@ -56,7 +56,7 @@ export default function WithholdingsPage() {
       </div>
       {rows.length === 0 ? <EmptyState icon={Receipt} title="Aucune retenue ce mois" /> : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="stack-table w-full text-sm">
             <thead className={theadRow}><tr>
               <th className={th}>Fournisseur</th><th className={th}>IF</th><th className={th}>ICE</th><th className={th}>Facture</th><th className={th}>Payée le</th>
               <th className={thRight}>{kind === 'TVA' ? 'TVA réglée' : 'Base HT'}</th><th className={thRight}>Taux</th><th className={thRight}>Retenu</th>
@@ -64,10 +64,10 @@ export default function WithholdingsPage() {
             <tbody className="divide-y divide-border">
               {rows.map((r, i) => (
                 <tr key={i}>
-                  <td className={td}>{r.supplier}</td><td className={`${td} font-mono text-xs`}>{r.if_number || '—'}</td><td className={`${td} font-mono text-xs`}>{r.ice || '—'}</td>
-                  <td className={td}>{r.invoice_number}<br /><span className="text-xs text-muted-foreground">{frDay(r.invoice_date)}</span></td>
-                  <td className={`${td} whitespace-nowrap`}>{frDay(r.payment_date)}</td>
-                  <td className={tdNum}>{formatMoney(r.base)}</td><td className={tdNum}>{r.rate} %</td><td className={`${tdNum} font-semibold`}>{formatMoney(r.amount)}</td>
+                  <td className={`${td} max-md:font-medium`}>{r.supplier}</td><td data-label="IF" className={`${td} font-mono text-xs max-md:col-span-3`}>{r.if_number || '—'}</td><td data-label="ICE" className={`${td} font-mono text-xs max-md:col-span-3`}>{r.ice || '—'}</td>
+                  <td data-label="Facture" className={`${td} max-md:col-span-3`}>{r.invoice_number}<br /><span className="text-xs text-muted-foreground">{frDay(r.invoice_date)}</span></td>
+                  <td data-label="Payée le" className={`${td} whitespace-nowrap max-md:col-span-3`}>{frDay(r.payment_date)}</td>
+                  <td data-label={kind === 'TVA' ? 'TVA réglée' : 'Base HT'} className={`${tdNum} max-md:col-span-2 max-md:!text-left`}>{formatMoney(r.base)}</td><td data-label="Taux" className={`${tdNum} max-md:col-span-2 max-md:!text-left`}>{r.rate} %</td><td data-label="Retenu" className={`${tdNum} font-semibold max-md:col-span-2 max-md:!text-left`}>{formatMoney(r.amount)}</td>
                 </tr>
               ))}
             </tbody>

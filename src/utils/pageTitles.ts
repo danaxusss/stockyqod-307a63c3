@@ -55,6 +55,8 @@ const TITLES: [string, string][] = [
   ['/inventaire/inventaire', 'Inventaire physique'],
   ['/inventaire/rapports', 'Valorisation & rapports'],
   ['/inventaire/stock-comptable', 'Stock comptable'],
+  ['/inventaire/bons', "Bons d'entrée et de sortie"],
+  ['/inventaire/bons/', 'Bon de stock'],
   ['/inventaire/commandes', 'Commandes fournisseur'],
   ['/inventaire/commandes/', 'Commande fournisseur'],
   ['/paie/employes', 'Employés'],
