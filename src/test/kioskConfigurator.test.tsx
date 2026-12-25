@@ -103,6 +103,7 @@ describe('furniture ranges', () => {
   it('gives the usual price of a range', () => {
     expect(rangePrice('Chaise, économique')).toBe("jusqu'à 550 DH");
     expect(rangePrice('Table 70 × 70, milieu de gamme')).toBe('de 950 à 1 500 DH');
+    expect(rangePrice('Table ronde Ø 70, milieu de gamme')).toBe('de 950 à 1 500 DH');
     expect(rangePrice('Table 120 × 70, luxe')).toBe('à partir de 2 200 DH');
     for (const name of ['Banquette, luxe', 'Table 200 × 76, luxe', 'Chaise', 'Bac à glace']) expect(rangePrice(name)).toBe('');
   });

@@ -91,7 +91,7 @@ export const customSize = (item: Pick<KioskCustomItem, 'width_cm' | 'depth_cm' |
 const RANGE_LIMITS: [RegExp, number, number][] = [
   [/^Chaise,/, 550, 1000],
   [/^Tabouret de bar,/, 900, 1100],
-  [/^Table (6|7|8)\d × (6|7|8)\d,/, 950, 1500],
+  [/^Table (ronde Ø (6|7|8)\d|(6|7|8)\d × (6|7|8)\d),/, 950, 1500],
   [/^Table 1[1-4]\d × (6|7|8)\d,/, 1500, 2200],
 ];
 
