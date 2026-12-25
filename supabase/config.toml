@@ -24,3 +24,8 @@ verify_jwt = false
 # IMAGE_AUTOMATION_KEY secret (x-automation-key header) itself.
 [functions.image-automation]
 verify_jwt = false
+
+# Super admin's leads, and the program that reads the mailboxes. It checks the
+# signed session, or the LEADS_READER_KEY secret (x-leads-reader-key), itself.
+[functions.leads]
+verify_jwt = false

@@ -1,5 +1,5 @@
 import {
-  ShoppingBag, FileText, Boxes, Calculator, Wallet, ListTodo, Megaphone, Settings,
+  ShoppingBag, FileText, Boxes, Calculator, Wallet, ListTodo, Megaphone, Settings, Inbox,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -90,6 +90,9 @@ export const KIOSK_AGENT_PATH = '/kiosk-agent';
 /** Requests sent by the group's websites. */
 export const ONLINE_REQUESTS_PATH = '/demandes-en-ligne';
 
+/** Quote requests caught in the sales mailboxes (super admin only). */
+export const LEADS_PATH = '/leads';
+
 /** The inventory valued at a date, in quantity and value. */
 export const STOCK_VALUATION_PATH = '/inventaire/stock-comptable';
 /** Supplier invoices and their reports (Documents menu, or Comptabilité for accountants). */
@@ -122,6 +125,17 @@ export function buildModules(a: Access): NavModule[] {
         { to: '/sheets', label: 'Fiches techniques' },
         { to: '/photos', label: 'Galerie photos' },
         ...(a.kioskRequests ? [{ to: '/kiosk-admin', label: 'Demandes kiosque' }, { to: ONLINE_REQUESTS_PATH, label: 'Demandes en ligne' }] : []),
+      ],
+    });
+  }
+  if (a.superAdmin) {
+    modules.push({
+      id: 'leads', label: 'Leads', icon: Inbox, prefixes: [LEADS_PATH],
+      items: [
+        { to: LEADS_PATH, label: 'Aujourd’hui' },
+        { to: `${LEADS_PATH}/liste`, label: 'Tous les leads' },
+        { to: `${LEADS_PATH}/resultats`, label: 'Résultats' },
+        { to: `${LEADS_PATH}/reglages`, label: 'Réglages des leads' },
       ],
     });
   }

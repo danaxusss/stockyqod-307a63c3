@@ -15,8 +15,8 @@ export interface BackupData {
  * Every table with business data, each with its unique key (upsert on
  * restore, stable paging on export), in an order where a row's references
  * are restored before it. Left out: app_users (users and PIN hashes are
- * server-only), the kiosk tables (only the kiosk edge function can read
- * them), push subscriptions and rate limits.
+ * server-only), the kiosk and leads tables (only their edge
+ * functions can read them), push subscriptions and rate limits.
  */
 const BACKUP_TABLES: Array<{ name: string; key: string[] }> = [
   ['companies'], ['company_settings'], ['catalog_families'], ['clients'],
