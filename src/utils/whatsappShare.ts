@@ -17,6 +17,8 @@ export function normalizeWhatsAppPhone(rawPhone: string): string {
   if (digits.startsWith('00')) return digits.slice(2);
   if (digits.startsWith('212')) return digits;
   if (digits.startsWith('0')) return `212${digits.slice(1)}`;
+  // Website orders often carry a Moroccan number without its leading 0.
+  if (/^[5-8]\d{8}$/.test(digits) && !rawPhone.trim().startsWith('+')) return `212${digits}`;
   return digits;
 }
 

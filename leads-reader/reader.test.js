@@ -138,10 +138,10 @@ test('storage and last email received, or nothing when the server does not say',
 });
 
 test('a mailbox is checked every 30 minutes, every 5 while something is wrong, even when it cannot be opened', async () => {
-  const sent = [], checks = new Map();
+  const sent = [], checks = new Map(), refusals = new Map();
   let issues = 1;
   const go = (now, connect) => visit(box({ last_uid: 0, uid_validity: 7 }), {
-    checks, now, connect, openSecret: () => 'pw', dns: { resolveMx: MX, resolveTxt: async () => [] },
+    checks, refusals, now, connect, openSecret: () => 'pw', dns: { resolveMx: MX, resolveTxt: async () => [] },
     call: async (action, body) => { if (action === 'reader_health') sent.push(body); return { issues }; },
   });
   const closed = () => ({ ...fakeMailbox([]), async connect() { throw Object.assign(new Error('x'), { authenticationFailed: true }); } });
@@ -151,6 +151,7 @@ test('a mailbox is checked every 30 minutes, every 5 while something is wrong, e
   await go(NOW + 4 * 60_000, opened);
   assert.equal(sent.length, 1);
   issues = 0;
+  refusals.clear();
   await go(NOW + 6 * 60_000, opened);
   assert.equal(sent.length, 2);
   assert.deepEqual(sent[1].storage, { used: 1, limit: 2 });
@@ -158,4 +159,20 @@ test('a mailbox is checked every 30 minutes, every 5 while something is wrong, e
   assert.equal(sent.length, 2);
   await go(NOW + 37 * 60_000, opened);
   assert.equal(sent.length, 3);
+});
+
+test('a refused password is not tried every minute, a new one is tried at once', async () => {
+  let tries = 0;
+  const refusing = () => ({ ...fakeMailbox([]), async connect() { tries++; throw Object.assign(new Error('x'), { authenticationFailed: true }); } });
+  const options = { checks: new Map([['box', Infinity]]), refusals: new Map(), call: async () => ({}), openSecret: () => 'pw', connect: refusing };
+  const go = (minutes, values) => visit(box(values), { ...options, now: NOW + minutes * 60_000 });
+  await go(0);
+  await go(1);
+  assert.equal(tries, 1);
+  await go(2, { secret: 'corrigé' });
+  assert.equal(tries, 2);
+  await go(3, { secret: 'corrigé' });
+  assert.equal(tries, 2);
+  await go(18, { secret: 'corrigé' });
+  assert.equal(tries, 3);
 });

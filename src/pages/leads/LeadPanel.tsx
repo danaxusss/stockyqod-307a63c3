@@ -5,7 +5,7 @@ import { btnPrimary, btnSecondary, EmptyState, field, fieldAuto, fieldLabel, Loa
 import { useToast } from '../../context/ToastContext';
 import { agentName, handOffMessage, isSnoozed, STATUS_LABELS } from '../../utils/leadLogic';
 import { LeadsService, type LeadChanges, type LeadDetail, type LeadStatus } from '../../utils/leadsService';
-import { buildWhatsAppShareUrl } from '../../utils/whatsappShare';
+import { buildWhatsAppShareUrl, normalizeWhatsAppPhone } from '../../utils/whatsappShare';
 import { LeadMessages } from './LeadMessages';
 import { LeadQuote } from './LeadQuote';
 import { LostReasonDialog } from './LostReasonDialog';
@@ -72,7 +72,7 @@ export function LeadPanel({ id, data, onLead, onGone }: LeadsViewProps & { id: s
     void save({ snoozed_until: until.toISOString() }, 'Reporté');
   };
   const agent = data.agents.find(a => a.id === lead.assigned_user_id);
-  const phone = lead.phone.replace(/[^\d+]/g, '');
+  const phone = normalizeWhatsAppPhone(lead.phone);
 
   return (
     <article className={`${panel} overflow-hidden`} aria-label={leadTitle(lead)} aria-busy={busy}>
@@ -84,7 +84,7 @@ export function LeadPanel({ id, data, onLead, onGone }: LeadsViewProps & { id: s
             <LeadTags lead={lead} status={false} />
           </div>
           <div className="flex flex-wrap gap-2">
-            {phone && <a className={btnSecondary} href={`tel:${phone}`}><Phone className="h-4 w-4" aria-hidden="true" />{lead.phone}</a>}
+            {phone && <a className={btnSecondary} href={`tel:+${phone}`}><Phone className="h-4 w-4" aria-hidden="true" />{lead.phone}</a>}
             <button className={btnSecondary} onClick={() => setEditing(!editing)} aria-expanded={editing}><Pencil className="h-4 w-4" aria-hidden="true" />Modifier</button>
           </div>
         </div>
