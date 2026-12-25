@@ -22,6 +22,8 @@ const BATCH = 50;
 const HOUR = 3_600_000;
 /** Between two checks of a mailbox: sooner while something is wrong. */
 const CHECK_MS = 30 * 60_000, RECHECK_MS = 5 * 60_000;
+/** After a refused password: providers block who insists. A new password is tried at once. */
+const REFUSED_MS = 15 * 60_000;
 
 const log = (...parts) => console.log(new Date().toISOString().slice(0, 19).replace('T', ' '), ...parts);
 
@@ -142,17 +144,24 @@ export async function readMailbox(box, { call, openSecret, connect = connectImap
   } catch (error) {
     if (error instanceof StockyError) throw error;
     await call('reader_progress', { mailbox_id: box.id, error: explain(error) });
-    return { read, more: false };
+    return { read, more: false, refused: !!error?.authenticationFailed };
   } finally { client.close(); }
   return { read, more };
 }
 
 /** Reads one mailbox and, when due, checks its storage and its domain. */
 export async function visit(box, options) {
-  const { call, checks, now = Date.now(), dns } = options;
-  if (now < (checks.get(box.id) || 0)) return readMailbox(box, options);
+  const { call, checks, refusals, now = Date.now(), dns } = options;
+  const login = [box.imap_host, box.username, box.secret].join('\n'), refusal = refusals.get(box.id);
+  if (refusal?.login === login && now < refusal.until) return { read: 0, more: false };
+  const read = async extra => {
+    const result = await readMailbox(box, { ...options, ...extra });
+    if (result.refused) refusals.set(box.id, { login, until: now + REFUSED_MS }); else refusals.delete(box.id);
+    return result;
+  };
+  if (now < (checks.get(box.id) || 0)) return read();
   let facts = { storage: null, last_received_at: null };
-  const result = await readMailbox(box, { ...options, onOpen: async client => { facts = await mailboxFacts(client); } });
+  const result = await read({ onOpen: async client => { facts = await mailboxFacts(client); } });
   const { issues } = await call('reader_health', { mailbox_id: box.id, ...facts, ...await domainFacts(box.email.split('@')[1], dns) });
   checks.set(box.id, now + (issues ? RECHECK_MS : CHECK_MS));
   return result;
@@ -177,7 +186,7 @@ async function main() {
     process.exit(1);
   }
   const keys = loadKeys(process.env.LEADS_KEY_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), 'reader-private-key.pem'));
-  const options = { call: stocky({ url, key }), publicKey: keys.publicKey, openSecret: keys.open, checks: new Map() };
+  const options = { call: stocky({ url, key }), publicKey: keys.publicKey, openSecret: keys.open, checks: new Map(), refusals: new Map() };
   let stopping = false;
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { if (stopping) process.exit(0); stopping = true; log('Arrêt après ce tour.'); });
   log('Lecteur démarré.');
