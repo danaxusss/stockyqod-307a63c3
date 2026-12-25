@@ -1,10 +1,11 @@
 import { supabase } from '@/integrations/supabase/client';
 
 // VAPID public key (safe to ship in the client). Override per-deploy with
-// VITE_VAPID_PUBLIC_KEY; the default matches the committed edge secret.
+// VITE_VAPID_PUBLIC_KEY; the default is the public half of the VAPID_* secrets
+// in Supabase.
 const VAPID_PUBLIC_KEY =
   (import.meta as any).env?.VITE_VAPID_PUBLIC_KEY ||
-  'BJNl5LPtP_qX1apSTnjufefdgZAfKPA9ehODWjGro33BpufBu2S15zCsFm0CqW15wjvmWT8G3QfdgrpL7Ols5AU';
+  'BB_-rhs5Jera4NSV1h82q6N-xXtZShRDyQVO2As6ySa5jH56gPkn-IfFAGevOv9L0jw6DYPgBokh1Ikh03BGwok';
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -13,6 +14,14 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const output = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) output[i] = raw.charCodeAt(i);
   return output;
+}
+
+/** A device subscribed with an older key cannot be reached: it must subscribe again. */
+function usesCurrentKey(sub: PushSubscription): boolean {
+  const key = sub.options?.applicationServerKey;
+  if (!key) return true;
+  const mine = urlBase64ToUint8Array(VAPID_PUBLIC_KEY), theirs = new Uint8Array(key);
+  return theirs.length === mine.length && theirs.every((byte, i) => byte === mine[i]);
 }
 
 export function pushSupported(): boolean {
@@ -29,7 +38,7 @@ export async function isPushEnabled(): Promise<boolean> {
   const reg = await navigator.serviceWorker.getRegistration();
   if (!reg) return false;
   const sub = await reg.pushManager.getSubscription();
-  return !!sub;
+  return !!sub && usesCurrentKey(sub);
 }
 
 async function persistSubscription(userId: string, sub: PushSubscription) {
@@ -65,6 +74,10 @@ export async function enablePush(userId: string): Promise<boolean> {
   const reg = await navigator.serviceWorker.ready;
 
   let sub = await reg.pushManager.getSubscription();
+  if (sub && !usesCurrentKey(sub)) {
+    await sub.unsubscribe();
+    sub = null;
+  }
   if (!sub) {
     sub = await reg.pushManager.subscribe({
       userVisibleOnly: true,
