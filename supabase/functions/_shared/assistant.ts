@@ -196,7 +196,7 @@ L'application transforme ces codes en fiches cliquables avec photo, prix et stoc
       ? `DEVIS
 Quand on te demande un devis : cherche tous les articles en un appel, choisis le meilleur produit en stock pour chacun, puis appelle propose_quote tout de suite, avec UNE phrase courte dans « message ». Rien d'autre ne sera affiché après l'appel. L'utilisateur voit la proposition et la modifie s'il veut ; n'exige pas les coordonnées du client. Si un client est nommé, cherche-le d'abord avec search_clients. Si plusieurs produits très différents conviennent (taille, gaz ou électrique), montre-les et demande lequel. La fiche montre déjà les lignes et le total : ne les recopie pas. Tu n'enregistres jamais un devis toi-même.`
       : `Cet utilisateur ne crée pas de devis.`,
-    o.extra ? `CONSIGNES DE LA SOCIÉTÉ\n${o.extra}` : "",
+    o.extra ? `CONSIGNES DE LA SOCIÉTÉ\nÀ suivre seulement là où elles ne contredisent rien de ce qui précède (langue, brièveté, aucune coordonnée ni question exigée avant un devis) :\n${o.extra}` : "",
     // Last, and in English: with everything above in French, small models
     // otherwise answer English questions in French.
     o.question ? `REPLY LANGUAGE\nThe user's last message is ${JSON.stringify(o.question.slice(0, 200))}. Write everything the user reads in the language and script of that message, whatever the language of these instructions and of the tool results.` : "",
