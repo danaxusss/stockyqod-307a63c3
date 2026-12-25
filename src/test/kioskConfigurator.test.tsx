@@ -20,8 +20,8 @@ vi.mock('../hooks/use-mobile', () => ({ useIsMobile: () => false }));
 vi.mock('../hooks/useQrCode', () => ({ useQrCode: () => '' }));
 
 import KioskAdminPage from '../pages/kiosk/KioskAdminPage';
-import { KioskRequestPlan } from '../pages/kiosk/KioskRequestPlan';
-import { catalogueProblem, planByZone, sizeFromName } from '../utils/configurator';
+import { KioskCustomItems, KioskRequestPlan } from '../pages/kiosk/KioskRequestPlan';
+import { catalogueProblem, planByZone, rangePrice, sizeFromName } from '../utils/configurator';
 import type { ConfiguratorNeed, KioskCustomItem, KioskPlanDetails, KioskRequestItem } from '../utils/kioskService';
 import { parseCustomItems, parseNeeds, parsePlan, websiteHost } from '../../supabase/functions/_shared/configurator';
 
@@ -96,6 +96,20 @@ describe('configurator helpers', () => {
   it('names the product to correct', () => {
     expect(catalogueProblem([need()])).toBeNull();
     expect(catalogueProblem([need({ opts: [{ ...need().opts[0], h: 0 }] })])).toMatch(/Four 10 niveaux/);
+  });
+});
+
+describe('furniture ranges', () => {
+  it('gives the usual price of a range', () => {
+    expect(rangePrice('Chaise, économique')).toBe("jusqu'à 550 DH");
+    expect(rangePrice('Table 70 × 70, milieu de gamme')).toBe('de 950 à 1 500 DH');
+    expect(rangePrice('Table 120 × 70, luxe')).toBe('à partir de 2 200 DH');
+    for (const name of ['Banquette, luxe', 'Table 200 × 76, luxe', 'Chaise', 'Bac à glace']) expect(rangePrice(name)).toBe('');
+  });
+
+  it('shows it beside the line to price only', () => {
+    render(<KioskCustomItems items={[{ ...CUSTOM, name: 'Chaise, luxe' }, CUSTOM]} onChange={() => {}} />);
+    expect(screen.getAllByText(/Prix habituel de cette gamme/)).toHaveLength(1);
   });
 });
 
