@@ -10,7 +10,7 @@ vi.mock('../hooks/useAccess', () => ({ useAccess: () => ({ access: user }) }));
 vi.mock('../utils/leadsService', () => ({
   encryptPassword: vi.fn(async (password: string) => `chiffré(${password.length})`),
   LeadsService: {
-    load: vi.fn(), get: vi.fn(), update: vi.fn(), addMessage: vi.fn(), deleteMessage: vi.fn(), ignore: vi.fn(), rescue: vi.fn(), convert: vi.fn(),
+    load: vi.fn(), get: vi.fn(), update: vi.fn(), reread: vi.fn(), addMessage: vi.fn(), deleteMessage: vi.fn(), ignore: vi.fn(), rescue: vi.fn(), convert: vi.fn(),
     searchProducts: vi.fn(), rewrite: vi.fn(), tryEmail: vi.fn(), detectProvider: vi.fn(), saveMailbox: vi.fn(), deleteMailbox: vi.fn(), saveSettings: vi.fn(), resetReader: vi.fn(),
   },
 }));
@@ -66,6 +66,16 @@ describe('Leads', () => {
     expect(await screen.findByRole('link', { name: 'Ouvrir le devis' })).toHaveAttribute('href', '/quote-cart/q1');
     expect(service.update).toHaveBeenCalledWith('l1', { items, discount: 0 });
     expect(service.convert).toHaveBeenCalledWith('l1', 'c1');
+  });
+
+  it('has the AI read again an email it could not sort', async () => {
+    open('/leads/liste?lead=l1');
+    service.get.mockResolvedValue(detail({ items: [], need: 'Devis' }));
+    service.reread.mockResolvedValue(detail());
+    fireEvent.click(await screen.findByRole('button', { name: 'Relire l’email avec l’IA' }));
+    expect(await screen.findByText('Une machine à café et des tables', { selector: 'article p' })).toBeInTheDocument();
+    expect(service.reread).toHaveBeenCalledWith('l1');
+    expect(screen.queryByRole('button', { name: 'Relire l’email avec l’IA' })).toBeNull();
   });
 
   it('opens WhatsApp with the message and notes it', async () => {

@@ -168,6 +168,7 @@ export class LeadsService {
   static load() { return invoke<LeadsData>({ action: 'list' }); }
   static get(id: string) { return invoke<LeadDetail>({ action: 'get', id }); }
   static update(id: string, values: LeadChanges) { return invoke<LeadDetail>({ action: 'update', id, values }); }
+  static reread(id: string) { return invoke<LeadDetail>({ action: 'reread', id }); }
   static addMessage(id: string, message: { channel: LeadChannel; direction: 'in' | 'out'; message: string; with_quote?: boolean }) {
     return invoke<LeadDetail>({ action: 'add_message', id, ...message });
   }

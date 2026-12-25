@@ -57,7 +57,7 @@ async function askAi(system: string, question: string, maxTokens: number, extra:
   const models = [...new Set([...(chosen && !chosen.endsWith(":free") ? [chosen] : []), ...SORT_MODELS])].filter(m => !live || known.has(m));
   const res = await runChain(models, paidOk, (model, signal) =>
     complete(apiKey, model, [{ role: "system", content: system }, { role: "user", content: question }], maxTokens, signal, { temperature: 0, ...extra }),
-  { attemptMs: 25_000, totalMs: 70_000 });
+  { attemptMs: 40_000, totalMs: 90_000 });
   return "error" in res ? { failure: res.error } : res.value;
 }
 
@@ -94,7 +94,8 @@ async function matchItems(db: Db, sorted: SortedEmail): Promise<LeadItem[]> {
  * it to "À vérifier" instead, so that one odd email never blocks the others.
  */
 async function sortEmail(db: Db, email: IncomingEmail, own: string[]): Promise<{ sorted: SortedEmail; items: LeadItem[] } | AiFailure> {
-  const answer = await askAi(SORT_PROMPT, sortQuestion(email), 1200, { response_format: { type: "json_object" } });
+  // Room for the 30 products of a big order: an answer cut short is lost.
+  const answer = await askAi(SORT_PROMPT, sortQuestion(email), 5000, { response_format: { type: "json_object" } });
   if (typeof answer !== "string") return answer;
   const sorted = parseSorting(answer, email, own) || unsorted(email, own);
   return { sorted, items: sorted.verdict === "ignored" ? [] : await matchItems(db, sorted) };
@@ -442,6 +443,22 @@ async function adminAction(db: Db, action: string, body: Record<string, unknown>
     if (!Object.keys(values).length) throw new Refused(400, "Rien à enregistrer.");
     if (values.assigned_user_id && lead.quote_id) await nameSeller(db, lead.quote_id, String(values.assigned_user_id));
     await save(values);
+    return await reply();
+  }
+
+  if (action === "reread") {
+    if (lead.quote_id || lead.items.length) throw new Refused(409, "Ce lead a déjà ses produits.");
+    const email = parseIncoming({ from_name: lead.name, from_email: lead.email, to: "", subject: lead.subject, text: lead.body, received_at: lead.received_at });
+    if (!email) throw new Refused(400, "Cet email est vide.");
+    const result = await sortEmail(db, email, await ownAddresses(db));
+    if ("failure" in result) throw aiRefusal(result.failure);
+    const { sorted, items } = result;
+    if (!sorted.confidence) throw new Refused(422, "L'IA n'a pas pu lire cet email. Ajoutez les produits à la main.");
+    // A person already chose to keep this lead: only its content changes.
+    await save({
+      items, hot: sorted.hot, need: sorted.need || lead.need, missing: sorted.missing, name: sorted.name || lead.name,
+      phone: sorted.phone || lead.phone, email: sorted.email || lead.email, city: sorted.city || lead.city, language: sorted.language,
+    });
     return await reply();
   }
 
