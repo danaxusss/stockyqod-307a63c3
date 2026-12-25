@@ -128,7 +128,7 @@ export function LeadPanel({ id, data, onLead, onGone }: LeadsViewProps & { id: s
             <section className="space-y-2">
               <h3 className="font-semibold">Ce qu’il demande</h3>
               <p className="text-sm">{lead.need || lead.subject}</p>
-              {!lead.items.length && !lead.quote_id && <button className={btnSecondary} disabled={busy} onClick={() => void run(() => LeadsService.reread(id), 'Email relu').then(read => { if (read) setReads(n => n + 1); })}>{busy ? 'Un instant…' : 'Relire l’email avec l’IA'}</button>}
+              {!lead.quote_id && lead.items.every(i => !i.barcode) && <button className={btnSecondary} disabled={busy} onClick={() => void run(() => LeadsService.reread(id), 'Email relu').then(read => { if (read) setReads(n => n + 1); })}>{busy ? 'Un instant…' : 'Relire l’email avec l’IA'}</button>}
               {lead.missing.length > 0 && <p className="text-sm text-muted-foreground">À demander : {lead.missing.join(', ')}</p>}
               <details className="text-sm">
                 <summary className="min-h-8 cursor-pointer font-medium text-primary">Lire l’email d’origine</summary>

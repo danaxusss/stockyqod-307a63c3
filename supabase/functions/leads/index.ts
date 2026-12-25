@@ -448,7 +448,7 @@ async function adminAction(db: Db, action: string, body: Record<string, unknown>
   }
 
   if (action === "reread") {
-    if (lead.quote_id || lead.items.length) throw new Refused(409, "Ce lead a déjà ses produits.");
+    if (lead.quote_id || lead.items.some((i: LeadItem) => i.barcode)) throw new Refused(409, "Ce lead a déjà ses produits.");
     const email = parseIncoming({ from_name: lead.name, from_email: lead.email, to: "", subject: lead.subject, text: lead.body, received_at: lead.received_at });
     if (!email) throw new Refused(400, "Cet email est vide.");
     const result = await sortEmail(db, email, await ownAddresses(db));

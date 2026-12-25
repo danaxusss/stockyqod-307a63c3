@@ -107,6 +107,7 @@ Règles :
 - "client" : quelqu'un qui veut acheter chez nous. Les formulaires de contact des sites comptent : le client est alors dans le texte, pas l'expéditeur.
 - "autre" : un fournisseur qui propose ses produits, une publicité, une facture, un CV, une notification automatique.
 - "doute" si tu hésites : ne jette jamais une demande possible.
+- "items" : TOUS les produits demandés, un objet par produit, dans l'ordre de l'email. Une liste de 17 produits donne 17 objets (30 maximum).
 - Laisse une chaîne vide quand l'information n'est pas dans l'email. N'invente ni prix, ni téléphone, ni référence.`;
 
 /** The email as the AI reads it. */
