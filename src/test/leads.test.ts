@@ -82,6 +82,12 @@ describe('mailboxes', () => {
     expect(parseItems([{ label: 'four', quantity: 1.5 }])).toBeNull();
     expect(parseItems([{ label: '', quantity: 1 }])).toBeNull();
   });
+  it('keeps what was edited on a line, and refuses an impossible price or discount', () => {
+    const custom = { barcode: null, label: 'Hotte', quantity: 1, name: 'Hotte sur mesure', brand: '', price: 4200.5, buyprice: 3000, discount: 5, added: true };
+    expect(parseItems([{ ...custom, price: 4200.501, extra: 'x' }])).toEqual([custom]);
+    expect(parseItems([{ barcode: 'A', label: 'four', quantity: 1, name: '' }])).toEqual([{ barcode: 'A', label: 'four', quantity: 1 }]);
+    for (const wrong of [{ price: -1 }, { price: '12' }, { price: NaN }, { discount: 101 }, { buyprice: 1e9 }]) expect(parseItems([{ ...custom, ...wrong }])).toBeNull();
+  });
 });
 
 const NOW = Date.parse('2026-12-25T12:00:00Z');
@@ -112,9 +118,12 @@ describe('the day', () => {
   });
 
   it('counts like the quote does, and never shows a margin it cannot know', () => {
-    expect(amounts([{ barcode: 'A', label: '', quantity: 3 }], 10, PRODUCTS)).toEqual({ total: 271.5, cost: 150, margin: 45, unknown: 0 });
+    expect(amounts([{ barcode: 'A', label: '', quantity: 3 }], 10, PRODUCTS)).toEqual({ total: 271.49, cost: 150, margin: 45, unknown: 0 });
     expect(amounts([{ barcode: 'A', label: '', quantity: 1 }, { barcode: 'B', label: '', quantity: 1 }], 0, PRODUCTS).margin).toBeNull();
     expect(amounts([{ barcode: null, label: 'x', quantity: 1 }], 0, PRODUCTS).unknown).toBe(1);
+    // Edited lines: their own price and discount win, and a named, priced line needs no catalogue.
+    expect(amounts([{ barcode: 'A', label: '', quantity: 2, price: 200, discount: 0 }, { barcode: null, label: 'x', name: 'Hotte', quantity: 1, price: 100, buyprice: 60 }], 10, PRODUCTS))
+      .toEqual({ total: 490, cost: 160, margin: 67, unknown: 0 });
     expect(leadValue(lead({ quote_id: 'q', items: [{ barcode: 'A', label: '', quantity: 1 }] }), PRODUCTS, { q: 500 })).toBe(500);
   });
 

@@ -21,7 +21,22 @@ export interface IncomingEmail {
   answered_at: string | null;
 }
 
-export interface LeadItem { barcode: string | null; label: string; quantity: number }
+/** One product asked for. What was changed by hand is kept beside the
+ *  catalogue: a line with a name and a price but no barcode is off-catalogue. */
+export interface LeadItem {
+  barcode: string | null;
+  label: string;
+  quantity: number;
+  name?: string;
+  brand?: string;
+  code?: string;
+  price?: number;
+  buyprice?: number;
+  /** Of this line, in %. Without it, the lead's own discount applies. */
+  discount?: number;
+  /** Added by hand: the client did not write it. */
+  added?: boolean;
+}
 export interface SortedItem { label: string; reference: string; quantity: number }
 export type Verdict = "lead" | "verifier" | "ignored";
 
@@ -209,7 +224,20 @@ export function parseItems(value: unknown): LeadItem[] | null {
     const quantity = Number(item.quantity);
     const label = line(item.label, 200);
     if (!label || !Number.isInteger(quantity) || quantity < 1 || quantity > 999) return null;
-    items.push({ barcode: line(item.barcode, 200) || null, label, quantity });
+    const clean: LeadItem = { barcode: line(item.barcode, 200) || null, label, quantity };
+    for (const key of ["name", "brand", "code"] as const) {
+      const value = line(item[key], 200);
+      // An emptied brand or code stays empty; an emptied name goes back to the product's.
+      if (value || (key !== "name" && item[key] === "")) clean[key] = value;
+    }
+    for (const [key, max] of [["price", 10_000_000], ["buyprice", 10_000_000], ["discount", 100]] as const) {
+      if (item[key] === undefined || item[key] === null) continue;
+      const value = item[key];
+      if (typeof value !== "number" || !(value >= 0 && value <= max)) return null;
+      clean[key] = Math.round(value * 100) / 100;
+    }
+    if (item.added === true) clean.added = true;
+    items.push(clean);
   }
   return items;
 }
@@ -218,7 +246,7 @@ export interface MailProvider { id: string; name: string; host: string; help: st
 
 /** Known providers; any other works with its IMAP server name. */
 export const PROVIDERS: MailProvider[] = [
-  { id: "titan", name: "Titan", host: "imap.titan.email", imap: true, help: "Dans Titan, activez l'accès aux applications tierces (Paramètres), puis utilisez le mot de passe de la boîte." },
+  { id: "titan", name: "Titan", host: "imap.titan.email", imap: true, help: "Utilisez le mot de passe de la boîte. Si elle demande un code en plus du mot de passe, créez un mot de passe d'application dans Titan." },
   { id: "hostinger", name: "Hostinger", host: "imap.hostinger.com", imap: true, help: "Utilisez le mot de passe de la boîte mail Hostinger." },
   { id: "gmail", name: "Gmail", host: "imap.gmail.com", imap: true, help: "Créez un mot de passe d'application dans votre compte Google (la validation en deux étapes doit être active). Le mot de passe habituel ne marche pas." },
   { id: "namecheap", name: "Namecheap", host: "mail.privateemail.com", imap: true, help: "Utilisez le mot de passe de la boîte Private Email." },

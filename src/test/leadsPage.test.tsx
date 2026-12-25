@@ -68,6 +68,31 @@ describe('Leads', () => {
     expect(service.convert).toHaveBeenCalledWith('l1', 'c1');
   });
 
+  it('edits every line and adds a product outside the catalogue', async () => {
+    open('/leads/liste?lead=l1');
+    const create = await screen.findByRole('button', { name: 'Créer le devis' });
+    const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    fireEvent.click(screen.getByRole('button', { name: 'Machine à café 2 groupes' }));
+    type('Nom du produit sur le devis', 'Machine pro');
+    fireEvent.click(screen.getByRole('button', { name: 'Terminé' }));
+    type('Prix unitaire TTC, Machine pro', '27000');
+    type('Remise (%), Machine pro', '10');
+    // The line the catalogue does not have only needs a price.
+    type('Prix unitaire TTC, tables inox', '900');
+    expect(create).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Produit hors catalogue' }));
+    type('Désignation *', 'Hotte sur mesure');
+    type('Prix unitaire TTC *', '4200');
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter au devis' }));
+    service.update.mockResolvedValue(detail());
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(service.update).toHaveBeenCalledWith('l1', { discount: 0, items: [
+      { barcode: 'MC-2G', label: 'machine à café', quantity: 1, name: 'Machine pro', price: 27000, discount: 10 },
+      { barcode: null, label: 'tables inox', quantity: 3, name: 'tables inox', price: 900 },
+      { barcode: null, label: 'Hotte sur mesure', quantity: 1, name: 'Hotte sur mesure', brand: '', code: '', price: 4200, added: true },
+    ] }));
+  });
+
   it('has the AI read again an email it could not sort', async () => {
     open('/leads/liste?lead=l1');
     service.get.mockResolvedValue(detail({ items: [], need: 'Devis' }));

@@ -9,7 +9,22 @@ export type LeadStatus = 'nouveau' | 'discussion' | 'devis' | 'gagne' | 'perdu';
 export type LeadLanguage = 'fr' | 'ar' | 'en';
 export type LeadChannel = 'email' | 'whatsapp' | 'note';
 
-export interface LeadItem { barcode: string | null; label: string; quantity: number }
+/** One product asked for. What was changed by hand is kept beside the
+ *  catalogue: a line with a name and a price but no barcode is off-catalogue. */
+export interface LeadItem {
+  barcode: string | null;
+  label: string;
+  quantity: number;
+  name?: string;
+  brand?: string;
+  code?: string;
+  price?: number;
+  buyprice?: number;
+  /** Of this line, in %. Without it, the lead's own discount applies. */
+  discount?: number;
+  /** Added by hand: the client did not write it. */
+  added?: boolean;
+}
 
 export interface Lead {
   id: string;

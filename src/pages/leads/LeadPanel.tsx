@@ -125,36 +125,40 @@ export function LeadPanel({ id, data, onLead, onGone }: LeadsViewProps & { id: s
         {editing && <EditClient key={lead.id} detail={detail} busy={busy} onSave={async values => { if (await save(values, 'Enregistré')) setEditing(false); }} onCancel={() => setEditing(false)} />}
         {tab === 'demande' ? (
           <>
-            <section className="space-y-2">
-              <h3 className="font-semibold">Ce qu’il demande</h3>
-              <p className="text-sm">{lead.need || lead.subject}</p>
-              {!lead.quote_id && lead.items.every(i => !i.barcode) && <button className={btnSecondary} disabled={busy} onClick={() => void run(() => LeadsService.reread(id), 'Email relu').then(read => { if (read) setReads(n => n + 1); })}>{busy ? 'Un instant…' : 'Relire l’email avec l’IA'}</button>}
-              {lead.missing.length > 0 && <p className="text-sm text-muted-foreground">À demander : {lead.missing.join(', ')}</p>}
-              <details className="text-sm">
-                <summary className="min-h-8 cursor-pointer font-medium text-primary">Lire l’email d’origine</summary>
-                <div className="mt-2 rounded-lg bg-secondary/60 p-3">
-                  <p className="mb-2 font-medium">{lead.subject || 'Sans objet'}</p>
-                  <p className="whitespace-pre-wrap break-words" dir="auto">{lead.body}</p>
-                </div>
-              </details>
-            </section>
-            <LeadQuote key={`${lead.id}-${lead.quote_id}-${reads}`} detail={detail} data={data} busy={busy} run={run} />
-            <section className="space-y-2">
-              <h3 className="font-semibold">Confier à un agent</h3>
-              <p className="text-sm text-muted-foreground">L’agent reçoit le client sur WhatsApp. Il n’a pas accès aux leads.</p>
-              <div className="flex flex-wrap gap-2">
-                <select className={fieldAuto} aria-label="Agent" value={lead.assigned_user_id || ''} disabled={busy} onChange={e => void save({ assigned_user_id: e.target.value || null })}>
-                  <option value="">Personne</option>
-                  {data.agents.map(a => <option key={a.id} value={a.id}>{agentName(a)}</option>)}
-                </select>
-                {agent && (agent.phone
-                  ? <a className={btnSecondary} target="_blank" rel="noopener noreferrer" href={buildWhatsAppShareUrl(agent.phone, handOffMessage(lead, detail.products))}>Lui envoyer sur WhatsApp</a>
-                  : <span className="self-center text-sm text-muted-foreground">Pas de téléphone. <Link className="text-primary underline" to="/admin/users">L’ajouter</Link></span>)}
+            <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px] xl:gap-8">
+              <section className="space-y-2">
+                <h3 className="font-semibold">Ce qu’il demande</h3>
+                <p className="text-sm">{lead.need || lead.subject}</p>
+                {!lead.quote_id && lead.items.every(i => !i.barcode && !i.name) && <button className={btnSecondary} disabled={busy} onClick={() => void run(() => LeadsService.reread(id), 'Email relu').then(read => { if (read) setReads(n => n + 1); })}>{busy ? 'Un instant…' : 'Relire l’email avec l’IA'}</button>}
+                {lead.missing.length > 0 && <p className="text-sm text-muted-foreground">À demander : {lead.missing.join(', ')}</p>}
+                <details className="text-sm">
+                  <summary className="min-h-8 cursor-pointer font-medium text-primary">Lire l’email d’origine</summary>
+                  <div className="mt-2 rounded-lg bg-secondary/60 p-3">
+                    <p className="mb-2 font-medium">{lead.subject || 'Sans objet'}</p>
+                    <p className="whitespace-pre-wrap break-words" dir="auto">{lead.body}</p>
+                  </div>
+                </details>
+              </section>
+              <div className="space-y-4">
+                <section className="space-y-2">
+                  <h3 className="font-semibold">Confier à un agent</h3>
+                  <p className="text-sm text-muted-foreground">L’agent reçoit le client sur WhatsApp. Il n’a pas accès aux leads.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <select className={fieldAuto} aria-label="Agent" value={lead.assigned_user_id || ''} disabled={busy} onChange={e => void save({ assigned_user_id: e.target.value || null })}>
+                      <option value="">Personne</option>
+                      {data.agents.map(a => <option key={a.id} value={a.id}>{agentName(a)}</option>)}
+                    </select>
+                    {agent && (agent.phone
+                      ? <a className={btnSecondary} target="_blank" rel="noopener noreferrer" href={buildWhatsAppShareUrl(agent.phone, handOffMessage(lead, detail.products))}>Lui envoyer sur WhatsApp</a>
+                      : <span className="self-center text-sm text-muted-foreground">Pas de téléphone. <Link className="text-primary underline" to="/admin/users">L’ajouter</Link></span>)}
+                  </div>
+                </section>
+                {(lead.phone || lead.email) && <button className={btnPrimary} onClick={() => setTab('messages')}><Mail className="h-4 w-4" aria-hidden="true" />Répondre au client</button>}
               </div>
-            </section>
+            </div>
+            <LeadQuote key={`${lead.id}-${lead.quote_id}-${reads}`} detail={detail} data={data} busy={busy} run={run} />
           </>
         ) : <LeadMessages key={lead.id} detail={detail} busy={busy} run={run} />}
-        {tab === 'demande' && (lead.phone || lead.email) && <button className={btnPrimary} onClick={() => setTab('messages')}><Mail className="h-4 w-4" aria-hidden="true" />Répondre au client</button>}
       </div>
       {losing && <LostReasonDialog name={leadTitle(lead)} onClose={() => setLosing(false)} onChoose={reason => { setLosing(false); void save({ status: 'perdu', lost_reason: reason }); }} />}
     </article>

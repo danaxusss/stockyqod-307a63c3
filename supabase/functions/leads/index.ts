@@ -426,7 +426,7 @@ async function adminAction(db: Db, action: string, body: Record<string, unknown>
       if (lead.quote_id) throw new Refused(409, "Le devis existe déjà : modifiez-le dans Devis.");
       if ("items" in v) {
         const items = parseItems(v.items);
-        if (!items) throw new Refused(400, "Quantité ou produit invalide.");
+        if (!items) throw new Refused(400, "Quantité, prix ou produit invalide.");
         values.items = items;
       }
       if ("discount" in v) {
@@ -448,7 +448,7 @@ async function adminAction(db: Db, action: string, body: Record<string, unknown>
   }
 
   if (action === "reread") {
-    if (lead.quote_id || lead.items.some((i: LeadItem) => i.barcode)) throw new Refused(409, "Ce lead a déjà ses produits.");
+    if (lead.quote_id || lead.items.some((i: LeadItem) => i.barcode || i.name)) throw new Refused(409, "Ce lead a déjà ses produits.");
     const email = parseIncoming({ from_name: lead.name, from_email: lead.email, to: "", subject: lead.subject, text: lead.body, received_at: lead.received_at });
     if (!email) throw new Refused(400, "Cet email est vide.");
     const result = await sortEmail(db, email, await ownAddresses(db));
@@ -508,7 +508,7 @@ async function adminAction(db: Db, action: string, body: Record<string, unknown>
       const known: Record<string, string> = {
         "Lead already has a quote": "Ce lead a déjà un devis.", "Confirm the lead first": "Confirmez d'abord que c'est un client.",
         "Company not found": "Société introuvable.", "Lead has no products": "Ajoutez au moins un produit.",
-        "Choose a catalogue product for every line": "Choisissez un produit du catalogue pour chaque ligne.",
+        "Choose a catalogue product for every line": "Choisissez un produit ou donnez un prix pour chaque ligne.",
       };
       if (known[error.message]) throw new Refused(409, known[error.message]);
       throw error;
