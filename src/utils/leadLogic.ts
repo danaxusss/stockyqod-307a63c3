@@ -37,7 +37,11 @@ export function mailboxProblems(m: Pick<LeadMailbox, 'enabled' | 'last_error' | 
 /** The reader calls every minute, even with nothing new. */
 export const readerActive = (seen: string | null, now = Date.now()) => !!seen && now - time(seen) < 5 * 60_000;
 
-export interface Task { lead: Lead; why: string; urgent: boolean; action: string }
+export interface Task {
+  lead: Lead; why: string; urgent: boolean; action: string;
+  /** The moment the row speaks of ("Attend depuis…"), in ms. */
+  from: number;
+}
 
 /** What waits for the super admin, most urgent first. */
 export function todayQueue(leads: Lead[], settings: Pick<LeadSettings, 'response_hours' | 'followup_days'>, now = Date.now()): Task[] {
@@ -45,16 +49,40 @@ export function todayQueue(leads: Lead[], settings: Pick<LeadSettings, 'response
   for (const lead of leads) {
     if (isSnoozed(lead, now)) continue;
     const at = time(lead.last_inbound_at || lead.received_at);
-    const add = (rank: number, why: string, urgent: boolean, action: string) => tasks.push({ lead, why, urgent, action, rank, at });
+    const add = (rank: number, why: string, urgent: boolean, action: string, from = at) => tasks.push({ lead, why, urgent, action, from, rank, at });
     if (isLate(lead, settings, now)) add(0, `Attend depuis ${since(lead.last_inbound_at || lead.received_at, now)}`, true, 'Répondre');
     else if (hasReplied(lead)) add(1, 'Le client a répondu', true, 'Lire');
-    else if (lead.box === 'leads' && lead.status === 'nouveau') add(lead.hot ? 2 : 3, `Reçu il y a ${since(lead.received_at, now)}`, false, 'Répondre');
+    else if (lead.box === 'leads' && lead.status === 'nouveau') add(lead.hot ? 2 : 3, `Reçu il y a ${since(lead.received_at, now)}`, false, 'Répondre', time(lead.received_at));
     else if (lead.box === 'leads' && lead.status === 'devis' && now - time(lead.last_outbound_at) > settings.followup_days * DAY) {
-      add(4, `Devis sans réponse depuis ${since(lead.last_outbound_at, now)}`, false, 'Relancer');
+      add(4, `Devis sans réponse depuis ${since(lead.last_outbound_at, now)}`, false, 'Relancer', time(lead.last_outbound_at));
     } else if (lead.box === 'verifier') add(5, 'L’IA hésite, à vous de décider', false, 'Décider');
   }
   // Late clients: hot ones first, then the longest wait.
   return tasks.sort((a, b) => a.rank - b.rank || (a.rank === 0 ? Number(b.lead.hot) - Number(a.lead.hot) : 0) || a.at - b.at);
+}
+
+/** The client wrote to this site, first or among others. */
+export const fromSite = (l: Lead, site: string) => l.site === site || l.other_sites.includes(site);
+
+export const PERIODS = { jour: 'Aujourd’hui', semaine: '7 derniers jours', mois: '30 derniers jours', ancien: 'Plus de 30 jours' };
+export const SORTS = { urgent: 'Plus urgent', recent: 'Plus récent', ancien: 'Plus ancien', site: 'Site (A à Z)', montant: 'Montant' };
+export interface QueueView { site: string; period: string; sort: string }
+
+/** The day's list as asked for on screen. Ties, and any unknown value, keep the order of urgency. */
+export function viewQueue(tasks: Task[], { site, period, sort }: QueueView, value: (l: Lead) => number, now = Date.now()): Task[] {
+  const kept = tasks.filter(({ lead, from }) => {
+    if (site && !fromSite(lead, site)) return false;
+    if (period === 'jour') return from >= new Date(now).setHours(0, 0, 0, 0);
+    if (period === 'semaine') return now - from <= 7 * DAY;
+    if (period === 'mois') return now - from <= 30 * DAY;
+    if (period === 'ancien') return now - from > 30 * DAY;
+    return true;
+  });
+  if (sort === 'recent') return kept.sort((a, b) => b.from - a.from);
+  if (sort === 'ancien') return kept.sort((a, b) => a.from - b.from);
+  if (sort === 'site') return kept.sort((a, b) => a.lead.site.localeCompare(b.lead.site));
+  if (sort === 'montant') return kept.sort((a, b) => value(b.lead) - value(a.lead));
+  return kept;
 }
 
 export interface Amounts { total: number; cost: number; margin: number | null; unknown: number }

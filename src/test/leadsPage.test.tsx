@@ -56,6 +56,21 @@ describe('Leads', () => {
     expect(screen.getByRole('link', { name: 'Répondre : Salma Berrada' })).toHaveAttribute('href', '/leads/liste?lead=l1');
   });
 
+  it('filters the day by site and date, also one by one', async () => {
+    open('/leads', { leads: [LEAD, { ...LEAD, id: 'l2', name: 'Omar', site: 'fourniresto.ma' }] });
+    expect(await screen.findByText('2 clients attendent une réponse')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Filtrer par site'), { target: { value: 'fourniresto.ma' } });
+    expect(screen.getByText('1 client attend une réponse')).toBeInTheDocument();
+    expect(screen.queryByText('Salma Berrada')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Traiter un par un' }));
+    expect(screen.getByText('1 restant')).toBeInTheDocument();
+    expect(service.get).toHaveBeenCalledWith('l2');
+    fireEvent.click(screen.getByRole('button', { name: 'Quitter' }));
+    fireEvent.change(screen.getByLabelText('Filtrer par date'), { target: { value: 'jour' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tout afficher' }));
+    expect(screen.getByText('2 clients attendent une réponse')).toBeInTheDocument();
+  });
+
   it('makes the quote only once every line has a catalogue product', async () => {
     open('/leads/liste?lead=l1');
     const create = await screen.findByRole('button', { name: 'Créer le devis' });
