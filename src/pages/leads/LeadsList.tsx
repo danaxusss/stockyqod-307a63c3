@@ -5,7 +5,7 @@ import { btnSecondary, EmptyState, field, fieldAuto, panel } from '../../compone
 import { useToast } from '../../context/ToastContext';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { formatMoney } from '../../utils/format';
-import { agentName, hasReplied, isLate, leadValue, since, STATUS_LABELS } from '../../utils/leadLogic';
+import { agentName, fromSite, hasReplied, isLate, leadValue, since, STATUS_LABELS } from '../../utils/leadLogic';
 import { LeadsService, type Lead, type LeadStatus } from '../../utils/leadsService';
 import { LeadPanel } from './LeadPanel';
 import { LostReasonDialog } from './LostReasonDialog';
@@ -41,7 +41,7 @@ export function LeadsList(props: LeadsViewProps) {
   const sites = useMemo(() => [...new Set(data.leads.map(l => l.site).filter(Boolean))].sort(), [data.leads]);
   const words = fold(query).split(/\s+/).filter(Boolean);
   const matching = data.leads.filter(l => {
-    if (site && l.site !== site && !l.other_sites.includes(site)) return false;
+    if (site && !fromSite(l, site)) return false;
     const text = fold([l.name, l.need, l.city, l.phone, l.phone.replace(/\D/g, ''), l.email, l.site, l.subject, l.lead_number, ...l.items.map(i => i.label)].join(' '));
     return words.every(w => text.includes(w));
   });
@@ -95,7 +95,7 @@ export function LeadsList(props: LeadsViewProps) {
       ) : (
         <>
           <div className="flex gap-1 overflow-x-auto" role="group" aria-label="Afficher">
-            {[...SEGMENTS.map(s => ({ ...s, count: data.leads.filter(l => s.has(l) && (!site || l.site === site || l.other_sites.includes(site))).length })), { id: IGNORED, label: 'Ignorés', count: data.ignored.length }].map(s => (
+            {[...SEGMENTS.map(s => ({ ...s, count: data.leads.filter(l => s.has(l) && (!site || fromSite(l, site))).length })), { id: IGNORED, label: 'Ignorés', count: data.ignored.length }].map(s => (
               <button key={s.id} aria-pressed={segment === s.id && !words.length} onClick={() => { setSegment(s.id); setQuery(''); }}
                 className={`min-h-10 shrink-0 rounded-lg px-3 text-sm ${segment === s.id && !words.length ? 'bg-primary/10 font-semibold text-primary' : 'font-medium text-muted-foreground hover:bg-secondary'}`}>
                 {s.label} <span className="tabular-nums">{s.count}</span>

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   catalogueWords, clientAddress, detectProvider, isMailHost, mailboxIssues, parseFacts, parseIncoming, parseItems, parseSorting, sortQuestion, unsorted, worthAlert, type IncomingEmail,
 } from '../../supabase/functions/_shared/leads';
-import { amounts, draftMessage, handOffMessage, leadValue, mailboxProblems, mailtoUrl, resultsBySite, suggestedTemplate, todayQueue } from '../utils/leadLogic';
+import { amounts, draftMessage, handOffMessage, leadValue, mailboxProblems, mailtoUrl, resultsBySite, suggestedTemplate, todayQueue, viewQueue } from '../utils/leadLogic';
 import type { Lead, LeadProducts } from '../utils/leadsService';
 
 const OWN = ['contact@restonet.ma', 'ventes.exemple@gmail.com'];
@@ -115,6 +115,29 @@ describe('the day', () => {
       lead({ id: 'won', status: 'gagne' }),
     ], { response_hours: 2, followup_days: 2 }, NOW);
     expect(queue.map(t => t.lead.id)).toEqual(['latest', 'late', 'replied', 'hot', 'new', 'silent', 'doubt']);
+  });
+
+  it('filters and sorts what waits by site and time', () => {
+    const DAYS = 24;
+    const queue = todayQueue([
+      lead({ id: 'old', site: 'b.ma', other_sites: ['c.ma'], received_at: ago(40 * DAYS), last_inbound_at: ago(40 * DAYS) }),
+      lead({ id: 'week', site: 'a.ma', received_at: ago(5 * DAYS), last_inbound_at: ago(5 * DAYS) }),
+      lead({ id: 'month', site: 'b.ma', received_at: ago(20 * DAYS), last_inbound_at: ago(20 * DAYS) }),
+      // An old request, but the quote left 3 days ago: the row says 3 days.
+      lead({ id: 'quoted', site: 'c.ma', status: 'devis', received_at: ago(50 * DAYS), last_inbound_at: ago(50 * DAYS), last_outbound_at: ago(3 * DAYS) }),
+    ], { response_hours: 2, followup_days: 2 }, NOW);
+    const ids = (view: Partial<Parameters<typeof viewQueue>[1]>) =>
+      viewQueue(queue, { site: '', period: '', sort: '', ...view }, l => (l.id === 'week' ? 10 : 0), NOW).map(t => t.lead.id);
+    expect(ids({})).toEqual(['old', 'month', 'week', 'quoted']);
+    expect(ids({ site: 'c.ma' })).toEqual(['old', 'quoted']);
+    expect(ids({ period: 'jour' })).toEqual([]);
+    expect(ids({ period: 'semaine' })).toEqual(['week', 'quoted']);
+    expect(ids({ period: 'mois', site: 'b.ma' })).toEqual(['month']);
+    expect(ids({ period: 'ancien' })).toEqual(['old']);
+    expect(ids({ sort: 'recent' })).toEqual(['quoted', 'week', 'month', 'old']);
+    expect(ids({ sort: 'ancien' })).toEqual(['old', 'month', 'week', 'quoted']);
+    expect(ids({ sort: 'site' })).toEqual(['week', 'old', 'month', 'quoted']);
+    expect(ids({ sort: 'montant' })[0]).toBe('week');
   });
 
   it('counts like the quote does, and never shows a margin it cannot know', () => {
