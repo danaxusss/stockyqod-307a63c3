@@ -252,7 +252,8 @@ async function readerAction(db: Db, action: string, body: Record<string, unknown
 }
 
 // ── The super admin ─────────────────────────────────────────────────────
-async function adminAction(db: Db, action: string, body: Record<string, unknown>, actorName: string): Promise<unknown> {
+async function adminAction(db: Db, action: string, body: Record<string, unknown>, actor: { id: string; name: string }): Promise<unknown> {
+  const actorName = actor.name;
   if (action === "list") {
     const [leads, ignored, mailboxes, settings, users, companies] = await Promise.all([
       db.from("leads").select(LEAD_COLUMNS).order("received_at", { ascending: false }).limit(1000),
@@ -355,6 +356,16 @@ async function adminAction(db: Db, action: string, body: Record<string, unknown>
     if (!(hours >= 1 && hours <= 72) || !(days >= 1 && days <= 30)) throw new Refused(400, "Délai invalide.");
     const { error } = await db.from("lead_settings").update({ response_hours: hours, followup_days: days, updated_at: new Date().toISOString() }).eq("id", "main");
     if (error) throw error;
+    return { ok: true };
+  }
+
+  if (action === "test_alert") {
+    const endpoint = text(body.endpoint, 1000);
+    if (!endpoint) throw new Refused(400, "Appareil inconnu.");
+    const result = await pushTo(db, [actor.id], { title: "Alertes activées", body: "Les nouvelles demandes de prix arriveront ici.", url: "/leads", tag: "lead-test" }, endpoint);
+    if (!result.configured) throw new Refused(503, "Les notifications ne sont pas configurées sur le serveur (clés VAPID).");
+    if (!result.devices) throw new Refused(409, "Cet appareil n'est pas enregistré. Réactivez les alertes.");
+    if (!result.sent) throw new Refused(502, "Le service de notifications de cet appareil a refusé l'envoi.");
     return { ok: true };
   }
 
@@ -550,7 +561,7 @@ serve(async (req) => {
     if (!session.user.is_superadmin) return await refuse();
     const blocked = await guard(req, [{ bucket: "leads:admin", id: session.user.id, max: 240, window: 60 }]);
     if (blocked) return blocked;
-    return json(req, await adminAction(db, action, body, session.user.custom_seller_name || session.user.username));
+    return json(req, await adminAction(db, action, body, { id: session.user.id, name: session.user.custom_seller_name || session.user.username }));
   } catch (e) {
     if (e instanceof Refused) return json(req, { error: e.message }, e.status);
     // Never log what an email says.

@@ -199,5 +199,6 @@ export class LeadsService {
   static saveMailbox(mailbox: MailboxInput) { return invoke<{ ok: true }>({ action: 'save_mailbox', mailbox }); }
   static deleteMailbox(id: string) { return invoke<{ ok: true }>({ action: 'delete_mailbox', id }); }
   static saveSettings(settings: Pick<LeadSettings, 'response_hours' | 'followup_days'>) { return invoke<{ ok: true }>({ action: 'save_settings', ...settings }); }
+  static testAlert(endpoint: string) { return invoke<{ ok: true }>({ action: 'test_alert', endpoint }); }
   static resetReader() { return invoke<{ ok: true }>({ action: 'reset_reader' }); }
 }

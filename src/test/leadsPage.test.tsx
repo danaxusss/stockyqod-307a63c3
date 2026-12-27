@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import LeadsPage from '../pages/leads/LeadsPage';
 import { ToastProvider } from '../context/ToastContext';
+import * as pushLib from '../tasks/lib/push';
 import { LeadsService, type Lead, type LeadsData } from '../utils/leadsService';
 
 const user = vi.hoisted(() => ({ superAdmin: true }));
@@ -17,9 +18,15 @@ vi.mock('../utils/leadsService', () => ({
   encryptPassword: vi.fn(async (password: string) => `chiffré(${password.length})`),
   LeadsService: {
     load: vi.fn(), get: vi.fn(), update: vi.fn(), reread: vi.fn(), addMessage: vi.fn(), deleteMessage: vi.fn(), ignore: vi.fn(), rescue: vi.fn(), convert: vi.fn(),
-    rewrite: vi.fn(), tryEmail: vi.fn(), detectProvider: vi.fn(), saveMailbox: vi.fn(), deleteMailbox: vi.fn(), saveSettings: vi.fn(), resetReader: vi.fn(),
+    rewrite: vi.fn(), tryEmail: vi.fn(), detectProvider: vi.fn(), saveMailbox: vi.fn(), deleteMailbox: vi.fn(), saveSettings: vi.fn(), resetReader: vi.fn(), testAlert: vi.fn(),
   },
 }));
+vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1' } }) }));
+vi.mock('../tasks/lib/push', () => ({
+  pushSupported: vi.fn(() => true), pushPermission: vi.fn(() => 'default'), isPushEnabled: vi.fn(async () => false),
+  enablePush: vi.fn(async () => true), pushEndpoint: vi.fn(async () => 'https://push.test/1'),
+}));
+const push = vi.mocked(pushLib);
 const service = vi.mocked(LeadsService);
 
 const LEAD: Lead = {
@@ -40,7 +47,7 @@ function open(path: string, values: Record<string, unknown> = {}) {
   service.get.mockResolvedValue(detail());
   render(<ToastProvider><MemoryRouter initialEntries={[path]}><Routes><Route path="/leads/:view?" element={<LeadsPage />} /></Routes></MemoryRouter></ToastProvider>);
 }
-afterEach(() => { vi.clearAllMocks(); vi.unstubAllGlobals(); user.superAdmin = true; });
+afterEach(() => { vi.clearAllMocks(); vi.unstubAllGlobals(); user.superAdmin = true; localStorage.clear(); });
 
 describe('Leads', () => {
   it('shows nothing to anyone but the super admin, and asks the server nothing', () => {
@@ -138,6 +145,37 @@ describe('Leads', () => {
   it('shows the email as plain text', async () => {
     open('/leads/liste?lead=l1');
     expect(await screen.findByText('Texte <b>brut</b>')).toBeInTheDocument();
+  });
+
+  it('turns phone alerts on from the first page, and proves it with a test', async () => {
+    open('/leads');
+    fireEvent.click(await screen.findByRole('button', { name: 'Activer' }));
+    await waitFor(() => expect(service.testAlert).toHaveBeenCalledWith('https://push.test/1'));
+    expect(push.enablePush).toHaveBeenCalledWith('u1');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Activer' })).toBeNull());
+  });
+
+  it('says why a test alert did not leave', async () => {
+    push.isPushEnabled.mockResolvedValueOnce(true);
+    service.testAlert.mockRejectedValueOnce(new Error('Clés VAPID absentes'));
+    open('/leads/reglages');
+    fireEvent.click(await screen.findByRole('button', { name: 'Tester' }));
+    expect(await screen.findByText('Clés VAPID absentes')).toBeInTheDocument();
+  });
+
+  it('registers again a device that already receives alerts, and does not ask', async () => {
+    push.isPushEnabled.mockResolvedValueOnce(true);
+    open('/leads');
+    await waitFor(() => expect(push.enablePush).toHaveBeenCalledWith('u1'));
+    expect(screen.queryByRole('button', { name: 'Activer' })).toBeNull();
+    expect(service.testAlert).not.toHaveBeenCalled();
+  });
+
+  it('stops asking on this device after "Plus tard"', async () => {
+    open('/leads');
+    fireEvent.click(await screen.findByRole('button', { name: 'Plus tard' }));
+    expect(screen.queryByRole('button', { name: 'Activer' })).toBeNull();
+    expect(localStorage.getItem('stocky_leads_alerts_later')).toBe('1');
   });
 
   it('says which mailbox to repair, and how', async () => {

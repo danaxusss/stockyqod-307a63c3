@@ -41,6 +41,13 @@ export async function isPushEnabled(): Promise<boolean> {
   return !!sub && usesCurrentKey(sub);
 }
 
+/** This device's push address, when notifications are on. */
+export async function pushEndpoint(): Promise<string | null> {
+  if (!pushSupported()) return null;
+  const reg = await navigator.serviceWorker.getRegistration();
+  return (await reg?.pushManager.getSubscription())?.endpoint ?? null;
+}
+
 async function persistSubscription(userId: string, sub: PushSubscription) {
   const json = sub.toJSON();
   const keys = json.keys || ({} as Record<string, string>);
