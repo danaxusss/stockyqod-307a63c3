@@ -3,11 +3,10 @@ import { Plus } from 'lucide-react';
 import { btnDanger, btnPrimary, btnSecondary, checkbox, EmptyState, field, fieldLabel, panel, textArea } from '../../components/backoffice/BackOfficeUi';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { useToast } from '../../context/ToastContext';
-import { useAuth } from '../../hooks/useAuth';
-import { enablePush, isPushEnabled, pushSupported } from '../../tasks/lib/push';
 import { mailboxProblems, readerActive, since } from '../../utils/leadLogic';
 import { encryptPassword, LeadsService, type LeadMailbox, type SortedPreview } from '../../utils/leadsService';
 import { detectProvider, provider, PROVIDERS } from '../../../supabase/functions/_shared/leads';
+import { PhoneAlerts } from './LeadAlerts';
 import { Tag, type LeadsViewProps } from './leadsUi';
 
 export function LeadsSettings({ data, reload }: LeadsViewProps) {
@@ -64,27 +63,6 @@ function MailboxRow({ mailbox: m, onEdit }: { mailbox: LeadMailbox; onEdit: () =
       </span>
       <button className={btnSecondary} aria-label={`Modifier ${m.email}`} onClick={onEdit}>Modifier</button>
     </li>
-  );
-}
-
-/** New requests and lasting mailbox problems are pushed to the devices where this is on. */
-function PhoneAlerts() {
-  const { showToast } = useToast();
-  const { currentUser } = useAuth();
-  const [on, setOn] = useState<boolean | null>(null);
-  useEffect(() => { isPushEnabled().then(setOn, () => setOn(false)); }, []);
-  const turnOn = async () => {
-    try {
-      if (currentUser && await enablePush(currentUser.id)) setOn(true);
-      else showToast({ type: 'error', message: 'Autorisez les notifications de Stocky dans votre navigateur.' });
-    } catch (e) { showToast({ type: 'error', message: (e as Error).message }); }
-  };
-  if (on === null) return null;
-  return (
-    <section className={`${panel} flex flex-wrap items-center justify-between gap-3 p-4`}>
-      <div><h2 className="font-semibold">Alertes</h2><p className="text-sm text-muted-foreground">Une notification à chaque demande de prix, et quand une boîte est à réparer.</p></div>
-      {on ? <Tag tone="green">Actives sur cet appareil</Tag> : pushSupported() ? <button className={btnSecondary} onClick={() => void turnOn()}>Activer ici</button> : <Tag>Indisponibles ici</Tag>}
-    </section>
   );
 }
 

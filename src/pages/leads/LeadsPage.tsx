@@ -6,6 +6,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { btnPrimary, btnSecondary, EmptyState, LoadingState } from '../../components/backoffice/BackOfficeUi';
 import { LEADS_PATH } from '../../lib/navigation';
 import { LeadsService, type Lead, type LeadsData } from '../../utils/leadsService';
+import { AlertsPrompt } from './LeadAlerts';
 import { LeadsToday } from './LeadsToday';
 import { LeadsList } from './LeadsList';
 import { LeadsResults } from './LeadsResults';
@@ -84,7 +85,7 @@ function Leads() {
       ) : view === 'liste' ? <LeadsList {...props} />
         : view === 'resultats' ? <LeadsResults {...props} />
           : view === 'reglages' ? <LeadsSettings {...props} />
-            : <LeadsToday {...props} />}
+            : <><AlertsPrompt /><LeadsToday {...props} /></>}
     </div>
   );
 }
