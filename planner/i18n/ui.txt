@@ -354,6 +354,22 @@ un grill|a grill|شواية
 une saladette|a salad counter|طاولة سلطات
 un four rotatif|a rotary oven|فرن دوار
 deux pétrins|two dough mixers|عجانتان
+un cuiseur à pâtes|a pasta cooker|جهاز طهي المعكرونة
+une salamandre|a salamander grill|سلمندر
+une machine à glaçons|an ice machine|آلة ثلج
+une friteuse|a fryer|مقلاة
+sans buffet|no buffet|بدون بوفيه
+une marmite|a boiling pan|قدر طهي كبير
+un lave-verres|a glasswasher|غسالة كؤوس
+une machine à café|a coffee machine|آلة قهوة
+un lave-vaisselle|a dishwasher|غسالة أواني
+une vitrine réfrigérée|a refrigerated display|واجهة مبردة
+un congélateur coffre|a chest freezer|مجمد أفقي
+deux trancheurs|two slicers|آلتا تقطيع
+sans trancheur|no slicer|بدون آلة تقطيع
+un trancheur|a slicer|آلة تقطيع
+sans grill|no grill|بدون شواية
+sans laminoir|no dough sheeter|بدون آلة رق العجين
 sans cellule|no blast chiller|بدون خلية تبريد
 Quelle est votre activité ?|What is your business?|ما هو نشاطك؟
 Nous dessinons votre cuisine à partir de quelques réponses.|We draw your kitchen from a few answers.|نرسم مطبخك انطلاقا من بضع إجابات.
