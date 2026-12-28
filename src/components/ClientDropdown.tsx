@@ -91,7 +91,8 @@ export function ClientDropdown({ value, onChange, placeholder = 'Rechercher un c
   const dropdown = showDropdown ? (
     <div
       style={dropdownStyle}
-      className="bg-popover border border-border rounded-lg shadow-lg overflow-hidden max-h-56 overflow-y-auto"
+      data-client-dropdown
+      className="pointer-events-auto bg-popover border border-border rounded-lg shadow-lg overflow-hidden max-h-56 overflow-y-auto"
     >
       {loading && (
         <div className="px-3 py-2 text-xs text-muted-foreground">Recherche...</div>

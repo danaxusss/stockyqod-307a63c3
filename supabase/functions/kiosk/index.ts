@@ -591,13 +591,8 @@ serve(async (req) => {
       const clientId = text(body.client_id, 80);
       let client: Record<string, unknown> | null = null;
       if (clientId) {
-        if (!UUID_RE.test(clientId)) return json(req, { error: "Client not found" }, 404);
-        const { data, error } = await supabase.from("clients")
-          .select("id, full_name, phone_number, email, address, city, ice, client_code, is_individual")
-          .eq("id", clientId).maybeSingle();
-        if (error) throw error;
-        if (!data) return json(req, { error: "Client not found" }, 404);
-        client = data;
+        client = await findClient(supabase, clientId);
+        if (!client) return json(req, { error: "Client not found" }, 404);
       }
 
       const created = await createRequestOnce(supabase, profile, parsed, convert ? null : offlineRef(body));
@@ -615,31 +610,8 @@ serve(async (req) => {
       });
 
       let quote: { quote_id: string; quote_number: string } | null = null;
-      if (convert) {
-        const { data, error } = await supabase.rpc("convert_kiosk_request", {
-          p_request_id: created.request_id,
-          p_actor_user_id: staff.id,
-          p_actor_name: actorName,
-        });
-        if (error) throw error;
-        quote = Array.isArray(data) ? data[0] : data;
-        // The chosen client's full card (address, ICE, code) on the quote.
-        if (client && quote?.quote_id) {
-          const { data: row } = await supabase.from("quotes").select("customer_info").eq("id", quote.quote_id).maybeSingle();
-          const info = (row?.customer_info || {}) as Record<string, unknown>;
-          await supabase.from("quotes").update({
-            customer_info: {
-              ...info,
-              address: client.address || info.address || "",
-              city: client.city || info.city || "",
-              ice: client.ice || "",
-              clientCode: client.client_code || undefined,
-              isIndividual: client.is_individual === true,
-              email: info.email || client.email || null,
-            },
-          }).eq("id", quote.quote_id);
-        }
-      }
+      // The chosen client's full card (address, ICE, code) goes on the quote.
+      if (convert) quote = await convertRequest(supabase, created.request_id, staff.id, actorName, client);
       return json(req, { success: true, request_id: created.request_id, request_number: created.request_number, quote });
     }
 

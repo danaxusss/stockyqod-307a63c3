@@ -7,7 +7,7 @@ const karea=()=>has('k')?within(ctxFor('k'),()=>zarea()):0,proOn=()=>PROC.includ
 // the size of the kitchen says how much fits; the meals served, when known, say how much is needed
 // the 900 mm series: deeper and stronger, for kitchens that have the room. [need, width] -> option
 const o9=(k,w)=>N[k]?N[k][2].findIndex(p=>p.d===90&&p.w===w):-1,big9=()=>{const a=karea(),m=S.meals||0;return!S.lay?.g7&&PROC.includes(S.con)&&S.con!=='pizza'&&a>=48&&(!m||m>=90)&&o9('fourneau',80)>=0&&o9('plancha-plaque-grillade',80)>=0};
-const mealsT=()=>{const m=S.meals,a=Math.max(0,...each(()=>karea()));return m&&a&&PROC.includes(S.con)&&a<m*.25?`Cette cuisine est petite pour ${m} repas par service. Votre conseiller vérifiera avec vous.`:''};
+const mealsT=()=>{const m=S.meals,a=Math.max(0,...each(()=>karea()));return m&&a&&PROC.includes(S.con)&&a<m*.25?`Cette cuisine est petite pour ${m} repas par service. ${ag('Votre conseiller vérifiera avec vous.','À voir avec le client.')}`:''};
 function program(){const a=karea(),L=needs(),c=S.con,ml=S.meals||0,la=a>=68?3:a>=52?2:a>=36?1:0,lv=ml?Math.min(ml>180?3:ml>90?2:ml>45?1:0,la+1):la,big=lv>0,xl=lv>1,m=new Map(),set=(k,o,n=1)=>{if(N[k]&&!S.no.includes(k))m.set(k,Array.from({length:Math.max(n,S.want[k]||1)},(_,i)=>[Math.min(Array.isArray(o)?o[i]??o.at(-1):o,N[k][2].length-1),i>0||!L.includes(k)]))};
  for(const k of L)m.set(k,Array.from({length:S.want[k]||1},()=>[within(ctxFor(home({k})),()=>opt(k)),false]));
  const hot=c!=='pizza'||L.includes('fourneau');

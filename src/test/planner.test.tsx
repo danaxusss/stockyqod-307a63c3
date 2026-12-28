@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { planContent, planMessage, publicPlanUrl } from '../utils/planner';
+import { NO_PRICES, planQuote } from '../utils/planPrices';
 import type { ConfiguratorNeed } from '../../supabase/functions/_shared/configurator';
 import { parseCustomItems, parsePlan } from '../../supabase/functions/_shared/configurator';
-import { mergeLines, planAnswers, planSummary, readPlan, readPlannerSettings, type ReadPlan } from '../../supabase/functions/_shared/planner';
+import { mergeLines, planAnswers, planSummary, readPlan, readPlannerSettings, readPrices, type ReadPlan } from '../../supabase/functions/_shared/planner';
 
 // The kitchen planner in Stocky: what is read from a drawn plan, and what the client receives.
 
@@ -110,5 +111,38 @@ describe('settings of a website', () => {
     expect(readPlannerSettings(null)).toBeNull();
     expect(readPlannerSettings({ open: true, doc: false, wa: '06 61 00 00 00', max: 5 })).toEqual({ open: true, doc: false, wa: '06 61 00 00 00', max: 5 });
     expect(readPlannerSettings({ wa: 'abc' })).toHaveProperty('error');
+  });
+});
+
+describe('the products and prices beside a plan', () => {
+  const needs = NEEDS.map(({ opts, ...rest }) => ({ ...rest, opts: opts.map(({ id, n, w, d, h }) => ({ id, n, w, d, h })) }));
+  const products = {
+    p1: { ref: 'F-10', name: 'Four Stocky', price: 12000, stock: 1 }, p2: { ref: 'T-1', name: 'Table', price: 900, stock: 0 }, p3: { ref: 'C-1', name: 'Chaise', price: 300, stock: 9 },
+  };
+  const plan = { con: 'cafe', rg: 'm', floors: [floor([{ id: 'p1', x: 10, y: 10, a: 0, zo: 'k' }, { n: 'Bac à glace', w: 60, d: 70, h: 85, x: 1, y: 1, a: 0, zo: 'k' }])] };
+
+  it('says what the quote will hold, and what still needs a price', () => {
+    const quote = planQuote(plan, { needs, products, ai: '' }, null, NO_PRICES)!;
+    expect(quote.lines.map(l => [l.name, l.quantity, l.price, l.stock])).toEqual([['Four Stocky', 1, 12000, 1], ['Bac à glace', 1, null, null]]);
+    expect([quote.total, quote.missing]).toEqual([12000, 1]);
+    // What a client may be shown.
+    expect(JSON.stringify(quote.view)).not.toMatch(/12000|F-10|Four Stocky/);
+    const priced = planQuote(plan, { needs, products, ai: '' }, null, { items: { 'F-10': 11500 }, custom: { [quote.lines[1].key]: 400.5 } })!;
+    expect([priced.total, priced.missing]).toEqual([11900.5, 0]);
+  });
+
+  it('keeps the quantities and prices set in the request', () => {
+    const request = { id: 'r', request_number: 'P-1', quoted: false, sent: { items: [{ barcode: 'F-10', quantity: 1 }], custom: [] }, custom: [], items: [
+      { barcode: 'F-10', name: 'Four', quantity: 2, unit_price: 10000 }, { barcode: 'HAND', name: 'Ajouté à la main', quantity: 1, unit_price: 50 },
+    ] };
+    expect(planQuote(plan, { needs, products, ai: '' }, request, NO_PRICES)!.total).toBe(20050);
+  });
+
+  it('shows nothing to a user who makes no quotes', () => {
+    expect(planQuote(plan, { needs, products: null, ai: '' }, null, NO_PRICES)).toBeNull();
+  });
+
+  it('reads only usable prices', () => {
+    expect(readPrices({ items: { a: 10.555, b: -1, c: 'x', d: Infinity }, custom: null })).toEqual({ items: { a: 10.56 }, custom: {} });
   });
 });

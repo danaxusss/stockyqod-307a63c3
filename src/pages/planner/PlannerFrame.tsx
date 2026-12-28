@@ -1,4 +1,4 @@
-import type { Ref } from 'react';
+import { useState, type Ref } from 'react';
 import type { PlannerBrand } from '../../utils/plannerService';
 
 /** What the planner page (public/planner, built from planner/) reads when it opens. */
@@ -28,6 +28,10 @@ export interface PlannerHandle {
   state: () => string;
   plan: () => unknown;
   problems: () => { misplaced: unknown; empty: boolean };
+  /** False while the questions are still being answered. */
+  ready: () => boolean;
+  /** Replaces a product by another of the same need; false when it does not fit. */
+  swap: (from: string, to: string) => boolean;
 }
 
 declare global {
@@ -36,6 +40,7 @@ declare global {
 
 /** `setup` is read once, when the page loads: change `key` to load it again. */
 export function PlannerFrame({ setup, frameRef, onLoad }: { setup: PlannerSetup; frameRef?: Ref<HTMLIFrameElement>; onLoad?: () => void }) {
-  window.stockyPlanner = setup;
+  // Once only: another planner may open over this one, with its own setup.
+  useState(() => { window.stockyPlanner = setup; });
   return <iframe ref={frameRef} src="/planner/index.html" title="Planificateur de cuisine" allow="fullscreen" onLoad={onLoad} className="block h-full w-full border-0 bg-white" />;
 }

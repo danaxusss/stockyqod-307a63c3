@@ -8,6 +8,7 @@ import { publicPlanUrl } from '../../utils/planner';
 import { PlannerService, type PlannerPlanRow } from '../../utils/plannerService';
 
 const plain = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const today = () => new Date().toLocaleDateString('en-CA');
 const day = (value: string) => new Date(value).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** Kitchen plans: drawn by the team, or sent by the websites' clients. */
@@ -26,7 +27,9 @@ export default function PlansPage() {
 
   const shown = useMemo(() => {
     const words = plain(search).split(/\s+/).filter(Boolean);
-    return (plans || []).filter(plan => {
+    const due = (plan: PlannerPlanRow) => !!plan.customer.follow_up && plan.customer.follow_up <= today();
+    // Clients to call back today or earlier come first.
+    return [...(plans || [])].sort((a, b) => Number(due(b)) - Number(due(a))).filter(plan => {
       const text = plain([plan.name, plan.summary, plan.customer.name, plan.customer.phone, plan.customer.city, plan.company?.name, plan.request?.request_number, plan.source].filter(Boolean).join(' '));
       return words.every(word => text.includes(word));
     });
@@ -70,6 +73,7 @@ export default function PlansPage() {
                 {plan.request && <span className="shrink-0 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-700">{plan.request.request_number}</span>}
               </span>
               <span className="mt-1 block text-sm text-muted-foreground">{plan.summary}</span>
+              {plan.customer.follow_up && <span className={`mt-2 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${plan.customer.follow_up <= today() ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'}`}>À relancer le {day(`${plan.customer.follow_up}T00:00`)}</span>}
               <span className="mt-2 block text-xs text-muted-foreground">{[plan.company?.name, plan.source ? `Site ${plan.source}` : plan.author?.custom_seller_name || plan.author?.username, day(plan.updated_at)].filter(Boolean).join(' · ')}</span>
             </button>
             <div className="mt-3 flex items-center gap-2 border-t pt-3">

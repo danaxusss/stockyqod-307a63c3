@@ -162,3 +162,42 @@ export function totalStock(levels: unknown): number {
 export function canUseAgentMode(user: StaffUser): boolean {
   return !!user.can_create_quote || isCompanyReviewer(user);
 }
+
+/** A client's full card, to put on a quote; null when it no longer exists. */
+// deno-lint-ignore no-explicit-any
+export async function findClient(supabase: any, id: string): Promise<Record<string, unknown> | null> {
+  if (!UUID_RE.test(id)) return null;
+  const { data, error } = await supabase.from("clients")
+    .select("id, full_name, phone_number, email, address, city, ice, client_code, is_individual")
+    .eq("id", id).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+/** Makes the quote of a request, with the chosen client's address, ICE and code. */
+export async function convertRequest(
+  // deno-lint-ignore no-explicit-any
+  supabase: any, requestId: string, actorId: string, actorName: string, client: Record<string, unknown> | null,
+): Promise<{ quote_id: string; quote_number: string }> {
+  const { data, error } = await supabase.rpc("convert_kiosk_request", {
+    p_request_id: requestId, p_actor_user_id: actorId, p_actor_name: actorName,
+  });
+  if (error) throw error;
+  const quote = Array.isArray(data) ? data[0] : data;
+  if (client && quote?.quote_id) {
+    const { data: row } = await supabase.from("quotes").select("customer_info").eq("id", quote.quote_id).maybeSingle();
+    const info = (row?.customer_info || {}) as Record<string, unknown>;
+    await supabase.from("quotes").update({
+      customer_info: {
+        ...info,
+        address: client.address || info.address || "",
+        city: client.city || info.city || "",
+        ice: client.ice || "",
+        clientCode: client.client_code || undefined,
+        isIndividual: client.is_individual === true,
+        email: info.email || client.email || null,
+      },
+    }).eq("id", quote.quote_id);
+  }
+  return quote;
+}
