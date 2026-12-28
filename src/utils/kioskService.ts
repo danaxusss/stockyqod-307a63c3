@@ -159,7 +159,17 @@ export interface KioskAdminProfile extends KioskShowcaseSettings {
    * tablet. Absent before migration 20261224120000.
    */
   website?: string | null;
+  /** The website's kitchen planner; null = set in WordPress. Absent before migration 20261228150000. */
+  planner?: KioskPlannerSettings | null;
   company?: { name: string };
+}
+
+export interface KioskPlannerSettings {
+  open: boolean;
+  /** The client receives the plan by email; otherwise a request code and a WhatsApp link. */
+  doc: boolean;
+  wa: string;
+  max: number;
 }
 
 export interface KioskCompanyOption {
@@ -268,6 +278,8 @@ export interface KioskRequestSummary {
   submitted_at: string;
   created_at: string;
   kiosk_profile?: { name: string; require_email?: boolean; website?: string | null };
+  /** The salesperson who drew the plan in Stocky; empty for a client's own request. */
+  planner_author?: string | null;
   /** Set when a website's configurator sent a plan. */
   plan_details?: KioskPlanDetails | null;
   assigned_company?: { name: string };
@@ -571,7 +583,7 @@ export class KioskService {
     search?: string;
     status?: KioskRequestStatus | 'all';
     channel?: KioskChannel;
-    /** One website only. */
+    /** One website only, or 'team' for the plans drawn in Stocky. */
     website?: string | null;
     page?: number;
     pageSize?: number;

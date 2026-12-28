@@ -10,7 +10,7 @@ import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
 import { useIsMobile } from '../../hooks/use-mobile';
 import {
-  KioskRequestError, KioskService, kioskHasImage, type KioskAdminProduct, type KioskAdminProfile, type KioskChannel, type KioskCompanyOption,
+  KioskRequestError, KioskService, kioskHasImage, type KioskAdminProduct, type KioskAdminProfile, type KioskChannel, type KioskCompanyOption, type KioskPlannerSettings,
   type KioskLanguage, type KioskShowcaseSlide, type KioskRequestDetail, type KioskRequestItem, type KioskRequestStatus,
   type KioskRequestSummary, type KioskUserOption,
 } from '../../utils/kioskService';
@@ -84,7 +84,7 @@ const TEXTS: Record<KioskChannel, { title: string; subtitle: string; refreshed: 
     failed: 'Impossible de charger les demandes kiosque.', settings: 'Liens & réglages',
   },
   website: {
-    title: 'Demandes en ligne', subtitle: 'Les demandes envoyées depuis vos sites web, avec le plan du client.',
+    title: 'Demandes en ligne', subtitle: 'Les demandes de vos sites web et les plans dessinés par vos commerciaux.',
     refreshed: 'Les demandes en ligne sont à jour.', loading: 'Chargement des demandes en ligne…',
     failed: 'Impossible de charger les demandes en ligne.', settings: 'Sites reliés',
   },
@@ -411,14 +411,14 @@ function RequestsPanel({ online, sites, site, onSite, requests, total, page, sea
   onSearch: (value: string) => void; onStatus: (value: KioskRequestStatus | 'all') => void; onPage: (page: number) => void; onOpen: (id: string) => void;
 }) {
   const pages = Math.max(1, Math.ceil(total / 50));
-  const origin = (request: KioskRequestSummary) => (online && request.kiosk_profile?.website) || request.kiosk_profile?.name || '—';
+  const origin = (request: KioskRequestSummary) => (request.planner_author ? `Commercial : ${request.planner_author}` : (online && request.kiosk_profile?.website) || request.kiosk_profile?.name || '—');
   // Phones get one card per request instead of the 7-column table.
   const isMobile = useIsMobile();
   return (
     <section className="overflow-hidden rounded-xl border bg-card shadow-sm">
       <div className="flex flex-col gap-3 border-b p-4 lg:flex-row lg:items-center">
         <div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><input value={search} onChange={e => onSearch(e.target.value)} placeholder="Numéro, client ou téléphone…" className="h-10 w-full rounded-lg border bg-background pl-10 pr-3 text-sm outline-none focus:ring-2 focus:ring-primary/30" /></div>
-        {online && <select value={site} onChange={e => onSite(e.target.value)} aria-label="Site" className="h-10 rounded-lg border bg-background px-3 text-sm"><option value="">Tous les sites</option>{sites.map(value => <option key={value} value={value}>{value}</option>)}</select>}
+        {online && <select value={site} onChange={e => onSite(e.target.value)} aria-label="Origine" className="h-10 rounded-lg border bg-background px-3 text-sm"><option value="">Sites et commerciaux</option><option value="team">Plans des commerciaux</option>{sites.map(value => <option key={value} value={value}>{value}</option>)}</select>}
         <select value={status} onChange={e => onStatus(e.target.value as KioskRequestStatus | 'all')} aria-label="Statut" className="h-10 rounded-lg border bg-background px-3 text-sm"><option value="all">Tous les statuts</option>{Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
       </div>
       {isMobile ? (
@@ -447,12 +447,12 @@ function RequestsPanel({ online, sites, site, onSite, requests, total, page, sea
       ) : (
       <div className="overflow-x-auto">
         <table className="w-full min-w-[900px] text-left text-sm">
-          <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="px-4 py-3">Demande</th><th className="px-4 py-3">Client</th><th className="px-4 py-3">{online ? 'Site' : 'Kiosque'}</th><th className="px-4 py-3">Attribution</th><th className="px-4 py-3 text-right">Montant</th><th className="px-4 py-3">Statut</th><th className="px-4 py-3" /></tr></thead>
+          <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="px-4 py-3">Demande</th><th className="px-4 py-3">Client</th><th className="px-4 py-3">{online ? 'Origine' : 'Kiosque'}</th><th className="px-4 py-3">Attribution</th><th className="px-4 py-3 text-right">Montant</th><th className="px-4 py-3">Statut</th><th className="px-4 py-3" /></tr></thead>
           <tbody className="divide-y">
             {requests.map(request => (
               <tr key={request.id} className="hover:bg-muted/30">
                 <td className="px-4 py-3"><button onClick={() => onOpen(request.id)} className="font-semibold text-primary hover:underline">{request.request_number}</button><div className="mt-1 text-xs text-muted-foreground">{dateTime(request.submitted_at)}</div></td>
-                <td className="px-4 py-3">{request.contact_details_pending ? <><span className="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">Coordonnées à compléter</span><div className="mt-1 text-xs text-muted-foreground">Le client les fournira plus tard</div></> : <><div className="font-medium">{request.customer_name}</div><div className="text-xs text-muted-foreground">{request.customer_phone}</div></>}</td>
+                <td className="px-4 py-3">{request.contact_details_pending ? <><span className="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">Coordonnées à compléter</span><div className="mt-1 text-xs text-muted-foreground">{request.planner_author ? 'À demander au client' : 'Le client les fournira plus tard'}</div></> : <><div className="font-medium">{request.customer_name}</div><div className="text-xs text-muted-foreground">{request.customer_phone}</div></>}</td>
                 <td className="px-4 py-3">{origin(request)}<div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">{request.kiosk_request_items?.[0]?.count || 0} produit(s){online && request.plan_details && <PlanBadge />}</div></td>
                 <td className="px-4 py-3">{request.assigned_company?.name || '—'}<div className="text-xs text-muted-foreground">{request.assigned_user?.custom_seller_name || request.assigned_user?.username || 'Non assigné'}</div></td>
                 <td className="px-4 py-3 text-right font-semibold">{money(request.total_amount)} DH</td>
@@ -509,6 +509,8 @@ function RequestEditor({ request, loading, companies, users, isSuperadmin, canAs
   request: KioskRequestDetail | null; loading: boolean; companies: KioskCompanyOption[]; users: KioskUserOption[]; isSuperadmin: boolean; canAssign: boolean; saving: boolean;
   onClose: () => void; onChange: (request: KioskRequestDetail) => void; onSave: () => void; onConvert: () => void;
 }) {
+  const { currentUser, isSuperAdmin } = useAuth();
+  const canUsePlanner = !!isSuperAdmin || currentUser?.can_use_planner === true;
   const [productSearch, setProductSearch] = useState('');
   const [productResults, setProductResults] = useState<KioskAdminProduct[]>([]);
   const [searching, setSearching] = useState(false);
@@ -554,7 +556,7 @@ function RequestEditor({ request, loading, companies, users, isSuperadmin, canAs
         {loading || !request ? <PageState><Loader2 className="h-7 w-7 animate-spin" /></PageState> : (
           <>
             <div className="flex-1 overflow-y-auto p-4 md:p-6">
-              <div className="mb-6 flex flex-col justify-between gap-2 sm:flex-row"><div><h2 className="text-2xl font-bold">{request.request_number}</h2><p className="text-sm text-muted-foreground">Reçue le {dateTime(request.submitted_at)}</p></div>{converted && <div className="rounded-lg bg-green-50 px-3 py-2 text-sm font-semibold text-green-700">Devis déjà créé</div>}</div>
+              <div className="mb-6 flex flex-col justify-between gap-2 sm:flex-row"><div><h2 className="text-2xl font-bold">{request.request_number}</h2><p className="text-sm text-muted-foreground">{request.planner_author ? `Plan de ${request.planner_author}, créé le` : 'Reçue le'} {dateTime(request.submitted_at)}</p></div>{converted && <div className="rounded-lg bg-green-50 px-3 py-2 text-sm font-semibold text-green-700">Devis déjà créé</div>}</div>
 
               <fieldset disabled={converted} className="space-y-6 disabled:opacity-75">
                 {request.contact_details_pending && <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"><strong className="block">Coordonnées client à compléter</strong><span className="mt-1 block">La demande peut être modifiée et enregistrée, mais le devis ne pourra être créé qu’après validation du nom, du téléphone et de l’e-mail requis.</span></div>}
@@ -568,7 +570,7 @@ function RequestEditor({ request, loading, companies, users, isSuperadmin, canAs
                   <Field label="Notes internes"><textarea rows={3} value={request.internal_notes || ''} onChange={e => patch({ internal_notes: e.target.value })} className="field py-2" placeholder="Instructions de suivi, disponibilité, remise…" /></Field>
                 </Section>
 
-                {request.plan_details && <Section title="Plan du client" icon={<MapIcon className="h-4 w-4" />}><KioskRequestPlan plan={request.plan_details} items={request.items} custom={request.custom_items || []} /></Section>}
+                {request.plan_details && <Section title="Plan du client" icon={<MapIcon className="h-4 w-4" />}><KioskRequestPlan plan={request.plan_details} items={request.items} custom={request.custom_items || []} requestId={canUsePlanner ? request.id : undefined} /></Section>}
 
                 <Section title={`Produits (${request.items.length + (request.custom_items?.length || 0)})`} icon={<ShoppingCart className="h-4 w-4" />}>
                   <div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><input value={productSearch} onChange={e => setProductSearch(e.target.value)} placeholder="Ajouter par nom, marque ou référence…" className="field pl-10" />{searching && <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin" />}</div>
@@ -700,6 +702,7 @@ function ProfileEditor({ online, profile: initial, companies, users, isSuperadmi
                 <Toggle label="Inclure les ruptures" description="Autorise les produits sans stock actuel." checked={profile.show_out_of_stock} onChange={show_out_of_stock => patch({ show_out_of_stock })} />
                 <Toggle label="Seulement les produits avec un secteur" description="Masque sur le site les produits sans secteur d’activité." checked={profile.only_with_sectors === true} onChange={only_with_sectors => patch({ only_with_sectors })} />
               </div>
+              {profile.planner !== undefined && <PlannerSettingsFields value={profile.planner} onChange={planner => patch({ planner })} />}
             </Section>
           ) : (
           <>
@@ -738,6 +741,26 @@ function ProfileEditor({ online, profile: initial, companies, users, isSuperadmi
         </div>
         <div className="flex justify-end gap-3 border-t bg-card p-4 md:px-6"><button onClick={onClose} className="h-10 rounded-lg border px-5 text-sm font-medium">Annuler</button><button onClick={save} disabled={saving} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}Enregistrer</button></div>
       </div>
+    </div>
+  );
+}
+
+/** The website's kitchen planner; off = the website keeps the settings made in WordPress. */
+function PlannerSettingsFields({ value, onChange }: { value: KioskPlannerSettings | null; onChange: (value: KioskPlannerSettings | null) => void }) {
+  const patch = (values: Partial<KioskPlannerSettings>) => value && onChange({ ...value, ...values });
+  return (
+    <div className="space-y-3">
+      <Toggle label="Régler le planificateur de cuisine ici" description="Désactivé : le site garde les réglages faits dans WordPress." checked={!!value} onChange={on => onChange(on ? { open: true, doc: true, wa: '', max: 5 } : null)} />
+      {value && <>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Toggle label="Accepter les demandes" description="Le client peut envoyer son plan depuis le site." checked={value.open} onChange={open => patch({ open })} />
+          <Toggle label="Envoyer le plan au client par e-mail" description="Désactivé : le client reçoit un code et vous écrit sur WhatsApp." checked={value.doc} onChange={doc => patch({ doc })} />
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Numéro WhatsApp"><input value={value.wa} maxLength={30} inputMode="tel" onChange={e => patch({ wa: e.target.value })} className="field" placeholder="Vide : le téléphone du site" /></Field>
+          <Field label="Plans par adresse e-mail (0 = sans limite)"><input type="number" min={0} max={999} value={value.max} onChange={e => patch({ max: Math.max(0, Math.min(999, Math.floor(Number(e.target.value)) || 0)) })} className="field" /></Field>
+        </div>
+      </>}
     </div>
   );
 }

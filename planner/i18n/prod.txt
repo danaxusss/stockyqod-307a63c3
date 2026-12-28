@@ -1,0 +1,183 @@
+Armoire froide positive|Upright fridge|ثلاجة عمودية
+Armoire froide négative|Upright freezer|مجمد عمودي
+Armoire vitrée|Glass-door fridge|ثلاجة بباب زجاجي
+Armoire à pâtisserie|Pastry cabinet|خزانة تبريد للحلويات
+Congélateur coffre|Chest freezer|مجمد صندوقي
+Chambre froide|Cold room|غرفة تبريد
+Table réfrigérée|Refrigerated counter|طاولة مبردة
+Tour à pâtisserie|Pastry counter|طاولة حلويات مبردة
+Saladette|Salad counter|طاولة سلطات مبردة
+Meuble à pizza|Pizza counter|طاولة بيتزا مبردة
+Cellule de refroidissement|Blast chiller|خلية تبريد سريع
+Fourneau|Cooking range|موقد طهي
+Friteuse|Fryer|مقلاة
+Plancha / plaque grillade|Griddle|صاج شواء
+Grill|Grill|شواية
+Salamandre|Salamander grill|سلمندر
+Cuiseur à pâtes|Pasta cooker|جهاز طهي المعكرونة
+Marmite / sauteuse|Boiling pan / bratt pan|قدر طهي / مقلاة قلابة
+Four professionnel|Professional oven|فرن مهني
+Four à pizza|Pizza oven|فرن بيتزا
+Four rotatif|Rotary oven|فرن دوار
+Hotte murale|Wall hood|شفاط جداري
+Hotte centrale|Island hood|شفاط وسطي
+Bain-marie|Bain-marie|حمام مائي
+Passe chaud|Hot pass|طاولة تسخين
+Table de travail inox|Stainless steel worktable|طاولة عمل إينوكس
+Étagère murale|Wall shelf|رف جداري
+Rayonnage de stockage|Storage shelving|رفوف تخزين
+Batteur mélangeur|Planetary mixer|خلاط عجين كوكبي
+Pétrin|Dough mixer|عجانة
+Laminoir|Dough sheeter|آلة رق العجين
+Hachoir à viande|Meat mincer|مفرمة لحم
+Scie à os|Bone saw|منشار عظام
+Trancheur|Slicer|آلة تقطيع
+Plonge|Sink|مغسلة أواني
+Lave-vaisselle|Dishwasher|غسالة أواني
+Lave-verres|Glasswasher|غسالة كؤوس
+Lave-mains|Hand basin|مغسلة يدين
+Machine à café|Coffee machine|آلة قهوة
+Moulin à café|Coffee grinder|مطحنة قهوة
+Meuble machine à café|Coffee machine cabinet|خزانة آلة القهوة
+Machine à glaçons|Ice maker|آلة ثلج
+Arrière-bar / comptoir bar|Back bar / bar counter|خلفية بار / كونتوار
+Presse-agrumes|Citrus juicer|عصارة حمضيات
+Presse panini|Panini press|مكبس بانيني
+Vitrine à pâtisserie|Pastry display|واجهة حلويات
+Vitrine à glace|Ice cream display|واجهة مثلجات
+Vitrine réfrigérée|Refrigerated display|واجهة مبردة
+Vitrine boucherie|Meat display|واجهة لحوم
+Élément buffet / self|Buffet unit|وحدة بوفيه
+Table de salle|Dining table|طاولة طعام
+Table|Table|طاولة
+Chaise|Chair|كرسي
+Armoire 1 porte négative gn2/1 volume #|1-door freezer GN 2/1, # litres|مجمد بباب واحد GN 2/1، # لتر
+Armoire 1 porte négative statique #|1-door static freezer, # litres|مجمد ثابت بباب واحد، # لتر
+Armoire 1 porte positive #|1-door fridge, # litres|ثلاجة بباب واحد، # لتر
+Armoire 1 porte positive gn 2/1 volume #|1-door fridge GN 2/1, # litres|ثلاجة بباب واحد GN 2/1، # لتر
+Armoire 1 porte vitrée inox positive compact #|Compact glass-door fridge, stainless steel, # litres|ثلاجة مدمجة بباب زجاجي إينوكس، # لتر
+Armoire 2 portes négative volume #|2-door freezer, # litres|مجمد ببابين، # لتر
+Armoire 2 portes positive gn 2/1 volume #|2-door fridge GN 2/1, # litres|ثلاجة ببابين GN 2/1، # لتر
+Armoire 2 portes vitrée coulissantes noir|Fridge with 2 sliding glass doors, black|ثلاجة ببابين زجاجيين منزلقين، أسود
+Armoire # portes vitrées #|#-glass-door fridge, # litres|ثلاجة بـ # أبواب زجاجية، # لتر
+Armoire à pâtisserie 1 porte négative # plaques #|1-door pastry freezer, # trays #|مجمد حلويات بباب واحد، # صينية #
+Armoire à pâtisserie 2 portes positive # plaques #|2-door pastry fridge, # trays #|ثلاجة حلويات ببابين، # صينية #
+Bain marie électrique double|Double electric bain-marie|حمام مائي كهربائي مزدوج
+Bain marie électrique simple|Single electric bain-marie|حمام مائي كهربائي مفرد
+Barbecue double à poser|Double countertop grill|شواية طاولة مزدوجة
+Barbecue simple à poser|Single countertop grill|شواية طاولة مفردة
+Batteur mélangeur #|Planetary mixer # L|خلاط كوكبي # لتر
+Casier de rangement # niveaux|#-shelf storage rack|رف تخزين بـ # مستويات
+Casier de rangement en inox|Stainless steel storage rack|رف تخزين إينوكس
+Cellule # niveaux gn 1/1 et #|Blast chiller, # levels, GN 1/1 and #|خلية تبريد، # مستويات، GN 1/1 و#
+Chaise #|Chair #|كرسي #
+Chaise aero noir|Aero chair, black|كرسي Aero أسود
+Chaise alina sans accoudoir noir|Alina chair without arms, black|كرسي Alina أسود بدون ذراعين
+Chambre froide négative #|Freezer room #|غرفة تجميد #
+Chambre froide négative # sans moteur|Freezer room #, without motor|غرفة تجميد # بدون محرك
+Chambre froide positive #|Cold room #|غرفة تبريد #
+Comptoir arrière bar 2 portes vitrée|Back bar fridge, 2 glass doors|ثلاجة خلفية للبار ببابين زجاجيين
+Comptoir arrière bar 2 portes vitrée #|Back bar fridge, 2 glass doors, # litres|ثلاجة خلفية للبار ببابين زجاجيين، # لتر
+Comptoir réfrigéré # portes|#-door refrigerated counter|طاولة مبردة بـ # أبواب
+Congélateur #|Chest freezer, # litres|مجمد صندوقي، # لتر
+Congélateur bahut #|Chest freezer, # litres|مجمد صندوقي، # لتر
+Cuiseur à pâtes électrique|Electric pasta cooker|جهاز كهربائي لطهي المعكرونة
+Cuiseur à pâtes électrique simple sur placard|Single electric pasta cooker on cabinet|جهاز كهربائي مفرد لطهي المعكرونة مع خزانة
+Cuisinière # feux gaz sur placard|#-burner gas range on cabinet|موقد غاز بـ # شعلات مع خزانة
+Cuisinière # feux gaz sur four|#-burner gas range with oven|موقد غاز بـ # شعلات مع فرن
+Four rotatif # plaques|Rotary oven, # trays|فرن دوار، # صينية
+Four rotatif # niveaux|Rotary oven, # levels|فرن دوار، # مستوى
+Four à pizza gaz 1 niveau|Gas pizza oven, 1 deck|فرن بيتزا بالغاز، طابق واحد
+Four à pizza électrique # niveaux|Electric pizza oven, # decks|فرن بيتزا كهربائي، # طوابق
+Four à pizza électrique double|Double electric pizza oven|فرن بيتزا كهربائي مزدوج
+Four électrique # niveaux|Electric oven, # levels|فرن كهربائي، # مستويات
+Friteuse 2 bacs à gaz #lt|Gas fryer, 2 tanks, # L|مقلاة غاز بحوضين، # لتر
+Friteuse à gaz 2 bac # avec zone froide g900|Gas fryer, 2 tanks, # L, with cold zone|مقلاة غاز بحوضين، # لتر، مع منطقة باردة
+Friteuse électrique simple sur placard|Single electric fryer on cabinet|مقلاة كهربائية مفردة مع خزانة
+Grillade gaz double 2/3 lisse 1/3 striee|Double gas griddle, 2/3 smooth, 1/3 ribbed|صاج غاز مزدوج، 2/3 أملس و1/3 مضلع
+Hachoir à viande n° #|Meat mincer no. #|مفرمة لحم رقم #
+Hotte centrale double flux #|Island hood with fresh air, # cm|شفاط وسطي مزدوج التدفق، # سم
+Hotte centrale inox #|Stainless steel island hood, # cm|شفاط وسطي إينوكس، # سم
+Hotte murale inox #|Stainless steel wall hood, # cm|شفاط جداري إينوكس، # سم
+Laminoir sur meuble #|Floor-standing dough sheeter #|آلة رق العجين على قاعدة #
+Laminoir à poser #|Countertop dough sheeter #|آلة رق العجين للطاولة #
+Lave-mains à commande genou|Knee-operated hand basin|مغسلة يدين تعمل بالركبة
+Lave-vaisselle frontal|Front-loading dishwasher|غسالة أواني أمامية
+Lave-vaisselle à capot|Hood dishwasher|غسالة أواني بغطاء
+Lave-vaisselle à convoyeur|Conveyor dishwasher|غسالة أواني بحزام ناقل
+Lave-verres grand modèle|Large glasswasher|غسالة كؤوس كبيرة
+Lave-verres panier #|Glasswasher, basket #|غسالة كؤوس، سلة #
+Machine à café # groupe|#-group coffee machine|آلة قهوة بمجموعة #
+Machine à café # groupes|#-group coffee machine|آلة قهوة بـ # مجموعات
+Machine à glaçons #kg/24h capacité de cuve #kg|Ice maker, # kg per day, # kg bin|آلة ثلج، # كغ يوميا، خزان # كغ
+Marmite à gaz direct #l g900|Direct gas boiling pan, # L|قدر طهي بالغاز المباشر، # لتر
+Meuble arrière bar inox evier à droite +portes +étagère|Stainless steel back bar with sink on the right, doors and shelf|خلفية بار إينوكس مع حوض على اليمين وأبواب ورف
+Meuble machine à café #|Coffee machine cabinet, # cm|خزانة آلة القهوة، # سم
+Meuble à pizza 2p+cassettes+vitrine /plaque #|Pizza counter, 2 doors, drawers and display, trays #|طاولة بيتزا ببابين وأدراج وواجهة، صواني #
+Meuble à pizza casque en inox à 2 portes|2-door pizza counter with stainless steel lid|طاولة بيتزا ببابين وغطاء إينوكس
+Meuble à pizza réfrigéré 3p avec vitrine|3-door refrigerated pizza counter with display|طاولة بيتزا مبردة بثلاثة أبواب مع واجهة
+Moulin à café automatique|Automatic coffee grinder|مطحنة قهوة أوتوماتيكية
+Moulin à café professionnel|Professional coffee grinder|مطحنة قهوة مهنية
+Moulin à café silencieux|Quiet coffee grinder|مطحنة قهوة صامتة
+Panini double électrique|Double electric panini press|مكبس بانيني كهربائي مزدوج
+Panini simple électrique|Single electric panini press|مكبس بانيني كهربائي مفرد
+Panini électrique moyen|Medium electric panini press|مكبس بانيني كهربائي متوسط
+Plaque grillade électrique 1/2 lisse 1/2 striee sur placard|Electric griddle, half smooth, half ribbed, on cabinet|صاج كهربائي نصفه أملس ونصفه مضلع مع خزانة
+Plaque grillade électrique lisse simple sur placard|Single smooth electric griddle on cabinet|صاج كهربائي أملس مفرد مع خزانة
+Plonge 1 bac|1-bowl sink|مغسلة بحوض واحد
+Plonge 1 bac droite|1-bowl sink, right side|مغسلة بحوض واحد على اليمين
+Plonge 1 bac géant extra large|Extra-large 1-bowl sink|مغسلة بحوض واحد كبير جدا
+Presse orange automatique type # inox|Automatic orange juicer, type #, stainless steel|عصارة برتقال أوتوماتيكية نوع # إينوكس
+Presse orange pro en inox|Professional orange juicer, stainless steel|عصارة برتقال مهنية إينوكس
+Presse orange électrique|Electric orange juicer|عصارة برتقال كهربائية
+Pétrin #|Dough mixer # L|عجانة # لتر
+Pétrin spirale #|Spiral dough mixer # L|عجانة حلزونية # لتر
+Saladette 2 portes simple inox|2-door salad counter, stainless steel|طاولة سلطات ببابين إينوكس
+Saladette réfrigérée # portes couvercle inox|#-door refrigerated salad counter with steel lid|طاولة سلطات مبردة بـ # أبواب وغطاء إينوكس
+Salamandre gaz|Gas salamander|سلمندر غاز
+Salamandre électrique top mobile|Electric salamander, moving top|سلمندر كهربائي بسقف متحرك
+Sauteuse basculante electri g900 avec cuve inox|Electric tilting bratt pan, stainless steel tank|مقلاة قلابة كهربائية بحوض إينوكس
+Scie à os #|Bone saw #|منشار عظام #
+Table carrée #|Square table #|طاولة مربعة #
+Table chaude #|Heated table, # cm|طاولة ساخنة، # سم
+Table de travail inox #|Stainless steel worktable, # cm|طاولة عمل إينوكس، # سم
+Table en PVC #|PVC table #|طاولة PVC #
+Table traiteur #|Catering table #|طاولة ممون #
+Tour à pâtisserie 2 portes positif|2-door refrigerated pastry counter|طاولة حلويات مبردة ببابين
+Tour à pâtisserie 2 portes pour plaques #|2-door pastry counter for # trays|طاولة حلويات ببابين لصواني #
+Tour à pâtisserie 3 portes avec marbre plaques #|3-door pastry counter with marble top, # trays|طاولة حلويات بثلاثة أبواب وسطح رخام، صواني #
+Trancheur #|Slicer, # mm|آلة تقطيع، # مم
+Vitrine boucherie bombe rouge|Meat display, curved glass, red|واجهة لحوم بزجاج مقوس، أحمر
+Vitrine boucherie rouge vitre droite ouverture frontale 2m50|Meat display, straight glass, red, front opening, 2.50 m|واجهة لحوم بزجاج مستقيم، أحمر، فتح أمامي، 2,50 م
+Vitrine réfrigérée verre bombe|Refrigerated display, curved glass|واجهة مبردة بزجاج مقوس
+Vitrine réfrigérée verre bombée ventilée|Ventilated refrigerated display, curved glass|واجهة مبردة مهواة بزجاج مقوس
+Vitrine réfrigérée vitre droite #|Refrigerated display, straight glass, # litres|واجهة مبردة بزجاج مستقيم، # لتر
+Vitrine à glace verre droite # bacs blanche|Ice cream display, straight glass, # tubs, white|واجهة مثلجات بزجاج مستقيم، # حوضا، أبيض
+Vitrine à pâtisserie bombée wenguee|Pastry display, curved glass, wenge|واجهة حلويات بزجاج مقوس، لون وينجي
+Vitrine à pâtisserie sans étagère model bijoux|Pastry display without shelves, jewel model|واجهة حلويات بدون رفوف، موديل bijoux
+Élément bain marie|Bain-marie buffet unit|وحدة بوفيه حمام مائي
+Élément réfrigéré avec présentoir réfrigéré # r290|Refrigerated buffet unit with chilled display, #|وحدة بوفيه مبردة مع عرض مبرد، #
+Élément réfrigérée avec vitrine encastrable|Refrigerated buffet unit with built-in display|وحدة بوفيه مبردة مع واجهة مدمجة
+Étagère murale inox #|Stainless steel wall shelf, # cm|رف جداري إينوكس، # سم
+Cuisinière 4 feux gaz sur four, gamme 900|4-burner gas range on oven, 900 series|موقد غاز 4 شعلات مع فرن، سلسلة 900
+Cuisinière 6 feux gaz sur four, gamme 900|6-burner gas range on oven, 900 series|موقد غاز 6 شعلات مع فرن، سلسلة 900
+Friteuse à gaz 1 bac 17 l, gamme 900|Gas fryer, 1 tank 17 l, 900 series|مقلاة غاز بحوض واحد 17 ل، سلسلة 900
+Grillade gaz simple lisse, gamme 900|Gas griddle, single, smooth, 900 series|صفيحة شواء غاز ملساء، سلسلة 900
+Grillade gaz double lisse et striée, gamme 900|Gas griddle, double, smooth and ribbed, 900 series|صفيحة شواء غاز مزدوجة ملساء ومضلعة، سلسلة 900
+Bain marie électrique simple, gamme 900|Electric bain-marie, single, 900 series|حمام مائي كهربائي، سلسلة 900
+Bain marie électrique double, gamme 900|Electric bain-marie, double, 900 series|حمام مائي كهربائي مزدوج، سلسلة 900
+Cuiseur à pâtes gaz simple, gamme 900|Gas pasta cooker, single, 900 series|جهاز طهي المعكرونة بالغاز، سلسلة 900
+Cuisinière électrique 4 plaques sur four|4-plate electric range on oven|موقد كهربائي 4 صفائح مع فرن
+Cuisinière électrique 6 plaques sur four|6-plate electric range on oven|موقد كهربائي 6 صفائح مع فرن
+Cuisinière électrique 4 plaques sur four, gamme 900|4-plate electric range on oven, 900 series|موقد كهربائي 4 صفائح مع فرن، سلسلة 900
+Cuisinière électrique 6 plaques sur four, gamme 900|6-plate electric range on oven, 900 series|موقد كهربائي 6 صفائح مع فرن، سلسلة 900
+Friteuse à gaz 1 bac 12 l|Gas fryer, 1 tank, 12 L|مقلاة غاز بحوض واحد، 12 لتر
+Friteuse électrique 2 bacs 10+10 l|Electric fryer, 2 tanks, 10+10 L|مقلاة كهربائية بحوضين، 10+10 لتر
+Friteuse électrique 1 bac 15 l, gamme 900|Electric fryer, 1 tank, 15 L, 900 series|مقلاة كهربائية بحوض واحد، 15 لتر، سلسلة 900
+Friteuse électrique 2 bacs 22+22 l, gamme 900|Electric fryer, 2 tanks, 22+22 L, 900 series|مقلاة كهربائية بحوضين، 22+22 لتر، سلسلة 900
+Plancha électrique 1 zone, gamme 900|Electric griddle, 1 zone, 900 series|صاج شواء كهربائي، منطقة واحدة، سلسلة 900
+Plancha électrique 1/3 rainurée, gamme 900|Electric griddle, 1/3 grooved, 900 series|صاج شواء كهربائي، ثلثه مضلع، سلسلة 900
+Plancha à gaz 1 zone|Gas griddle, 1 zone|صاج شواء بالغاز، منطقة واحدة
+Plancha à gaz 1/3 rainurée|Gas griddle, 1/3 grooved|صاج شواء بالغاز، ثلثه مضلع
+Cuiseur à pâtes à gaz 1 bac|Gas pasta cooker, 1 tank|جهاز طهي المعكرونة بالغاز، حوض واحد
+Marmite électrique, gamme 900|Electric boiling pan, 900 series|قدر طهي كهربائي، سلسلة 900

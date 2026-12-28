@@ -56,7 +56,7 @@ function accessSignature(value: object | null | undefined): string {
   if (!value) return '';
   const user = value as Record<string, unknown>;
   const keys = ['id', 'is_admin', 'is_superadmin', 'is_compta', 'new_role', 'cross_branch_read', 'company_id', 'can_create_quote',
-    'can_edit_products', 'allowed_stock_locations', 'allowed_brands', 'price_display_type', 'tasks_role', 'tasks_only'];
+    'can_edit_products', 'can_use_planner', 'allowed_stock_locations', 'allowed_brands', 'price_display_type', 'tasks_role', 'tasks_only'];
   return JSON.stringify(keys.map(key => user[key] ?? null));
 }
 

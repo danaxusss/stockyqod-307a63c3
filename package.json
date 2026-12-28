@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "planner": "node planner/build.mjs",
     "build": "vite build",
     "start": "node server.js",
     "build:dev": "vite build --mode development",

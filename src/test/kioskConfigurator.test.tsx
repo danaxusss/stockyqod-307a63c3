@@ -200,7 +200,7 @@ describe('kiosk page', () => {
     expect(await screen.findByRole('heading', { name: 'Demandes en ligne' })).toBeInTheDocument();
     expect(calls('admin_list_requests')[0]).toMatchObject({ channel: 'website', website: null });
     expect(screen.getByText('Plan')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Site'), { target: { value: 'cuisimat-groupe.ma' } });
+    fireEvent.change(screen.getByLabelText('Origine'), { target: { value: 'cuisimat-groupe.ma' } });
     await waitFor(() => expect(calls('admin_list_requests').at(-1)).toMatchObject({ channel: 'website', website: 'cuisimat-groupe.ma', page: 0 }));
     fireEvent.click(screen.getByRole('button', { name: 'Sites reliés' }));
     expect(screen.getByRole('heading', { name: 'cuisimat-groupe.ma' })).toBeInTheDocument();

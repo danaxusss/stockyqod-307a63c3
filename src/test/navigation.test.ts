@@ -21,7 +21,13 @@ describe('menu by role', () => {
     expect(links({})).not.toContain('/quote-cart');
     expect(links({})).not.toContain('/kiosk-admin');
     expect(links({})).not.toContain('/demandes-en-ligne');
+    expect(links({})).not.toContain('/planificateur');
     expect(links({ canCreateQuote: true })).toEqual(expect.arrayContaining(['/kiosk-admin', '/demandes-en-ligne']));
+    // The planner is only for the users a super admin chose.
+    expect(links({ canCreateQuote: true, isAdmin: true })).not.toContain('/planificateur');
+    expect(links({ canUsePlanner: true })).toContain('/planificateur');
+    expect(links({ isSuperAdmin: true })).toContain('/planificateur');
+    expect(links({ canUsePlanner: true, isTasksOnly: true })).not.toContain('/planificateur');
   });
 
   it('shows accounting to accountants and admins, not to billing staff', () => {

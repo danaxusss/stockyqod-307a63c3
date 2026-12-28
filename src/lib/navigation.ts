@@ -13,6 +13,8 @@ export interface Access {
   catalogue: boolean;
   quotes: boolean;
   kioskRequests: boolean;
+  /** The kitchen planner: only the users a super admin chose. */
+  planner: boolean;
   /** Billing documents: invoices, BL, proformas, credit notes, returns. */
   billing: boolean;
   accounting: boolean;
@@ -41,6 +43,7 @@ export interface Access {
 
 export interface AccessFlags {
   canCreateQuote: boolean;
+  canUsePlanner?: boolean;
   isAdmin: boolean;
   isSuperAdmin: boolean;
   isFacturation: boolean;
@@ -64,6 +67,7 @@ export function computeAccess(f: AccessFlags): Access {
     catalogue: main,
     quotes: main && f.canCreateQuote,
     kioskRequests: main && (f.canCreateQuote || admin || f.isFacturation || f.isManager),
+    planner: main && (f.isSuperAdmin || !!f.canUsePlanner),
     billing: main && (f.isFacturation || f.isSuperAdmin),
     accounting: main && (f.isSuperAdmin || f.isAdmin || f.isCompta),
     stock: main && (f.isStock || f.isSuperAdmin),
@@ -90,6 +94,9 @@ export const KIOSK_AGENT_PATH = '/kiosk-agent';
 /** Requests sent by the group's websites. */
 export const ONLINE_REQUESTS_PATH = '/demandes-en-ligne';
 
+/** The kitchen planner: plans of the team and of the websites' clients. */
+export const PLANNER_PATH = '/planificateur';
+
 /** Quote requests caught in the sales mailboxes (super admin only). */
 export const LEADS_PATH = '/leads';
 
@@ -115,10 +122,11 @@ export function buildModules(a: Access): NavModule[] {
   if (a.catalogue) {
     modules.push({
       id: 'ventes', label: 'Ventes', icon: ShoppingBag,
-      prefixes: ['/quote-cart', '/quotes-history', '/clients', '/products', '/product/', '/catalogue', '/sheets', '/photos', '/search', '/kiosk-admin', ONLINE_REQUESTS_PATH],
+      prefixes: ['/quote-cart', '/quotes-history', '/clients', '/products', '/product/', '/catalogue', '/sheets', '/photos', '/search', '/kiosk-admin', ONLINE_REQUESTS_PATH, PLANNER_PATH],
       items: [
         ...(a.quotes ? [{ to: '/quotes-history', label: 'Devis' }, { to: '/quote-cart', label: 'Nouveau devis' }] : []),
         ...(a.kioskRequests ? [{ to: KIOSK_AGENT_PATH, label: 'Kiosque vendeur' }] : []),
+        ...(a.planner ? [{ to: PLANNER_PATH, label: 'Plans de cuisine' }] : []),
         { to: '/clients', label: 'Clients' },
         { to: '/products', label: 'Produits' },
         { to: '/catalogue', label: 'Catalogue' },

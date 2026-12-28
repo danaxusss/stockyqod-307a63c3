@@ -1,0 +1,4 @@
+
+/* inside Stocky: Stocky's own bar above names the company and holds the actions */
+body.team .logo,body.team .tst{display:none!important}
+@media(max-width:480px){body.team #simp span{position:absolute;width:1px;overflow:hidden;clip-path:inset(50%)}}
