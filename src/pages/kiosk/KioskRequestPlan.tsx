@@ -1,4 +1,5 @@
-import { ChevronDown, ExternalLink, Trash2 } from 'lucide-react';
+import { ChevronDown, ExternalLink, PencilRuler, Trash2 } from 'lucide-react';
+import { PLANNER_PATH } from '../../lib/navigation';
 import type { KioskCustomItem, KioskPlanDetails, KioskRequestItem } from '../../utils/kioskService';
 import { ZONE_LABELS, customSize, planByZone, rangePrice } from '../../utils/configurator';
 
@@ -7,7 +8,7 @@ const money = (value: number) => new Intl.NumberFormat('fr-MA', {
 }).format(value);
 
 /** Where the client placed each product: one block per floor and zone. */
-export function KioskRequestPlan({ plan, items, custom }: { plan: KioskPlanDetails; items: KioskRequestItem[]; custom: KioskCustomItem[] }) {
+export function KioskRequestPlan({ plan, items, custom, requestId }: { plan: KioskPlanDetails; items: KioskRequestItem[]; custom: KioskCustomItem[]; requestId?: string }) {
   const zones = planByZone(plan, items, custom);
   return (
     <div className="space-y-3">
@@ -15,7 +16,11 @@ export function KioskRequestPlan({ plan, items, custom }: { plan: KioskPlanDetai
         <p className="text-sm text-muted-foreground">
           {plan.floors.map(floor => `${floor.name} : ${[floor.kitchen ? `cuisine ${floor.kitchen} m²` : '', floor.dining ? `salle ${floor.dining} m²` : ''].filter(Boolean).join(', ')}`).join(' · ')}
         </p>
+        <div className="flex flex-wrap gap-2">
+        {/* A new tab: what is typed in this request stays as it is. */}
+        {requestId && <a href={`${PLANNER_PATH}/demande/${requestId}`} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold hover:bg-accent"><PencilRuler className="h-4 w-4" />Ouvrir dans le planificateur</a>}
         {plan.url && <a href={plan.url} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold hover:bg-accent"><ExternalLink className="h-4 w-4" />Voir le plan 2D et 3D</a>}
+        </div>
       </div>
       {/* Native <details>: a button would stop working in the disabled fieldset of a converted request. */}
       {zones.length > 0 && <details className="group">

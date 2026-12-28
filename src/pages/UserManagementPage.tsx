@@ -43,6 +43,7 @@ interface UserFormData {
   company_id: string;
   can_create_quote: boolean;
   can_edit_products: boolean;
+  can_use_planner: boolean;
   allowed_stock_locations: string[];
   allowed_brands: string[];
   price_display_type: string;
@@ -63,6 +64,7 @@ const initialFormData: UserFormData = {
   company_id: '',
   can_create_quote: true,
   can_edit_products: false,
+  can_use_planner: false,
   allowed_stock_locations: [],
   allowed_brands: [],
   price_display_type: 'normal',
@@ -97,6 +99,8 @@ export default function UserManagementPage() {
   const [availableStockLocations, setAvailableStockLocations] = useState<string[]>([]);
   const [availableBrands, setAvailableBrands] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  // False when who may use the planner could not be read: the option is then not offered.
+  const [plannerReady, setPlannerReady] = useState(false);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingUser, setEditingUser] = useState<AppUser | null>(null);
@@ -110,13 +114,15 @@ export default function UserManagementPage() {
   const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [usersData, companiesData, locationsData, brandsData] = await Promise.all([
+      const [usersData, companiesData, locationsData, brandsData, plannerIds] = await Promise.all([
         SupabaseUsersService.getAllUsers(),
         SupabaseCompaniesService.getAllCompanies(),
         SupabaseUsersService.getAvailableStockLocations(),
         SupabaseUsersService.getAvailableBrands(),
+        SupabaseUsersService.getPlannerUserIds(),
       ]);
-      setUsers(usersData);
+      setPlannerReady(!!plannerIds);
+      setUsers(usersData.map(user => ({ ...user, can_use_planner: !!plannerIds?.includes(user.id) })));
       setCompanies(companiesData);
       setAvailableStockLocations(locationsData);
       setAvailableBrands(brandsData);
@@ -203,6 +209,7 @@ export default function UserManagementPage() {
         tasks_role: formData.tasks_only ? (formData.tasks_role || 'technician') : (formData.tasks_role || null),
         tasks_only: formData.tasks_only,
         can_edit_products: !formData.tasks_only && formData.can_edit_products,
+        can_use_planner: !formData.tasks_only && formData.can_use_planner,
       };
 
       await SupabaseUsersService.createUser(userData);
@@ -232,6 +239,7 @@ export default function UserManagementPage() {
       company_id: user.company_id || '',
       can_create_quote: user.can_create_quote,
       can_edit_products: user.can_edit_products === true,
+      can_use_planner: user.can_use_planner === true,
       allowed_stock_locations: user.allowed_stock_locations,
       allowed_brands: user.allowed_brands || [],
       price_display_type: user.price_display_type,
@@ -279,6 +287,8 @@ export default function UserManagementPage() {
       // database that has not run the can_edit_products migration yet.
       const canEditProducts = !formData.tasks_only && formData.can_edit_products;
       if (canEditProducts !== (editingUser.can_edit_products === true)) updates.can_edit_products = canEditProducts;
+      const canUsePlanner = !formData.tasks_only && formData.can_use_planner;
+      if (plannerReady && canUsePlanner !== (editingUser.can_use_planner === true)) updates.can_use_planner = canUsePlanner;
 
       await SupabaseUsersService.updateUser(editingUser.id, updates);
       showToast({ type: 'success', title: 'Utilisateur modifié', message: `${formData.username} mis à jour` });
@@ -644,6 +654,19 @@ export default function UserManagementPage() {
                           {ROLES_EDITING_PRODUCTS.includes(formData.new_role)
                             ? 'Toujours autorisé pour ce rôle'
                             : 'Nom, prix, fournisseur, type kiosque, secteurs et images des produits'}
+                        </p>
+                      </div>
+                    </label>
+                  )}
+
+                  {!formData.tasks_only && plannerReady && (
+                    <label className={`flex items-start gap-3 rounded-lg border border-border p-3 ${formData.is_superadmin ? 'opacity-70' : 'cursor-pointer hover:bg-secondary/40'}`}>
+                      <input type="checkbox" checked={formData.is_superadmin || formData.can_use_planner} disabled={formData.is_superadmin}
+                        onChange={e => handleInputChange('can_use_planner', e.target.checked)} className={`mt-0.5 ${checkbox}`} />
+                      <div>
+                        <span className="text-sm font-medium text-foreground">Peut utiliser le planificateur de cuisine</span>
+                        <p className="text-xs text-muted-foreground">
+                          {formData.is_superadmin ? 'Toujours autorisé pour ce rôle' : 'Dessine les plans des clients au nom de sa société. Sans cet accès, le menu « Plans de cuisine » n’apparaît pas.'}
                         </p>
                       </div>
                     </label>

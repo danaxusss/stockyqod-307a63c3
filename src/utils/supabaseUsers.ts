@@ -131,6 +131,15 @@ export class SupabaseUsersService {
     await adminUsers('delete_user', { user_id: id });
   }
 
+  /** Users who may open the kitchen planner; null until the server knows about it. */
+  static async getPlannerUserIds(): Promise<string[] | null> {
+    try {
+      return (await adminUsers<{ ids: string[] | null }>('planner_users', {})).ids;
+    } catch {
+      return null;
+    }
+  }
+
   static async isUsernameAvailable(username: string, excludeId?: string): Promise<boolean> {
     const { available } = await adminUsers<{ available: boolean }>('check_username', { username, exclude_id: excludeId });
     return available;

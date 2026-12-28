@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Composer ma cuisine · Cuisimat Groupe (test)</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ma cuisine">
+<link rel="apple-touch-icon" href="__LIB__icon-180.png"><link rel="icon" type="image/png" href="__LIB__icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..800&family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>/*CSS*/</style></head><body data-view="plan" class="boot">
+<header id="top"><b class="logo">Cuisimat<span class="lg"> Groupe</span></b><button class="btn" id="simp"></button><span class="tst">Version de test</span><span id="sum" role="status"></span>
+<div class="seg" id="views" role="group" aria-label="Affichage"><button data-v="plan">Plan</button><button data-v="split">Plan et 3D</button><button data-v="d3">3D</button></div>
+<div class="ur"><button class="ic" id="undo" aria-label="Annuler"></button><button class="ic" id="redo" aria-label="Rétablir"></button><button class="ic" id="hlb" aria-label="Aide et raccourcis">?</button></div>
+<button class="btn" id="expb"></button><span id="lgs"></span><button class="cta" id="ask"><span class="lg">Demander un devis</span><span class="sm">Devis</span></button></header>
+<div id="rib" role="toolbar" aria-label="Outils de dessin"></div>
+<main id="work">
+<aside id="left" aria-label="Catalogue et projet"><div class="tabs" role="group"><button data-p="cat">Équipements</button><button data-p="prj">Projet</button><button class="ic shut" data-p="" aria-label="Fermer le panneau"></button></div><div id="pcat"></div><div id="pprj"></div></aside>
+<div id="cv" tabindex="0" aria-label="Plan. Molette pour zoomer, glisser pour se déplacer."><svg id="pl" xmlns="http://www.w3.org/2000/svg"><defs id="df"></defs><g id="gm"></g><g id="go"></g></svg>
+<canvas id="rh"></canvas><canvas id="rv"></canvas>
+<div id="props" hidden></div>
+<form id="cmd"><span id="cmt" role="status"></span><span id="cmi" hidden><input id="len" inputmode="decimal" autocomplete="off" aria-label="Longueur en mètres" placeholder="Longueur"><i>m</i><span id="arr"></span></span><span id="cma"></span></form>
+<div id="zoom"><button class="ic" data-z="in" aria-label="Zoomer"></button><button class="ic" data-z="out" aria-label="Dézoomer"></button><button class="ic" data-z="fit" aria-label="Voir tout le plan"></button></div></div>
+<div id="v3"><button class="ic" id="big" aria-label="Agrandir la 3D"></button><span class="vt">3D</span></div>
+</main>
+<footer id="bar"><div id="fl" role="group" aria-label="Niveaux"></div><div id="st"></div></footer>
+<nav id="mob" aria-label="Actions"></nav>
+<div id="ez" hidden></div>
+<dialog id="hlp" aria-labelledby="hlt"></dialog>
+<dialog id="start"><form method="dialog" id="sf"></form></dialog>
+<dialog id="exp" aria-label="Vue 3D et dossier"></dialog>
+<dialog id="req"><button class="ic x" id="rx" aria-label="Fermer"></button><b class="rqt">Demande de devis</b><div class="rq"><div id="m2"></div><form id="f" novalidate><h2>Recevez votre plan et votre devis</h2><ul class="gt" id="gt"></ul>
+<label class="h2" for="fn">Nom<input id="fn" autocomplete="name" maxlength="120" required></label><label class="h2" for="ft">Téléphone<input id="ft" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" required></label>
+<div class="mlb"><label for="fm">E-mail<input id="fm" type="email" autocomplete="email" maxlength="160" required aria-describedby="fmh"></label><p id="fmh" aria-live="polite"></p></div>
+<label for="fc">Ville<input id="fc" autocomplete="address-level2" maxlength="60" required></label><label for="fo">Message (facultatif)<textarea id="fo" rows="2" maxlength="300"></textarea></label><label class="chk" for="fr3"><input type="checkbox" id="fr3">Je souhaite aussi une vue 3D plus poussée, préparée par notre équipe</label><label class="hp" aria-hidden="true">Site<input id="fw" tabindex="-1" autocomplete="off"></label><p id="ferr" class="err" role="alert"></p><button class="cta" id="snd">Envoyer ma demande</button><p class="nx">Un conseiller vérifie ensuite le plan avec vous et prépare le devis.</p><p class="etd">Aperçu indicatif, et non une étude finale. Pour une étude approfondie, nos experts prennent le relais.</p></form></div>
+<div id="ok" hidden><div id="okv" class="wm"></div><div class="okt"><h2>Demande envoyée</h2><p id="okp"></p><ul class="okl" id="okl"></ul><p class="etd">Aperçu indicatif, et non une étude finale. Pour une étude approfondie, nos experts prennent le relais.</p><button class="btn" id="again">Revenir au plan</button></div></div></dialog>
+<script src="__THREE__"></script>
+<script>window.CGK=__DATA__;</script>
+<script>window.CGK_TR=/*TR*/;</script>
+<script>{/*APP*/}</script></body></html>

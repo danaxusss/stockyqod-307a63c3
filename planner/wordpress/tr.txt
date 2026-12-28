@@ -1,0 +1,1167 @@
+Restaurant|Restaurant|مطعم
+Coffee shop|Coffee shop|مقهى
+Hôtel|Hotel|فندق
+Pâtisserie|Pastry shop|محل حلويات
+Boucherie|Butcher|ملحمة
+Pizzeria|Pizzeria|بيتزيريا
+Snack|Snack bar|سناك
+Boulangerie|Bakery|مخبزة
+Cuisson|Cooking|الطهي
+Froid et stockage|Cold and storage|التبريد والتخزين
+Préparation|Preparation|التحضير
+Laverie|Washing|الغسيل
+Hottes et étagères|Hoods and shelves|الشفاطات والرفوف
+Bar et café|Bar and coffee|البار والقهوة
+Salle et vitrines|Dining room and displays|الصالة وواجهات العرض
+Rez-de-chaussée|Ground floor|الطابق الأرضي
+Cette pièce est trop petite pour deux zones.|This room is too small for two zones.|هذا المكان أصغر من أن يقسم إلى منطقتين.
+Escalier|Stairs|درج
+Ascenseur|Lift|مصعد
+Poteau|Pillar|عمود
+Cloison|Inner wall|جدار داخلي
+Fenêtre|Window|نافذة
+Porte|Door|باب
+Arrivée d’eau|Water supply|مصدر الماء
+Évacuation|Drain|صرف المياه
+Arrivée de gaz|Gas supply|مصدر الغاز
+un poteau|a pillar|عمود
+une cloison|an inner wall|جدار داخلي
+sort de la pièce|is outside the room|خارج حدود المكان
+n’est plus sur un mur|is no longer on a wall|لم يعد على جدار
+chevauche une autre ouverture|overlaps another opening|يتداخل مع فتحة أخرى
+ne tient pas dans ce niveau|does not fit on this floor|لا يتسع له هذا الطابق
+bloque la porte|blocks the door|يسد الباب
+bloque le passage de la cloison|blocks the opening in the partition|يسد الممر بين المنطقتين
+chevauche un autre élément|overlaps another item|يتداخل مع عنصر آخر
+n’a pas d’accès libre devant|has no free access in front|لا يوجد ممر حر أمامه
+bloque le passage|blocks the way|يسد الممر
+bloque une porte|blocks a door|يسد بابا
+bloque l’accès à *|blocks access to *|يمنع الوصول إلى *
+bloque l’accès à|blocks access to|يمنع الوصول إلى
+# × # × # cm|# × # × # cm|# × # × # سم
+# × # cm|# × # cm|# × # سم
+# × # × # cm, # chaises|# × # × # cm, # chairs|# × # × # سم، # كراسي
+touche un mur ou la cloison|touches a wall or the partition|يلامس جدارا أو الفاصل
+dépasse du mur|sticks out past the wall|يتجاوز طرف الجدار
+touche un mur, un escalier ou un poteau|touches a wall, stairs or a pillar|يلامس جدارا أو درجا أو عمودا
+* à la place de *|* instead of *|* بدلا من *
+Pour gagner de la place : *.|To save space: *.|لتوفير المساحة: *.
+Cuisine|Kitchen|مطبخ
+Salle|Dining room|صالة
+CUISINE|KITCHEN|المطبخ
+SALLE|DINING ROOM|الصالة
+(hors catalogue)|(not in catalogue)|(خارج الكتالوج)
+Aucun équipement.|No equipment.|لا توجد تجهيزات.
+cuisine * m², salle * m²|kitchen * m², dining room * m²|مطبخ * م²، صالة * م²
+Étage #|Floor #|الطابق #
+Sous-sol|Basement|القبو
+Niveau #|Level #|المستوى #
+Niveau|Level|المستوى
+# m²|# m²|# م²
+(* par niveau)|(* per floor)|(* لكل طابق)
+cuisine * et salle *|kitchen * and dining room *|مطبخ * وصالة *
+par niveau|per floor|لكل طابق
+cuisine en bas*, salle à l’étage*|kitchen downstairs*, dining room upstairs*|المطبخ في الأسفل*، الصالة في الطابق العلوي*
+cuisine et salle|kitchen and dining room|مطبخ وصالة
+cuisine seule|kitchen only|مطبخ فقط
+salle seule|dining room only|صالة فقط
+forme en L|L-shaped|على شكل حرف L
+Compris : *|Understood: *|تم فهم: *
+au fond|at the back|في الخلف
+côté entrée|on the entrance side|جهة المدخل
+à droite|on the right|على اليمين
+à gauche|on the left|على اليسار
+Cuisson au fond|Cooking at the back|الطهي في الخلف
+Cuisson côté gauche|Cooking on the left|الطهي على اليسار
+Cuisson côté droit|Cooking on the right|الطهي على اليمين
+Cuisson côté entrée|Cooking on the entrance side|الطهي جهة المدخل
+Cuisine ouverte|Open kitchen|مطبخ مفتوح
+Îlot central|Central island|جزيرة وسطية
+Plus de places|More seats|مقاعد أكثر
+Grande cuisine|Large kitchen|مطبخ كبير
+Tables espacées|Spaced tables|طاولات متباعدة
+Comptoir au centre|Counter in the middle|كونتوار في الوسط
+Tables en travers|Tables across|طاولات بالعرض
+Tables en long|Tables lengthwise|طاولات بالطول
+Tables en rangées|Tables in rows|طاولات في صفوف
+Autre disposition|Another layout|تصميم آخر
+Autre disposition #|Other layout #|تصميم آخر #
+Variante #|Variant #|بديل #
+Variante|Variant|بديل
+plan de travail au centre|worktop in the middle|طاولة عمل في الوسط
+ouverte sur la salle|open to the dining room|مفتوح على الصالة
+cuisson au fond|cooking at the back|الطهي في الخلف
+Les murs se croiseraient : changement annulé.|The walls would cross, so the change was undone.|ستتقاطع الجدران، لذلك ألغي التغيير.
+Les murs se croisent ou la pièce est trop petite. Recommencez le contour.|The walls cross or the room is too small. Draw the outline again.|الجدران تتقاطع أو المكان صغير جدا. أعد رسم المحيط.
+Sélection|Select|تحديد
+Déplacer la vue|Move the view|تحريك العرض
+Murs|Walls|الجدران
+Vue|View|العرض
+Rectangle|Rectangle|مستطيل
+Eau|Water|الماء
+Gaz|Gas|الغاز
+Dessin|Draw|الرسم
+Ouvertures|Openings|الفتحات
+Mesurer|Measure|قياس
+Tracez au moins 1,50 m de côté.|Draw at least 1.50 m on each side.|ارسم 1,50 م على الأقل لكل جانب.
+Cliquez dans la pièce ou sur un mur.|Click inside the room or on a wall.|انقر داخل المكان أو على جدار.
+Cliquez sur un mur.|Click on a wall.|انقر على جدار.
+Longueur du mur en mètres|Wall length in metres|طول الجدار بالمتر
+Point suivant ou premier point pour fermer|Next point, or the first point to close|النقطة التالية، أو النقطة الأولى للإغلاق
+Point suivant|Next point|النقطة التالية
+Fermer|Close|إغلاق
+Retirer|Remove|إزالة
+Quitter|Exit|خروج
+Coin opposé|Opposite corner|الزاوية المقابلة
+Rectangle : posez un premier coin|Rectangle: place the first corner|مستطيل: ضع الزاوية الأولى
+Fin de la cloison|End of the inner wall|نهاية الجدار الداخلي
+Cloison : posez le point de départ|Inner wall: place the starting point|جدار داخلي: ضع نقطة البداية
+Murs : posez un premier coin|Walls: place the first corner|الجدران: ضع الزاوية الأولى
+Terminer|Finish|إنهاء
+* : cliquez sur un mur|*: click on a wall|*: انقر على جدار
+* : cliquez au bon endroit, sur un mur ou au sol|*: click the right spot, on a wall or on the floor|*: انقر في المكان الصحيح، على جدار أو على الأرض
+* : cliquez au bon endroit|*: click the right spot|*: انقر في المكان الصحيح
+Deuxième point|Second point|النقطة الثانية
+Premier point|First point|النقطة الأولى
+Mesurer : posez un premier point|Measure: place the first point|قياس: ضع النقطة الأولى
+Cliquez pour une autre mesure|Click to measure again|انقر لقياس آخر
+Pièce fermée : * m²|Room closed: * m²|تم إغلاق المكان: * م²
+Implanter les équipements|Place the equipment|توزيع التجهيزات
+Pas assez de place pour : *|Not enough room for: *|لا توجد مساحة كافية لـ: *
+* places assises sur * tiennent dans la salle|* of * seats fit in the dining room|تتسع الصالة لـ * مقعدا من أصل *
+Glissez le mur, ou cliquez sur sa cote pour taper la longueur|Drag the wall, or click its measurement to type the length|اسحب الجدار، أو انقر على قياسه لكتابة الطول
+Nouveau contour|New outline|محيط جديد
+*, # places, # équipements|*, # seats, # items|*، # مقعدا، # تجهيزات
+# places, # équipements|# seats, # items|# مقعدا، # تجهيزات
+, # places|, # seats|، # مقعدا
+*, # équipement|*, # item|*، # تجهيز
+*, # équipements|*, # items|*، # تجهيزات
+Vers la gauche|To the left|إلى اليسار
+Vers la droite|To the right|إلى اليمين
+Vers le haut|Up|إلى الأعلى
+Vers le bas|Down|إلى الأسفل
+L’entrée est nécessaire. Glissez-la sur un autre mur.|The entrance is required. Drag it to another wall.|المدخل ضروري. اسحبه إلى جدار آخر.
+À raccorder : *.|To connect: *.|للتوصيل: *.
+Aucun équipement à raccorder pour le moment.|No equipment to connect yet.|لا توجد تجهيزات للتوصيل حاليا.
+sur place|right here|في المكان نفسه
+Raccordements : *.|Connections: *.|التوصيلات: *.
+Largeur|Width|العرض
+Longueur|Length|الطول
+Hauteur|Height|الارتفاع
+En centimètres. La longueur va du mur vers la pièce.|In centimetres. Length runs from the wall into the room.|بالسنتيمتر. الطول من الجدار نحو الداخل.
+Chaises|Chairs|كراسي
+Tourner|Rotate|تدوير
+Dupliquer|Duplicate|نسخ
+Largeur (cm)|Width (cm)|العرض (سم)
+Longueur (cm)|Length (cm)|الطول (سم)
+Hauteur (cm)|Height (cm)|الارتفاع (سم)
+Épaisseur (cm)|Thickness (cm)|السماكة (سم)
+Longueur (m)|Length (m)|الطول (م)
+Longueur mesurée|Measured length|الطول المقاس
+Mur|Wall|جدار
+Mur #|Wall #|الجدار #
+Ajouter un coin|Add a corner|إضافة زاوية
+Coin|Corner|زاوية
+Coin #|Corner #|الزاوية #
+Glissez le coin pour changer la forme.|Drag the corner to change the shape.|اسحب الزاوية لتغيير الشكل.
+Supprimer le coin|Delete the corner|حذف الزاوية
+Entrée|Entrance|المدخل
+Glissez-la le long des murs.|Drag it along the walls.|اسحبه على طول الجدران.
+Séparation cuisine et salle|Kitchen and dining room partition|الفاصل بين المطبخ والصالة
+Inverser les zones|Swap the zones|تبديل المنطقتين
+Cloison avec passage|Partition with opening|فاصل مع ممر
+Ce mur est trop court.|This wall is too short.|هذا الجدار قصير جدا.
+Pas assez de place sur ce mur.|Not enough room on this wall.|لا توجد مساحة كافية على هذا الجدار.
+Aucun équipement trouvé. Ajoutez-le ci-dessous.|No equipment found. Add it below.|لم يتم العثور على أي تجهيز. أضفه أدناه.
+Chercher un équipement|Search for equipment|ابحث عن تجهيز
+Catégorie|Category|الفئة
+Ex. machine à crêpes|E.g. crêpe machine|مثال: آلة كريب
+Chercher|Search|بحث
+Toutes les catégories|All categories|كل الفئات
+Produit introuvable ?|Can’t find a product?|لم تجد المنتج؟
+Ajoutez le vôtre avec ses dimensions, nous le chiffrerons.|Add your own with its size and we will price it.|أضف منتجك مع أبعاده وسنحدد سعره.
+Nom|Name|الاسم
+Ajouter au plan|Add to the plan|إضافة إلى المخطط
+Cuisine et salle|Kitchen and dining room|مطبخ وصالة
+Ce local|This space|هذا المحل
+Nom du niveau|Floor name|اسم الطابق
+Supprimer ce niveau|Delete this floor|حذف هذا الطابق
+Ex. pizzeria R+1, cuisine 30 m² et salle 60 m², 40 places, escalier|E.g. pizzeria on 2 floors, kitchen 30 m² and dining room 60 m², 40 seats, stairs|مثال: بيتزيريا من طابقين، مطبخ 30 م² وصالة 60 م²، 40 مقعدا، درج
+Décrivez votre projet|Describe your project|صف مشروعك
+Créer le plan|Create the plan|إنشاء المخطط
+Remplir|Fill in|املأ
+Activité|Business type|النشاط
+Places assises|Seats|المقاعد
+Équipements|Equipment|التجهيزات
+Refaire l’implantation automatique|Redo the automatic layout|إعادة التوزيع التلقائي
+Ranger ceux déjà choisis|Arrange the ones already chosen|ترتيب التجهيزات المختارة
+Tout retirer|Remove all|إزالة الكل
+Nouveau plan|New plan|مخطط جديد
+Précisez l’activité, la surface en m² ou le nombre de places.|Give the business type, the area in m² or the number of seats.|حدد النشاط أو المساحة بالمتر المربع أو عدد المقاعد.
+Implanter|Place all|توزيع
+Déplacer|Move|تحريك
+Projet|Project|المشروع
+Grille|Grid|الشبكة
+Accrochage|Snap|الالتقاط
+Ortho|Ortho|تعامد
+Cotes|Dimensions|القياسات
+Réseaux|Utilities|الشبكات
+Fond clair|Light background|خلفية فاتحة
+Plan|Plan|المخطط
+3D|3D|ثلاثي الأبعاد
++ Niveau|+ Floor|+ طابق
+La vue 3D n’est pas disponible sur cet appareil.|The 3D view is not available on this device.|العرض ثلاثي الأبعاد غير متاح على هذا الجهاز.
+Votre local contient|Your space includes|يحتوي محلك على
+Ce niveau contient|This floor includes|يحتوي هذا الطابق على
+Ce local contient environ # places. Nous en placerons le maximum.|This space holds about # seats. We will fit as many as possible.|يتسع هذا المحل لحوالي # مقعدًا. سنضع أكبر عدد ممكن.
+Dessiner mes murs|Draw my walls|رسم الجدران
+Trait par trait, à vos mesures|Line by line, to your measurements|خطا بخط حسب قياساتك
+Partir d’une forme|Start from a shape|البدء من شكل جاهز
+Rectangle ou L, puis ajustez|Rectangle or L, then adjust|مستطيل أو حرف L، ثم عدل
+Largeur (m)|Width (m)|العرض (م)
+Profondeur (m)|Depth (m)|العمق (م)
+En L|L-shaped|حرف L
+Lire un plan ou un croquis|Read a plan or sketch|قراءة مخطط أو رسم يدوي
+Commencer le dessin|Start drawing|بدء الرسم
+Être guidé|Guide me|أرشدني
+Un équipement est mal placé*. Fermez cette fenêtre pour le corriger.|One item is badly placed*. Close this window to fix it.|أحد التجهيزات في مكان غير مناسب*. أغلق هذه النافذة لتصحيحه.
+Ajoutez au moins un équipement du catalogue.|Add at least one item from the catalogue.|أضف تجهيزا واحدا على الأقل من الكتالوج.
+Indiquez votre nom.|Enter your name.|أدخل اسمك.
+Indiquez un numéro de téléphone valide.|Enter a valid phone number.|أدخل رقم هاتف صحيحا.
+Vérifiez votre adresse e-mail.|Check your email address.|تحقق من بريدك الإلكتروني.
+Envoi…|Sending…|جار الإرسال…
+Demande *. Un conseiller vous appelle pour vérifier le plan avec vous.|Request *. An advisor will call you to check the plan with you.|الطلب *. سيتصل بك مستشار لمراجعة المخطط معك.
+L’envoi n’a pas abouti. Vérifiez votre connexion et réessayez.|Sending failed. Check your connection and try again.|لم يتم الإرسال. تحقق من اتصالك وحاول مجددا.
+Envoyer ma demande|Send my request|إرسال طلبي
+Escalier ajouté : placez-le au bon endroit.|Stairs added: move them to the right spot.|تمت إضافة الدرج: ضعه في المكان الصحيح.
+Non repris, à placer vous-même : *.|Not carried over, place these yourself: *.|لم ينقل، ضعه بنفسك: *.
+Le nombre de lectures possibles est atteint pour le moment.|The reading limit has been reached for now.|تم بلوغ الحد الأقصى للقراءات حاليا.
+Vous pouvez dessiner vos murs, ou revenir plus tard.|You can draw your walls, or come back later.|يمكنك رسم الجدران، أو العودة لاحقا.
+Le service de lecture est très demandé.|The reading service is very busy.|خدمة القراءة عليها طلب كبير.
+Réessayez dans un instant.|Try again in a moment.|حاول مجددا بعد لحظات.
+Aucun plan lisible sur cette image.|No readable plan in this picture.|لا يوجد مخطط مقروء في هذه الصورة.
+Prenez la photo bien à plat, avec le plan entier et des cotes nettes.|Take the photo flat, with the whole plan and clear measurements.|التقط الصورة بشكل مستو، مع المخطط كاملا وقياسات واضحة.
+La lecture de plan n’est pas disponible pour le moment.|Plan reading is not available right now.|قراءة المخططات غير متاحة حاليا.
+Dessinez vos murs : quelques minutes suffisent.|Draw your walls: it only takes a few minutes.|ارسم الجدران: بضع دقائق تكفي.
+Cette image n’a pas été acceptée.|This picture was not accepted.|لم تقبل هذه الصورة.
+Essayez une autre photo ou un autre fichier.|Try another photo or file.|جرب صورة أو ملفا آخر.
+L’envoi n’a pas abouti.|Sending failed.|لم يتم الإرسال.
+Vérifiez votre connexion, puis réessayez.|Check your connection, then try again.|تحقق من اتصالك ثم حاول مجددا.
+La lecture prend trop de temps.|Reading is taking too long.|القراءة تستغرق وقتا طويلا.
+Réessayez, ou recadrez l’image sur le plan seul.|Try again, or crop the picture to the plan only.|حاول مجددا، أو اقتص الصورة على المخطط فقط.
+Lire mon plan|Read my plan|قراءة مخططي
+Prendre en photo|Take a photo|التقاط صورة
+Vous pouvez aussi glisser le fichier ici, ou coller une image.|You can also drop the file here, or paste a picture.|يمكنك أيضا سحب الملف إلى هنا أو لصق صورة.
+Reprendre la dernière lecture|Go back to the last reading|العودة إلى آخر قراءة
+Photo, croquis à la main, plan d’architecte ou PDF. Vous vérifiez les mesures avant de vous en servir.|Photo, hand sketch, architect’s plan or PDF. You check the measurements before using them.|صورة أو رسم يدوي أو مخطط مهندس أو PDF. تتحقق من القياسات قبل استعمالها.
+Choisir un fichier|Choose a file|اختيار ملف
+L’image est lue par un service d’IA externe, qui peut la conserver. Masquez d’abord les noms et les adresses : l’outil est à l’étape suivante. Rien n’est envoyé avant que vous appuyiez sur « Lire mon plan ».|The picture is read by an external AI service, which may keep it. Hide names and addresses first: the tool is in the next step. Nothing is sent until you press “Read my plan”.|تقرأ الصورة خدمة ذكاء اصطناعي خارجية قد تحتفظ بها. أخف الأسماء والعناوين أولا: الأداة في الخطوة التالية. لا يرسل شيء قبل أن تضغط على «قراءة مخططي».
+Ce fichier est trop lourd. La limite est de 40 Mo.|This file is too large. The limit is 40 MB.|هذا الملف كبير جدا. الحد الأقصى 40 ميغابايت.
+Choisissez une image ou un PDF.|Choose a picture or a PDF.|اختر صورة أو ملف PDF.
+Ouverture du PDF…|Opening the PDF…|جار فتح ملف PDF…
+Ce PDF est protégé par un mot de passe. Enregistrez-le sans protection, ou prenez-en une photo.|This PDF is password-protected. Save it without protection, or take a photo of it.|هذا الملف محمي بكلمة مرور. احفظه بدون حماية، أو التقط صورة له.
+Le lecteur de PDF n’a pas pu être chargé. Vérifiez votre connexion, ou prenez le plan en photo.|The PDF reader could not load. Check your connection, or take a photo of the plan.|تعذر تحميل قارئ PDF. تحقق من اتصالك، أو التقط صورة للمخطط.
+Ce PDF ne s’ouvre pas. Essayez une photo du plan.|This PDF does not open. Try a photo of the plan.|لا يمكن فتح هذا الملف. جرب صورة للمخطط.
+Ouverture de l’image…|Opening the picture…|جار فتح الصورة…
+Cette image est trop petite pour être lue.|This picture is too small to read.|هذه الصورة أصغر من أن تقرأ.
+Votre navigateur ne lit pas le format HEIC. Envoyez une photo JPEG ou une capture d’écran.|Your browser cannot read HEIC files. Send a JPEG photo or a screenshot.|متصفحك لا يقرأ صيغة HEIC. أرسل صورة JPEG أو لقطة شاشة.
+Cette image ne s’ouvre pas. Essayez un fichier JPEG ou PNG.|This picture does not open. Try a JPEG or PNG file.|لا يمكن فتح هذه الصورة. جرب ملف JPEG أو PNG.
+Choisissez la page du plan|Choose the page with the plan|اختر صفحة المخطط
+Page #|Page #|الصفحة #
+Seules les 10 premières pages sont proposées.|Only the first 10 pages are shown.|تعرض الصفحات العشر الأولى فقط.
+Autre fichier|Another file|ملف آخر
+Ouverture de la page…|Opening the page…|جار فتح الصفحة…
+Cette page ne s’affiche pas. Essayez une photo du plan.|This page does not display. Try a photo of the plan.|لا يمكن عرض هذه الصفحة. جرب صورة للمخطط.
+Tracez un rectangle sur chaque nom, adresse ou téléphone.|Draw a rectangle over each name, address or phone number.|ارسم مستطيلا فوق كل اسم أو عنوان أو رقم هاتف.
+Glissez les bords pour ne garder que le plan.|Drag the edges to keep only the plan.|اسحب الحواف للاحتفاظ بالمخطط فقط.
+Préparez l’image|Prepare the picture|جهز الصورة
+Recadrer|Crop|اقتصاص
+Masquer|Hide|إخفاء
+Pivoter|Rotate|تدوير
+Retirer le masque|Remove the mask|إزالة الإخفاء
+Image entière|Whole picture|الصورة كاملة
+Autre image|Another picture|صورة أخرى
+Outils|Tools|الأدوات
+Image à préparer. Entrée ajoute un masque, les flèches le déplacent, Maj et flèches changent sa taille, Suppr le retire.|Picture to prepare. Enter adds a mask, arrows move it, Shift and arrows resize it, Delete removes it.|صورة للتجهيز. مفتاح Enter يضيف إخفاء، والأسهم تحركه، وShift مع الأسهم تغير حجمه، وDelete يزيله.
+En appuyant, vous envoyez cette image à un service d’IA externe, qui peut la conserver.|Pressing this sends the picture to an external AI service, which may keep it.|بالضغط، ترسل هذه الصورة إلى خدمة ذكاء اصطناعي خارجية قد تحتفظ بها.
+Lecture du plan|Reading the plan|قراءة المخطط
+Annuler|Undo|تراجع
+Envoi de l’image…|Sending the picture…|جار إرسال الصورة…
+Envoi de l’image… *|Sending the picture… *|جار إرسال الصورة… *
+Vous vérifierez toutes les mesures ensuite.|You will check all measurements next.|ستتحقق من كل القياسات بعد ذلك.
+L’IA cherche les murs et les cotes…|The AI is looking for walls and measurements…|الذكاء الاصطناعي يبحث عن الجدران والقياسات…
+Lecture en cours. Un plan chargé demande plus de temps…|Reading. A busy plan takes longer…|القراءة جارية. المخطط المزدحم يحتاج وقتا أطول…
+C’est plus long que d’habitude. Encore quelques secondes…|This is taking longer than usual. A few more seconds…|يستغرق الأمر أطول من المعتاد. بضع ثوان أخرى…
+Lecture impossible|Reading failed|تعذرت القراءة
+Réessayer|Try again|إعادة المحاولة
+Reprendre l’image|Go back to the picture|العودة إلى الصورة
+Saisie|Typed|مدخلة
+Lue|Read|مقروءة
+Lue, ajustée|Read, adjusted|مقروءة ومعدلة
+Lue *, ajustée|Read *, adjusted|مقروءة *، معدلة
+Estimée|Estimated|مقدرة
+Vérifiez les mesures|Check the measurements|تحقق من القياسات
+Cuisine seule|Kitchen only|مطبخ فقط
+Salle seule|Dining room only|صالة فقط
+À choisir|To choose|اختر
+Équipements notés sur le plan : *.|Equipment noted on the plan: *.|التجهيزات المذكورة في المخطط: *.
+La lecture est peu sûre. Comparez chaque mur avec votre image.|The reading is uncertain. Compare each wall with your picture.|القراءة غير مؤكدة. قارن كل جدار بصورتك.
+À vérifier|To check|للتحقق
+Utiliser ce plan|Use this plan|استعمال هذا المخطط
+Agrandir l’image|Enlarge the picture|تكبير الصورة
+Réduire l’image|Shrink the picture|تصغير الصورة
+Votre image|Your picture|صورتك
+Plan compris par l’IA|Plan understood by the AI|المخطط كما فهمه الذكاء الاصطناعي
+Niveaux|Floors|الطوابق
+La lecture peut contenir des erreurs. Un conseiller vérifie le plan avant le devis.|The reading may contain errors. An advisor checks the plan before the quote.|قد تحتوي القراءة على أخطاء. يراجع مستشار المخطط قبل عرض السعر.
+Entre 0,20 et 60 m|Between 0.20 and 60 m|بين 0,20 و60 م
+À mesurer|To measure|للقياس
+Ces longueurs ne ferment pas la pièce. Vérifiez les murs que vous avez saisis.|These lengths do not close the room. Check the walls you typed.|هذه الأطوال لا تغلق المكان. تحقق من الجدران التي أدخلتها.
+Aucune cote sûre sur votre image. Tapez la longueur réelle d’au moins un mur : tout le plan se met à l’échelle.|No reliable measurement in your picture. Type the real length of at least one wall and the whole plan scales to it.|لا يوجد قياس مؤكد في صورتك. اكتب الطول الحقيقي لجدار واحد على الأقل وسيضبط مقياس المخطط كله.
+Vos longueurs ne tombent pas juste à angle droit : les angles ont été légèrement ajustés.|Your lengths do not fit exact right angles, so the angles were slightly adjusted.|أطوالك لا تعطي زوايا قائمة تماما، لذلك عدلت الزوايا قليلا.
+Certaines cotes lues ne s’accordent pas entre elles. Vérifiez les murs marqués « ajustée ».|Some measurements do not agree with each other. Check the walls marked “adjusted”.|بعض القياسات المقروءة غير متوافقة. تحقق من الجدران المعلمة «معدلة».
+Les longueurs marquées ≈ sont estimées. Corrigez si vous connaissez la mesure.|Lengths marked ≈ are estimated. Correct them if you know the measurement.|الأطوال المعلمة ≈ مقدرة. صححها إن كنت تعرف القياس.
+La longueur marquée ≈ est estimée. Corrigez si vous connaissez la mesure.|The length marked ≈ is estimated. Correct it if you know the measurement.|الطول المعلم ≈ مقدر. صححه إن كنت تعرف القياس.
+Comparez avec votre image et corrigez si besoin.|Compare with your picture and correct if needed.|قارن بصورتك وصحح إذا لزم الأمر.
+Une longueur saisie n’est pas valable.|One of the lengths is not valid.|أحد الأطوال المدخلة غير صالح.
+Corrigez d’abord les longueurs qui ne ferment pas la pièce.|First correct the lengths that do not close the room.|صحح أولا الأطوال التي لا تغلق المكان.
+Tapez d’abord la longueur réelle d’un mur.|First type the real length of one wall.|اكتب أولا الطول الحقيقي لأحد الجدران.
+Choisissez d’abord votre activité.|Choose your business type first.|اختر نشاطك أولا.
+Préparation de l’image…|Preparing the picture…|جار تجهيز الصورة…
+Atelier et boutique|Workshop and shop|المشغل والمحل
+L’atelier derrière, les vitrines et les clients devant|Workshop at the back, displays and customers in front|المشغل في الخلف، والواجهات والزبائن في الأمام
+Fournil et boutique|Bakehouse and shop|الفرن والمحل
+Le fournil derrière, les vitrines et les clients devant|Bakehouse at the back, displays and customers in front|الفرن في الخلف، والواجهات والزبائن في الأمام
+Laboratoire et boutique|Preparation room and shop|المختبر والمحل
+Le laboratoire derrière, les vitrines et les clients devant|Preparation room at the back, displays and customers in front|المختبر في الخلف، والواجهات والزبائن في الأمام
+une chambre froide|a cold room|غرفة تبريد
+deux friteuses|two fryers|مقلاتان
+sans lave-vaisselle|no dishwasher|بدون غسالة أواني
+une presse panini|a panini press|مكبس بانيني
+deux lave-verres|two glasswashers|غسالتا كؤوس
+sans vitrine à pâtisserie|no pastry display|بدون واجهة حلويات
+deux lave-vaisselle|two dishwashers|غسالتا أواني
+un buffet|a buffet|بوفيه
+un laminoir|a dough sheeter|آلة رق العجين
+une vitrine à glace|an ice cream display|واجهة مثلجات
+deux batteurs|two mixers|خلاطتان
+un hachoir|a meat mincer|مفرمة لحم
+deux vitrines boucherie|two meat displays|واجهتا لحوم
+sans scie à os|no bone saw|بدون منشار عظام
+deux fours à pizza|two pizza ovens|فرنا بيتزا
+sans friteuse|no fryer|بدون مقلاة
+un grill|a grill|شواية
+une saladette|a salad counter|طاولة سلطات
+un four rotatif|a rotary oven|فرن دوار
+deux pétrins|two dough mixers|عجانتان
+sans cellule|no blast chiller|بدون خلية تبريد
+Quelle est votre activité ?|What is your business?|ما هو نشاطك؟
+Nous dessinons votre cuisine à partir de quelques réponses.|We draw your kitchen from a few answers.|نرسم مطبخك انطلاقا من بضع إجابات.
+Reprendre mon plan|Resume my plan|متابعة مخططي
+J’ai déjà un plan|I already have a plan|لدي مخطط
+Dessiner moi-même|Draw it myself|أرسم بنفسي
+Quelle surface ?|What area?|ما المساحة؟
+La surface d’un niveau. Une estimation suffit.|The area of one floor. An estimate is enough.|مساحة طابق واحد. التقدير يكفي.
+Une estimation suffit, vous pourrez l’ajuster.|An estimate is enough, you can adjust it later.|التقدير يكفي، ويمكنك تعديله لاحقا.
+Donner seulement la surface|Give only the area|إدخال المساحة فقط
+Je connais les dimensions exactes|I know the exact dimensions|أعرف الأبعاد بالضبط
+# niveau|# floor|# طابق
+# niveaux|# floors|# طوابق
+Nombre de niveaux|Number of floors|عدد الطوابق
+Continuer|Continue|متابعة
+Surface en mètres carrés|Area in square metres|المساحة بالمتر المربع
+Surface|Area|المساحة
+Forme du local|Shape of the space|شكل المحل
+Cuisine et salle en bas|Kitchen and dining room downstairs|المطبخ والصالة في الأسفل
+La salle continue à l’étage|The dining room continues upstairs|تمتد الصالة إلى الطابق العلوي
+Cuisine en bas|Kitchen downstairs|المطبخ في الأسفل
+Toute la salle est à l’étage|The whole dining room is upstairs|الصالة كلها في الطابق العلوي
+Vos clients mangent sur place|Your customers eat in|يأكل زبائنك في المكان
+Sans espace de vente|No sales area|بدون مساحة بيع
+Livraison, traiteur, ou la salle est ailleurs|Delivery, catering, or the dining room is elsewhere|توصيل أو تموين، أو الصالة في مكان آخر
+Que faut-il aménager ?|What should we fit out?|ما الذي يجب تجهيزه؟
+Seulement la salle|Only the dining room|الصالة فقط
+Combien de places assises ?|How many seats?|كم عدد المقاعد؟
+Deux places de moins|Two seats fewer|مقعدان أقل
+Nombre de places|Number of seats|عدد المقاعد
+Deux places de plus|Two more seats|مقعدان إضافيان
+Aucune place assise|No seats|بدون مقاعد
+places|seats|مقاعد
+Une précision ?|Anything to add?|هل من تفاصيل؟
+Facultatif. Un équipement que vous voulez, ou dont vous n’avez pas besoin.|Optional. Equipment you want, or do not need.|اختياري. تجهيز تريده أو لا تحتاجه.
+Voir mes plans|See my plans|عرض مخططاتي
+Ex. *, *|E.g. *, *|مثال: *، *
+Votre précision|Your details|تفاصيلك
+Votre plan|Your plan|مخططك
+Affichage|Display|طريقة العرض
+Dispositions proposées|Suggested layouts|التصاميم المقترحة
+Affiner mon plan|Refine my plan|تحسين مخططي
+Demander un devis|Request a quote|طلب عرض سعر
+Devis|Quote|عرض سعر
+La plupart des boucheries n’en ont pas.|Most butchers have none.|معظم الملاحم لا تحتوي على مقاعد.
+Nous conseillons * places pour * m² de salle.|We suggest * seats for a * m² dining room.|نقترح * مقعدا لصالة مساحتها * م².
+Avancement|Progress|التقدم
+Nouveau projet|New project|مشروع جديد
+Retour|Back|رجوع
+Groupe|Groupe|Groupe
+Version de test|Test version|نسخة تجريبية
+Aucune table ne tient dans cette salle.|No table fits in this dining room.|لا تتسع هذه الصالة لأي طاولة.
+Votre pièce de * m² est gardée. Il reste à l’équiper.|Your * m² room is kept. It just needs equipment.|تم حفظ مكانك بمساحة * م². بقي تجهيزه.
+Votre pièce est gardée telle quelle.|Your room is kept as it is.|تم حفظ مكانك كما هو.
+Votre plan est lu : * m² sur * niveaux. Il ne manque que l’essentiel.|Your plan has been read: * m² on * floors. Only the basics are missing.|تمت قراءة مخططك: * م² على * طوابق. بقيت الأساسيات فقط.
+Votre plan est lu : * m². Il ne manque que l’essentiel.|Your plan has been read: * m². Only the basics are missing.|تمت قراءة مخططك: * م². بقيت الأساسيات فقط.
+Nous lisons votre précision…|We are reading your details…|نقرأ تفاصيلك…
+Continuer sans attendre|Continue without waiting|متابعة دون انتظار
+Comme vous l’avez laissé.|As you left it.|كما تركته.
+Aucune autre disposition ne convient mieux à cette pièce.|No other layout suits this room better.|لا يوجد تصميم آخر أنسب لهذا المكان.
+Pris en compte : *.|Taken into account: *.|تم أخذه في الاعتبار: *.
+Votre précision sera jointe à la demande de devis.|Your details will be sent with the quote request.|سترفق تفاصيلك بطلب عرض السعر.
+Nous essayons plusieurs dispositions|We are trying several layouts|نجرب عدة تصاميم
+# dispositions pour votre local|# layouts for your space|# تصاميم لمحلك
+Une disposition pour votre local|One layout for your space|تصميم واحد لمحلك
+# places|# seats|# مقعدا
+# m² de cuisine|# m² of kitchen|# م² للمطبخ
+# équipements|# items|# تجهيزات
+# équipement|# item|# تجهيز
+Notre conseil|Our pick|اقتراحنا
+Voir d’autres dispositions|See other layouts|عرض تصاميم أخرى
+Table # places|Table for #|طاولة لـ # أشخاص
+Pas assez de place pour : *.|Not enough room for: *.|لا توجد مساحة كافية لـ: *.
+* places tiennent sur les * demandées.|* seats fit out of the * requested.|يتسع المكان لـ * مقعدا من أصل * مطلوبة.
+Aucune place assise ne tient dans ce local.|No seat fits in this space.|لا يتسع هذا المحل لأي مقعد.
+Le local est trop petit pour séparer cuisine et salle.|The space is too small to separate kitchen and dining room.|المحل أصغر من أن يفصل فيه المطبخ عن الصالة.
+*. Vous pouvez le corriger avec « Affiner mon plan ».|*. You can fix it with “Refine my plan”.|*. يمكنك تصحيحه عبر «تحسين مخططي».
+équipements|items|تجهيزات
+équipement|item|تجهيز
+places assises|seats|مقاعد
+Rien ici pour le moment|Nothing here yet|لا شيء هنا حاليا
+Garder toute la place pour la cuisine|Keep all the space for the kitchen|ترك كل المساحة للمطبخ
+Ajouter|Add|إضافة
+Ajouter *|Add *|إضافة *
+*. Touchez une ligne pour la modifier.|*. Tap a line to change it.|*. اضغط على سطر لتعديله.
+Vos équipements|Your items|تجهيزاتك
+Changer pour|Change to|تغيير إلى
+* autres modèles ne tiennent pas dans ce plan.|* other models do not fit in this plan.|* نماذج أخرى لا يتسع لها هذا المخطط.
+Un autre modèle ne tient pas dans ce plan.|Another model does not fit in this plan.|نموذج آخر لا يتسع له هذا المخطط.
+Aucun autre modèle ne tient dans ce plan.|No other model fits in this plan.|لا يتسع هذا المخطط لأي نموذج آخر.
+Quantité|Quantity|الكمية
+Un de moins|One fewer|واحد أقل
+Un de plus|One more|واحد إضافي
+Résultats|Results|النتائج
+Introuvable au catalogue|Not in the catalogue|غير موجود في الكتالوج
+Souvent ajouté pour *|Often added for *|يضاف غالبا لـ *
+un restaurant|a restaurant|مطعم
+un coffee shop|a coffee shop|مقهى
+un hôtel|a hotel|فندق
+une pâtisserie|a pastry shop|محل حلويات
+une boucherie|a butcher|ملحمة
+une pizzeria|a pizzeria|بيتزيريا
+un snack|a snack bar|سناك
+une boulangerie|a bakery|مخبزة
+Ajouter « * »|Add “*”|إضافة «*»
+Nous réservons 70 × 70 cm. Un conseiller confirme les dimensions avec vous.|We set aside 70 × 70 cm. An advisor confirms the size with you.|نخصص 70 × 70 سم. يؤكد المستشار الأبعاد معك.
+Ne tient pas sans retirer * places.|Does not fit without removing * seats.|لا يتسع دون إزالة * مقاعد.
+Ne tient pas sans déplacer des tables.|Does not fit without moving tables.|لا يتسع دون تحريك طاولات.
+Retirer * places|Remove * seats|إزالة * مقاعد
+Déplacer les tables|Move the tables|تحريك الطاولات
+Ne tient pas sans changer le reste.|Does not fit without changing the rest.|لا يتسع دون تغيير الباقي.
+Réorganiser pour lui faire une place|Rearrange to make room|إعادة الترتيب لإفساح المجال
+* : ajouté au plan.|*: added to the plan.|*: تمت الإضافة إلى المخطط.
+* : pas assez de place dans ce plan.|*: not enough room in this plan.|*: لا توجد مساحة كافية في هذا المخطط.
+Pas assez de place pour en ajouter un autre.|Not enough room to add another one.|لا توجد مساحة كافية لإضافة واحد آخر.
+* : retiré.|*: removed.|*: تمت الإزالة.
+* : modèle changé.|*: model changed.|*: تم تغيير النموذج.
+Indiquez des côtés entre 2 et 40 m.|Enter sides between 2 and 40 m.|أدخل أضلاعا بين 2 و40 م.
+Indiquez une surface entre 8 et 1200 m².|Enter an area between 8 and 1200 m².|أدخل مساحة بين 8 و1200 م².
+Choisir et déplacer un équipement ou un mur|Select and move an item or a wall|اختيار وتحريك تجهيز أو جدار
+Glisser le plan sans rien modifier|Slide the plan without changing anything|تحريك المخطط دون أي تعديل
+Dessiner votre local, coin par coin|Draw your space, corner by corner|رسم محلك زاوية بزاوية
+Tracer une pièce rectangulaire en deux clics|Draw a rectangular room in two clicks|رسم مكان مستطيل بنقرتين
+Ajouter un mur à l’intérieur|Add a wall inside|إضافة جدار في الداخل
+Poser une porte sur un mur|Put a door on a wall|وضع باب على جدار
+Poser une fenêtre sur un mur|Put a window on a wall|وضع نافذة على جدار
+Ajouter un escalier, commun à tous les niveaux|Add stairs, shared by all floors|إضافة درج مشترك بين كل الطوابق
+Ajouter un ascenseur ou un monte-charge|Add a lift or goods lift|إضافة مصعد أو مصعد بضائع
+Ajouter un poteau|Add a pillar|إضافة عمود
+La plonge et le lavage se placent au plus près|Sinks and washing go as close as possible|توضع المغاسل وآلات الغسيل في أقرب مكان
+Siphon ou sortie d’eaux usées|Floor drain or waste outlet|بالوعة أو مخرج مياه الصرف
+La cuisson se place sur ce mur|Cooking goes on this wall|توضع أجهزة الطهي على هذا الجدار
+Placer les équipements automatiquement|Place the equipment automatically|توزيع التجهيزات تلقائيا
+Lire une distance entre deux points|Read a distance between two points|قراءة المسافة بين نقطتين
+Choisir au catalogue|Choose from the catalogue|الاختيار من الكتالوج
+Activité, places, surfaces|Business type, seats, areas|النشاط والمقاعد والمساحات
+Revenir à l’étape précédente|Go back one step|الرجوع إلى الخطوة السابقة
+Rétablir|Redo|إعادة
+Refaire l’étape annulée|Redo the undone step|إعادة الخطوة الملغاة
+Aide|Help|مساعدة
+Visite guidée et raccourcis|Guided tour and shortcuts|جولة إرشادية واختصارات
+Mode simple|Simple mode|الوضع البسيط
+Retrouver ce plan avec les commandes simples|Open this plan with the simple controls|فتح هذا المخطط بأدوات بسيطة
+Le plan coté, vu de dessus|The plan with measurements, from above|المخطط بالقياسات من الأعلى
+Plan et 3D|Plan and 3D|المخطط و3D
+Les deux côte à côte|Both side by side|الاثنان جنبا إلى جنب
+Tourner autour de votre cuisine|Turn around your kitchen|الدوران حول مطبخك
+Agrandir la 3D|Enlarge the 3D view|تكبير العرض ثلاثي الأبعاد
+Plan et 3D côte à côte|Plan and 3D side by side|المخطط و3D جنبا إلى جنب
+Envoyer ce plan à un conseiller|Send this plan to an advisor|إرسال هذا المخطط إلى مستشار
+Zoomer|Zoom in|تكبير
+Ou la molette de la souris|Or the mouse wheel|أو عجلة الفأرة
+Dézoomer|Zoom out|تصغير
+Tout voir|See all|عرض الكل
+Cadrer le plan entier|Fit the whole plan|إظهار المخطط كاملا
+Afficher le quadrillage|Show the grid|إظهار الشبكة
+S’aligner sur les murs et les coins|Align to walls and corners|المحاذاة مع الجدران والزوايا
+Tracer seulement à angle droit|Draw only at right angles|الرسم بزوايا قائمة فقط
+Afficher les longueurs des murs|Show wall lengths|إظهار أطوال الجدران
+Relier chaque équipement à l’eau, l’évacuation et le gaz|Connect each item to water, drain and gas|ربط كل تجهيز بالماء والصرف والغاز
+Plan sur fond blanc|Plan on a white background|مخطط على خلفية بيضاء
+Quart de tour|Quarter turn|ربع دورة
+Ajouter le même à côté|Add the same one next to it|إضافة مثله بجانبه
+Enlever du plan|Take off the plan|إزالة من المخطط
+Suppr|Delete|Delete
+Rectangle, ou tourner l’équipement choisi|Rectangle, or rotate the selected item|مستطيل، أو تدوير التجهيز المحدد
+Sur le plan|On the plan|على المخطط
+Flèches|Arrows|الأسهم
+Maj et flèches|Shift and arrows|Shift مع الأسهم
+Déplacer de 5 cm|Move by 5 cm|تحريك 5 سم
+Déplacer de 1 cm|Move by 1 cm|تحريك 1 سم
+Double clic|Double click|نقر مزدوج
+Ajouter un coin à un mur|Add a corner to a wall|إضافة زاوية إلى جدار
+Échap|Esc|Esc
+Terminer ou désélectionner|Finish or deselect|إنهاء أو إلغاء التحديد
+Voir tout le plan|See the whole plan|عرض المخطط كاملا
++ et -|+ and -|+ و -
+Zoomer, dézoomer|Zoom in, zoom out|تكبير وتصغير
+Espace|Space|Space
+Glisser la vue|Slide the view|تحريك العرض
+Angles droits|Right angles|زوايا قائمة
+Ctrl Z, Ctrl Y|Ctrl Z, Ctrl Y|Ctrl Z, Ctrl Y
+Annuler, rétablir|Undo, redo|تراجع، إعادة
+Cette aide|This help|هذه المساعدة
+Un doigt déplace, deux doigts zooment et font glisser la vue. Appui long sur un outil pour savoir à quoi il sert.|One finger moves, two fingers zoom and slide the view. Hold a tool to see what it does.|إصبع واحد للتحريك وإصبعان للتكبير وتحريك العرض. اضغط مطولا على أداة لمعرفة وظيفتها.
+Revoir la visite guidée|Replay the guided tour|إعادة الجولة الإرشادية
+Les murs|Walls|الجدران
+Tracez votre local coin par coin. Touchez un mur déjà posé pour le déplacer.|Draw your space corner by corner. Tap an existing wall to move it.|ارسم محلك زاوية بزاوية. اضغط على جدار موجود لتحريكه.
+Tracez votre local coin par coin, ou tapez la longueur. Pour ajuster un mur, cliquez sur sa cote.|Draw your space corner by corner, or type the length. To adjust a wall, click its measurement.|ارسم محلك زاوية بزاوية، أو اكتب الطول. لتعديل جدار، انقر على قياسه.
+Les équipements|Equipment|التجهيزات
+Ouvrez le catalogue et touchez un équipement : il se place tout seul au bon endroit.|Open the catalogue and tap an item: it finds the right spot by itself.|افتح الكتالوج واضغط على تجهيز: يوضع تلقائيا في المكان المناسب.
+Glissez un équipement sur le plan, ou cliquez : il se place tout seul au bon endroit.|Drag an item onto the plan, or click: it finds the right spot by itself.|اسحب تجهيزا إلى المخطط، أو انقر عليه: يوضع تلقائيا في المكان المناسب.
+Déplacer et mesurer|Move and measure|التحريك والقياس
+Faites glisser un équipement : il se colle au mur et les distances autour de lui s’affichent en centimètres.|Drag an item: it snaps to the wall and the distances around it show in centimetres.|اسحب تجهيزا: يلتصق بالجدار وتظهر المسافات حوله بالسنتيمتر.
+La vue en 3D|The 3D view|العرض ثلاثي الأبعاد
+Passez en 3D et tournez autour de votre cuisine avec un doigt.|Switch to 3D and turn around your kitchen with one finger.|انتقل إلى 3D ودر حول مطبخك بإصبع واحد.
+Affichez la 3D seule ou à côté du plan, et tournez autour de votre cuisine.|Show the 3D alone or next to the plan, and turn around your kitchen.|اعرض 3D وحده أو بجانب المخطط، ودر حول مطبخك.
+Le devis|The quote|عرض السعر
+Envoyez votre plan. Un conseiller le vérifie avec vous avant de chiffrer.|Send your plan. An advisor checks it with you before pricing.|أرسل مخططك. يراجعه مستشار معك قبل تحديد السعر.
+Suivant|Next|التالي
+# sur #|# of #|# من #
+Passer|Skip|تخطي
+Demande *|Request *|الطلب *
+Composer ma cuisine · Cuisimat Groupe (test)|Design my kitchen · Cuisimat Groupe (test)|صمم مطبخي · Cuisimat Groupe (test)
+Aide et raccourcis|Help and shortcuts|المساعدة والاختصارات
+Outils de dessin|Drawing tools|أدوات الرسم
+Catalogue et projet|Catalogue and project|الكتالوج والمشروع
+Fermer le panneau|Close the panel|إغلاق اللوحة
+Plan. Molette pour zoomer, glisser pour se déplacer.|Plan. Scroll to zoom, drag to move.|المخطط. عجلة الفأرة للتكبير، والسحب للتحريك.
+Longueur en mètres|Length in metres|الطول بالمتر
+Actions|Actions|الإجراءات
+Recevez votre devis|Get your quote|احصل على عرض السعر
+Un conseiller vérifie votre plan, en discute avec vous, puis vous envoie le devis en PDF.|An advisor checks your plan, discusses it with you, then sends you the quote as a PDF.|يراجع مستشار مخططك ويناقشه معك، ثم يرسل لك عرض السعر بصيغة PDF.
+Téléphone|Phone|الهاتف
+E-mail (facultatif)|Email (optional)|البريد الإلكتروني (اختياري)
+Ville|City|المدينة
+Message (facultatif)|Message (optional)|رسالة (اختياري)
+Demande envoyée|Request sent|تم إرسال الطلب
+Revenir au plan|Back to the plan|العودة إلى المخطط
+Demande trop volumineuse.|Request too large.|الطلب كبير جدا.
+Demande illisible.|Unreadable request.|طلب غير مقروء.
+Les demandes sont fermées pour le moment.|Requests are closed for now.|الطلبات مغلقة حاليا.
+Demande refusée.|Request refused.|تم رفض الطلب.
+Trop de demandes envoyées. Réessayez dans une heure.|Too many requests sent. Try again in an hour.|تم إرسال طلبات كثيرة. حاول مجددا بعد ساعة.
+Le plan de la pièce est incomplet.|The room plan is incomplete.|مخطط المكان غير مكتمل.
+Un produit n’est plus proposé. Rechargez la page.|A product is no longer offered. Reload the page.|أحد المنتجات لم يعد متوفرا. أعد تحميل الصفحة.
+L’enregistrement a échoué. Réessayez.|Saving failed. Try again.|فشل الحفظ. حاول مجددا.
+La lecture automatique n’est pas disponible.*|Automatic reading is not available.*|القراءة التلقائية غير متاحة.*
+Ce fichier est trop lourd. Envoyez une image plus petite.|This file is too large. Send a smaller picture.|هذا الملف كبير جدا. أرسل صورة أصغر.
+La lecture ne répond pas pour le moment. Réessayez dans une minute.*|Reading is not responding right now. Try again in a minute.*|القراءة لا تستجيب حاليا. حاول مجددا بعد دقيقة.*
+Vous avez fait beaucoup de lectures. Réessayez dans une heure.*|You have made many readings. Try again in an hour.*|قمت بقراءات كثيرة. حاول مجددا بعد ساعة.*
+Cette image ne peut pas être ouverte. Envoyez une photo JPEG ou PNG.|This picture cannot be opened. Send a JPEG or PNG photo.|لا يمكن فتح هذه الصورة. أرسل صورة JPEG أو PNG.
+Mode avancé|Advanced mode|الوضع المتقدم
+Mon local a plusieurs niveaux|My space has several floors|محلي متعدد الطوابق
+Cuisine à droite|Kitchen on the right|المطبخ على اليمين
+Cuisine à gauche|Kitchen on the left|المطبخ على اليسار
+Cuisine au fond|Kitchen at the back|المطبخ في الخلف
+Cuisine côté entrée|Kitchen on the entrance side|المطبخ جهة المدخل
+Cuisine devant|Kitchen at the front|المطبخ في الأمام
+cuisson à droite|cooking on the right|الطهي على اليمين
+cuisson à gauche|cooking on the left|الطهي على اليسار
+cuisson côté gauche|cooking on the left|الطهي على اليسار
+cuisson côté droit|cooking on the right|الطهي على اليمين
+cuisson côté entrée|cooking on the entrance side|الطهي جهة المدخل
+Table de #|Table for #|طاولة لـ #
+Plancha|Griddle|صاج شواء
+Marmite|Boiling pan|قدر طهي
+Arrière-bar|Back bar|خلفية بار
+Élément buffet|Buffet unit|وحدة بوفيه
+Modèle|Model|النموذج
+* (# × #)|* (# × #)|* (# × #)
+Murs : posez le premier coin du local|Walls: place the first corner of the space|الجدران: ضع الزاوية الأولى للمحل
+Mesurer : premier point|Measure: first point|قياس: النقطة الأولى
+Maj + flèches|Shift + arrows|Shift + الأسهم
+# × *|# × *|# × *
+# poteau|# pillar|# عمود
+# poteaux|# pillars|# أعمدة
+un escalier|stairs|درج
+un ascenseur|a lift|مصعد
+escalier|stairs|درج
+ascenseur|lift|مصعد
+Cuisine et salle à droite|Kitchen and dining room on the right|المطبخ والصالة على اليمين
+cuisine # m²|kitchen # m²|مطبخ # م²
+salle # m²|dining room # m²|صالة # م²
+# places assises|# seats|# مقعدا
+m²|m²|م²
+, # chaises|, # chairs|، # كراسي
+*, # chaises|*, # chairs|*، # كراسي
+× #|× #|× #
+Merci. Votre numéro de demande est *. Un conseiller vous appelle pour vérifier le plan avec vous.|Thank you. Your request number is *. An advisor will call you to check the plan with you.|شكرا لك. رقم طلبك هو *. سيتصل بك مستشار لمراجعة المخطط معك.
+Merci. *|Thank you. *|شكرا لك. *
+Merci. Votre numéro de demande est|Thank you. Your request number is|شكرا لك. رقم طلبك هو
+. Un conseiller vous appelle pour vérifier le plan avec vous.|. An advisor will call you to check the plan with you.|. سيتصل بك مستشار لمراجعة المخطط معك.
+* sur place|* right here|* في المكان نفسه
+* à # m|* # m away|* على بعد # م
+* sort de la pièce|* is outside the room|* خارج حدود المكان
+* n’est plus sur un mur|* is no longer on a wall|* لم يعد على جدار
+* chevauche une autre ouverture|* overlaps another opening|* يتداخل مع فتحة أخرى
+* ne tient pas dans ce niveau|* does not fit on this floor|* لا يتسع له هذا الطابق
+* bloque la porte|* blocks the door|* يسد الباب
+* bloque le passage de la cloison|* blocks the opening in the partition|* يسد الممر بين المنطقتين
+* chevauche un autre élément|* overlaps another item|* يتداخل مع عنصر آخر
+* n’a pas d’accès libre devant|* has no free access in front|* لا يوجد ممر حر أمامه
+* bloque le passage|* blocks the way|* يسد الممر
+* bloque une porte|* blocks a door|* يسد بابا
+* touche un mur ou la cloison|* touches a wall or the partition|* يلامس جدارا أو الفاصل
+* dépasse du mur|* sticks out past the wall|* يتجاوز طرف الجدار
+* touche un mur, un escalier ou un poteau|* touches a wall, stairs or a pillar|* يلامس جدارا أو درجا أو عمودا
+* par niveau|* per floor|* لكل طابق
+* bloque l’accès à *|* blocks access to *|* يمنع الوصول إلى *
+Photos 3D|3D photos|صور 3D
+Noms|Names|الأسماء
+Zoom|Zoom|تكبير
+Vue de dessus|From above|من الأعلى
+Vue conseillée|Suggested view|زاوية مقترحة
+Vue 3D|3D view|عرض 3D
+Plan 2D|2D plan|مخطط 2D
+Vue 3D et dossier|3D view and file|عرض 3D والملف
+Mon plan en 3D|My plan in 3D|مخططي 3D
+Glissez l’image pour choisir votre angle. Il sera joint à votre demande de devis.|Drag the picture to choose your angle. It will go with your quote request.|اسحب الصورة لاختيار الزاوية. سترفق بطلب عرض السعر.
+Afficher les noms des équipements|Show equipment names|إظهار أسماء المعدات
+Garder ces vues|Keep these views|الاحتفاظ بهذه الصور
+Changer les vues|Change the views|تغيير الصور
+Télécharger|Download|تنزيل
+Télécharger le dossier PDF|Download the PDF file|تنزيل ملف PDF
+Télécharger cette image|Download this picture|تنزيل هذه الصورة
+Plan 2D, vues 3D et liste des équipements.|2D plan, 3D views and equipment list.|مخطط 2D وصور 3D وقائمة المعدات.
+Préparation…|Preparing…|جار التحضير…
+Le fichier n’a pas pu être créé. Réessayez.|The file could not be created. Try again.|تعذر إنشاء الملف. حاول مرة أخرى.
+Indiquez votre ville.|Enter your city.|أدخل مدينتك.
+Cette adresse e-mail a déjà reçu # plans. Appelez-nous au * pour continuer.|This email address has already received # plans. Call us on * to continue.|تلقى هذا البريد الإلكتروني # مخططات. اتصل بنا على الرقم * للمتابعة.
+Cette adresse e-mail a déjà atteint sa limite de plans. Appelez-nous pour continuer.|This email address has reached its plan limit. Call us to continue.|بلغ هذا البريد الإلكتروني الحد الأقصى للمخططات. اتصل بنا للمتابعة.
+Document|Document|الوثيقة
+Demande|Request|الطلب
+Date|Date|التاريخ
+Liste des équipements|Equipment list|قائمة المعدات
+Aperçu indicatif, et non une étude finale. Pour une étude approfondie, nos experts prennent le relais.|Indicative preview, not a final study. For in-depth planning, our experts take over.|معاينة إرشادية وليست دراسة نهائية. للدراسة المعمقة، يتولى خبراؤنا المهمة.
+Plan indicatif, à vérifier avec votre conseiller avant commande.|Indicative plan, to be checked with your advisor before ordering.|مخطط إرشادي، يراجع مع مستشارك قبل الطلب.
+hors catalogue|not in the catalogue|خارج الكتالوج
+Les noms des équipements figurent sur le PDF et sur l’image.|Equipment names appear on the PDF and on the picture.|تظهر أسماء المعدات في ملف PDF وفي الصورة.
+Après votre demande de devis, vous recevez le plan 2D, les vues 3D et la liste des équipements par e-mail.|After your quote request, you receive the 2D plan, the 3D views and the equipment list by email.|بعد طلب عرض السعر ستتلقى المخطط 2D والعرض 3D وقائمة المعدات بالبريد الإلكتروني.
+Vous recevez par e-mail votre plan 2D, les vues 3D et la liste des équipements. Un conseiller vérifie ensuite le plan avec vous et prépare le devis.|You receive your 2D plan, the 3D views and the equipment list by email. An advisor then checks the plan with you and prepares the quote.|ستتلقى بالبريد الإلكتروني المخطط 2D والعرض 3D وقائمة المعدات. ثم يراجع مستشار المخطط معك ويعد عرض السعر.
+Indiquez votre adresse e-mail : votre plan y sera envoyé.|Enter your email address: your plan will be sent there.|أدخل بريدك الإلكتروني: سنرسل إليه مخططك.
+Votre plan est envoyé à *. Vérifiez aussi vos courriers indésirables.|Your plan has been sent to *. Check your spam folder too.|تم إرسال مخططك إلى *. تحقق أيضا من مجلد الرسائل غير المرغوب فيها.
+L’e-mail avec votre plan n’a pas pu partir. Votre conseiller vous l’enverra.|The email with your plan could not be sent. Your advisor will send it to you.|تعذر إرسال البريد الإلكتروني الذي يحتوي على مخططك. سيرسله لك مستشارك.
+E-mail|Email|البريد الإلكتروني
+Vous avez fait beaucoup de lectures aujourd’hui. Réessayez demain.*|You have made many readings today. Try again tomorrow.*|قمت بقراءات كثيرة اليوم. حاول مجددا غدا.*
+Nous avons recadré sur le dessin. Vérifiez qu’il est entier, sinon glissez les bords.|We cropped to the drawing. Check that all of it is there, or drag the edges.|قصصنا الصورة حول الرسم. تأكد أنه كامل، وإلا فاسحب الحواف.
+Passe-plat|Serving hatch|نافذة تقديم الأطباق
+Retour vaisselle|Dish return|نافذة إرجاع الأواني
+Passe-plat : cliquez sur un mur ou une cloison|Serving hatch: click on a wall or a partition|نافذة تقديم الأطباق: انقر على جدار أو حاجز
+Retour vaisselle : cliquez sur un mur ou une cloison|Dish return: click on a wall or a partition|نافذة إرجاع الأواني: انقر على جدار أو حاجز
+Ouverture pour servir les plats, sur un mur ou une cloison|Opening to serve the dishes, on a wall or a partition|فتحة لتقديم الأطباق، على جدار أو حاجز
+Ouverture pour la vaisselle sale : la plonge se place à côté|Opening for dirty dishes: the washing area goes next to it|فتحة للأواني المتسخة: توضع منطقة الغسيل بجانبها
+Les plats sortent par ici : le passe-chaud se place derrière.|Dishes go out here: the hot pass goes behind it.|تخرج الأطباق من هنا: توضع طاولة التسخين خلفها.
+La vaisselle sale revient par ici : la plonge se place à côté.|Dirty dishes come back here: the washing area goes next to it.|تعود الأواني المتسخة من هنا: توضع منطقة الغسيل بجانبها.
+Repas par service (facultatif)|Meals per service (optional)|عدد الوجبات في كل خدمة (اختياري)
+Repas par service|Meals per service|عدد الوجبات في كل خدمة
+facultatif|optional|اختياري
+Ex. 80|E.g. 80|مثال: 80
+Moins de 50|Under 50|أقل من 50
+De # à #|# to #|من # إلى #
+Plus de 200|Over 200|أكثر من 200
+* repas par service|* meals per service|* وجبة في كل خدمة
+, # repas par service|, # meals per service|، # وجبة في كل خدمة
+cache un passe-plat|covers a hatch|يغطي نافذة التقديم
+* cache un passe-plat|* covers a hatch|* يغطي نافذة التقديم
+Cette cuisine est petite pour * repas par service. Votre conseiller vérifiera avec vous.|This kitchen is small for * meals per service. Your advisor will check it with you.|هذا المطبخ صغير لـ * وجبة في كل خدمة. سيتحقق مستشارك من ذلك معك.
+Passe-plat bloque le passage de la cloison.|The hatch blocks the way through the partition.|نافذة التقديم تعيق ممر الحاجز.
+Retour vaisselle bloque le passage de la cloison.|The dish return blocks the way through the partition.|نافذة الإرجاع تعيق ممر الحاجز.
+Vues 3D|3D views|صور 3D
+Vues du plan|Views of the plan|صور المخطط
+Vue d’ensemble|Overview|نظرة عامة
+Vue intérieure|Inside view|صورة من الداخل
+Vue intérieure #|Inside view #|صورة من الداخل #
+Vue extérieure|Outside view|صورة من الخارج
+Vue extérieure #|Outside view #|صورة من الخارج #
+Comptoir|Counter|الكاونتر
+# vues sur #|# of # views|# من # صور
+Supprimer cette vue|Remove this view|حذف هذه الصورة
+Supprimez une vue pour en ajouter une autre.|Remove a view to add another one.|احذف صورة لإضافة أخرى.
+Avancer|Forward|إلى الأمام
+Reculer|Back|إلى الخلف
+Gauche|Left|يسار
+Droite|Right|يمين
+Place de la vue sur le plan|Place of the view on the plan|مكان الصورة على المخطط
+Glissez l’image pour regarder autour. Touchez le sol, ou déplacez le point sur le plan, pour changer de place.|Drag the picture to look around. Tap the floor, or move the dot on the plan, to change place.|اسحب الصورة للنظر حولك. المس الأرضية أو حرك النقطة على المخطط لتغيير المكان.
+Laverie au fond|Washing at the back|الغسيل في الخلف
+Laverie à gauche|Washing on the left|الغسيل على اليسار
+Laverie à droite|Washing on the right|الغسيل على اليمين
+Laverie côté entrée|Washing by the entrance|الغسيل قرب المدخل
+Sur votre plan|On your plan|على مخططك
+#. *|#. *|#. *
+Votre plan est envoyé uniquement par e-mail.|Your plan is sent by email only.|يُرسل مخططك عبر البريد الإلكتروني فقط.
+Vérifiez bien votre adresse : vous y recevrez le plan 2D, les vues 3D et la liste des équipements.|Please check your address: it is where you will receive the 2D plan, the 3D views and the equipment list.|تأكد من صحة عنوانك: ستتلقى عليه المخطط 2D والعروض 3D وقائمة المعدات.
+Un conseiller vérifie ensuite le plan avec vous et prépare le devis.|An advisor then checks the plan with you and prepares the quote.|ثم يراجع مستشار المخطط معك ويعد عرض السعر.
+Votre plan sera envoyé à cette adresse. Relisez-la avant d’envoyer.|Your plan will be sent to this address. Please read it again before sending.|سيُرسل مخططك إلى هذا العنوان. راجعه قبل الإرسال.
+Recevez votre plan et votre devis|Get your plan and your quote|احصل على مخططك وعرض السعر
+Vouliez-vous écrire|Did you mean|هل تقصد
+Votre plan partira à|Your plan will be sent to|سيُرسل مخططك إلى
+C’est la bonne adresse ?|Is this the right address?|هل هذا العنوان صحيح؟
+Votre plan est envoyé uniquement à cette adresse. Relisez-la avant d’envoyer.|Your plan is sent to this address only. Please read it again before sending.|يُرسل مخططك إلى هذا العنوان فقط. راجعه قبل الإرسال.
+Votre numéro de demande|Your request number|رقم طلبك
+Un conseiller vous appelle pour vérifier le plan avec vous.|An advisor calls you to check the plan with you.|يتصل بك مستشار لمراجعة المخطط معك.
+Vous recevez ensuite votre devis.|You then receive your quote.|ثم تتلقى عرض السعر.
+Liste des équipements, *|Equipment list, *|قائمة المعدات، *
+Montrez le plan entier, à plat, avec des cotes lisibles.|Show the whole plan, flat, with readable dimensions.|أظهر المخطط كاملا، مسطحا، مع قياسات مقروءة.
+WC|Toilet|مرحاض
+Hygiène|Hygiene|النظافة
+Décor|Decor|ديكور
+Cuvette WC|Toilet bowl|كرسي مرحاض
+Urinoir|Urinal|مبولة
+Lavabo|Washbasin|مغسلة
+Sèche-mains|Hand dryer|مجفف أيدي
+Distributeur de savon ou de gel|Soap or gel dispenser|موزع صابون أو جل
+Poubelle|Bin|سلة مهملات
+Plante|Plant|نبتة
+Arbre en pot|Potted tree|شجرة في أصيص
+Jardinière|Planter|حوض نباتات
+Claustra bois|Wooden screen|حاجز خشبي
+Tableau|Picture|لوحة
+Sanitaires et hygiène|Toilets and hygiene|المرافق الصحية والنظافة
+Décoration|Decoration|الديكور
+Aménagement|Fittings|التهيئة
+(à chiffrer)|(to be priced)|(يحدد سعره)
+Monte|Up|صعود
+Descend|Down|نزول
++ Étage au-dessus|+ Floor above|+ طابق علوي
++ Sous-sol|+ Basement|+ قبو
+Sous-sol #|Basement #|القبو #
+Se fixe au mur le plus proche.|Fixes to the nearest wall.|يثبت على أقرب جدار.
+Profondeur (cm)|Depth (cm)|العمق (سم)
+Ajouter au devis|Add to the quote|إضافة إلى عرض السعر
+Inverser le sens|Reverse direction|عكس الاتجاه
+Le départ de l’escalier est à ce niveau.|The stairs start on this floor.|يبدأ الدرج من هذا الطابق.
+L’escalier arrive à ce niveau.|The stairs arrive on this floor.|يصل الدرج إلى هذا الطابق.
+L’escalier continue vers le niveau suivant.|The stairs go on to the next floor.|يستمر الدرج إلى الطابق التالي.
+De|From|من
+À|To|إلى
+Des toilettes pour les clients|Toilets for customers|مراحيض للزبائن
+des toilettes pour les clients|toilets for customers|مراحيض للزبائن
+Annuler (Ctrl+Z)|Undo (Ctrl+Z)|تراجع (Ctrl+Z)
+Rétablir (Ctrl+Y)|Redo (Ctrl+Y)|إعادة (Ctrl+Y)
+Retiré du plan.|Removed from the plan.|أزيل من المخطط.
+1 table retirée pour faire de la place.|1 table removed to make room.|أزيلت طاولة واحدة لتوفير المساحة.
+# tables retirées pour faire de la place.|# tables removed to make room.|أزيلت # طاولات لتوفير المساحة.
+Même position à chaque niveau.|Same position on every floor.|نفس الموضع في كل طابق.
+, # chaise|, # chair|، كرسي واحد
+*, # chaise|*, # chair|*، كرسي واحد
+# × # × # cm, # chaise|# × # × # cm, # chair|# × # × # سم، كرسي واحد
+Banquette|Bench seat|مقعد طويل
+« banquette »|“bench seat”|« مقعد طويل »
+Mobilier et décoration|Furniture and decoration|الأثاث والديكور
+Avec banquette|With bench seating|مع مقاعد طويلة
+Table de # sur banquette|Table for # with bench|طاولة لـ # مع مقعد طويل
+Prix sur demande|Price on request|السعر عند الطلب
+Économique|Budget|اقتصادي
+Milieu de gamme|Mid-range|متوسط
+Luxe|Luxury|فاخر
+Gamme du mobilier de salle|Dining furniture range|فئة أثاث الصالة
+Votre conseiller vous proposera ensuite les modèles.|Your advisor will then suggest the models.|سيقترح عليك مستشارك الموديلات لاحقا.
+Table # × #|Table # × #|طاولة # × #
+Table : Économique|Table: Budget|الطاولة: اقتصادي
+Table : Milieu de gamme|Table: Mid-range|الطاولة: متوسط
+Table : Luxe|Table: Luxury|الطاولة: فاخر
+Chaises : Économique|Chairs: Budget|الكراسي: اقتصادي
+Chaises : Milieu de gamme|Chairs: Mid-range|الكراسي: متوسط
+Chaises : Luxe|Chairs: Luxury|الكراسي: فاخر
+Gamme de la table|Table range|فئة الطاولة
+Gamme de ces tables|Range of these tables|فئة هذه الطاولات
+Gamme de la chaise|Chair range|فئة الكرسي
+Gamme de ses chaises|Range of its chairs|فئة كراسيها
+Gamme de leurs chaises|Range of their chairs|فئة كراسيها
+Gamme|Range|الفئة
+Tabouret de bar|Bar stool|كرسي بار
+Table ronde de #|Round table for #|طاولة مستديرة لـ #
+Table ronde de # sur banquette|Round table for # with bench|طاولة مستديرة لـ # مع مقعد طويل
+Table ronde|Round table|طاولة مستديرة
+Table ronde Ø #|Round table Ø #|طاولة مستديرة قطر #
+Ronde|Round|مستديرة
+Carrée|Square|مربعة
+Table ronde Ø 60|Round table Ø 60|طاولة مستديرة قطر 60
+Table ronde Ø 70|Round table Ø 70|طاولة مستديرة قطر 70
+Table ronde Ø 80|Round table Ø 80|طاولة مستديرة قطر 80
+Forme|Shape|الشكل
+Meuble caisse|Cash desk|طاولة الصندوق
+Meuble à pain|Bread shelves|رفوف الخبز
+Chariot à plaques|Tray trolley|عربة الصواني
+Table haute|High table|طاولة عالية
+Caisse et comptoir|Cash desk and counter|الصندوق والكونتوار
+« meuble caisse »|“cash desk”|« طاولة الصندوق »
+« comptoir »|“counter”|« كونتوار »
+« meuble à pain »|“bread shelves”|« رفوف الخبز »
+« chariot à plaques »|“tray trolley”|« عربة الصواني »
+« table haute »|“high table”|« طاولة عالية »
+Mezzanine|Mezzanine|ميزانين
+Réserve|Storage|مخزن
+réserve|storage|مخزن
++ Mezzanine|+ Mezzanine|+ ميزانين
+Étage|Upper floor|طابق علوي
+La surface du rez-de-chaussée. Une estimation suffit.|The area of the ground floor. An estimate is enough.|مساحة الطابق الأرضي. يكفي تقدير تقريبي.
+D’autres niveaux ?|Any other levels?|هل توجد مستويات أخرى؟
+si votre local en a|if your premises have any|إن وُجدت في محلكم
+Que mettez-vous à chaque niveau ?|What goes on each level?|ماذا تضعون في كل مستوى؟
+La réserve sert au stockage et au froid.|Storage holds dry goods and cold rooms.|المخزن مخصص للتخزين والتبريد.
+Surface : *|Area: *|المساحة: *
+Placez au moins une cuisine ou une salle.|Choose at least one kitchen or dining room.|اختاروا مطبخاً أو قاعة على الأقل.
+Quelques points à vérifier|A few points to check|بعض النقاط للتحقق
+Un point à vérifier|One point to check|نقطة للتحقق
+Ces informations changent le plan ou le devis.|This information changes the plan or the quote.|هذه المعلومات تؤثر على المخطط أو عرض السعر.
+Un conduit d’extraction existe-t-il pour la hotte ?|Is there an extraction duct for the hood?|هل توجد قناة لشفط الهواء للمدخنة؟
+Quelle énergie pour la cuisson ?|What energy for cooking?|ما مصدر الطاقة للطهي؟
+Quelle hauteur sous plafond ?|What ceiling height?|ما ارتفاع السقف؟
+Comment relier la cuisine aux autres niveaux ?|How will the kitchen connect to the other levels?|كيف يتصل المطبخ بالمستويات الأخرى؟
+Oui|Yes|نعم
+Non|No|لا
+Je ne sais pas|I don’t know|لا أعرف
+Électricité|Electricity|كهرباء
+Les deux|Both|كلاهما
+Moins de 2,20 m|Under 2.20 m|أقل من 2.20 م
+De 2,20 à 2,50 m|2.20 to 2.50 m|من 2.20 إلى 2.50 م
+Plus de 2,50 m|Over 2.50 m|أكثر من 2.50 م
+Monte-plats existant|Existing dumbwaiter|مصعد أطباق موجود
+Monte-plats à prévoir|Dumbwaiter to be added|مصعد أطباق مطلوب
+Escalier seulement|Stairs only|الدرج فقط
+Pour la mezzanine.|For the mezzanine.|للميزانين.
+Pour le sous-sol.|For the basement.|للقبو.
+Prenez le niveau le plus bas : la mezzanine ou le sous-sol.|Take the lower of the two: the mezzanine or the basement.|اختاروا الأدنى: الميزانين أو القبو.
+Choisissez une réponse à chaque question. « Je ne sais pas » convient aussi.|Choose an answer to each question. “I don’t know” is fine too.|اختاروا إجابة لكل سؤال. يمكن اختيار « لا أعرف ».
+À préciser|To be specified|يُحدد لاحقاً
+Sans conduit d’extraction, la cuisson sous hotte est à valider avec votre conseiller.|Without an extraction duct, cooking under a hood must be confirmed with your adviser.|بدون قناة شفط، يجب تأكيد الطهي تحت المدخنة مع مستشاركم.
+Moins de 2,20 m sous plafond : votre conseiller vérifiera que ce niveau peut recevoir une cuisine ou des clients.|Under 2.20 m of ceiling height: your adviser will check that this level can hold a kitchen or customers.|ارتفاع السقف أقل من 2.20 م: سيتحقق مستشاركم من إمكانية استعمال هذا المستوى للمطبخ أو للزبائن.
+Cuisine en sous-sol : la ventilation est à valider avec votre conseiller.|Basement kitchen: ventilation must be confirmed with your adviser.|مطبخ في القبو: يجب تأكيد التهوية مع مستشاركم.
+Sans monte-plats, tous les plats passent par l’escalier.|Without a dumbwaiter, every dish goes by the stairs.|بدون مصعد أطباق، تمر كل الأطباق عبر الدرج.
+Indiquez la surface : *, entre 4 et 1200 m².|Enter the area: *, between 4 and 1200 m².|أدخلوا المساحة: *، بين 4 و1200 م².
+Voulez-vous une chambre froide dans la réserve ?|Do you want a cold room in the storage?|هل تريدون غرفة تبريد في المخزن؟
+Oui, positive|Yes, chilled|نعم، تبريد
+Oui, négative|Yes, frozen|نعم، تجميد
+Encore au gaz, à voir avec votre conseiller : *.|Still on gas, to discuss with your adviser: *.|ما زالت تعمل بالغاز، يُرجى مناقشتها مع مستشاركم: *.
+La réserve est trop petite pour une chambre froide négative : le plan en montre une positive.|The storage is too small for a frozen cold room: the plan shows a chilled one.|المخزن صغير جدًا لغرفة تجميد: يعرض المخطط غرفة تبريد.
+Monte et descend|Up and down|صعود ونزول
+Demande de devis|Quote request|طلب عرض سعر
+Visite|Walkthrough|جولة
+Arrêter|Stop|إيقاف
+Revoir la visite|Watch again|إعادة الجولة
+Créer la vidéo|Create the video|إنشاء الفيديو
+Création de la vidéo|Creating the video|جارٍ إنشاء الفيديو
+Télécharger la vidéo|Download the video|تنزيل الفيديو
+Une visite de votre projet à hauteur des yeux, de l’entrée jusqu’à la cuisine.|A walk through your project at eye level, from the entrance to the kitchen.|جولة في مشروعكم على مستوى العين، من المدخل إلى المطبخ.
+Vous pourrez télécharger la vidéo depuis la page de votre plan, envoyée par e-mail.|You can download the video from your plan page, sent by email.|يمكنكم تنزيل الفيديو من صفحة مخططكم المرسلة عبر البريد الإلكتروني.
+La vidéo n’a pas pu être créée sur cet appareil. Essayez sur un ordinateur.|The video could not be created on this device. Try on a computer.|تعذر إنشاء الفيديو على هذا الجهاز. جربوا على حاسوب.
+Je souhaite aussi une vue 3D plus poussée, préparée par notre équipe|I would also like a more refined 3D view, prepared by our team|أرغب أيضا في عرض 3D أكثر دقة يعده فريقنا
+Vidéo Full HD (1080p). La création peut prendre quelques minutes. Gardez cette page ouverte.|Full HD video (1080p). This can take a few minutes. Keep this page open.|فيديو Full HD (1080p). قد يستغرق الإنشاء بضع دقائق. أبقوا هذه الصفحة مفتوحة.
+Plein écran|Full screen|ملء الشاشة
+Personne|Person|شخص
+Changer l’ambiance|Change the look|تغيير الأجواء
+Ambiance :|Look:|الأجواء:
+Noyer et cuir|Walnut and leather|جوز وجلد
+Terre cuite et chêne|Terracotta and oak|طين محروق وبلوط
+Sauge et laiton|Sage and brass|أخضر مريمي ونحاس
+Bleu nuit et marbre|Midnight blue and marble|أزرق ليلي ورخام
+Brique et métal noir|Brick and black metal|آجر ومعدن أسود
+Lin et bois clair|Linen and light wood|كتان وخشب فاتح
+Rose poudré et laiton|Powder pink and brass|وردي هادئ ونحاس
+Zellige et terre cuite|Zellige and terracotta|زليج وطين محروق
+Bistrot bordeaux|Burgundy bistro|بيسترو خمري
+Béton et ocre|Concrete and ochre|إسمنت ومغرة
+Vert émeraude et noyer|Emerald green and walnut|أخضر زمردي وجوز
+Faïence blanche et chêne|White tiles and oak|زليج أبيض وبلوط
+Blé et cuivre|Wheat and copper|قمحي ونحاسي
+Pour juger la place autour des équipements. Taille réelle : 1,75 m.|To judge the space around the equipment. Real height: 1.75 m.|لتقدير المساحة حول التجهيزات. الطول الحقيقي: 1,75 م.
+Visite guidée|Guided tour|جولة إرشادية
+Le décor et les personnes|Decor and people|الديكور والأشخاص
+Ajoutez des WC, des plantes ou une personne à taille réelle pour juger la place autour des équipements.|Add toilets, plants or a life-size person to judge the space around the equipment.|أضف مراحيض أو نباتات أو شخصا بالحجم الحقيقي لتقدير المساحة حول التجهيزات.
+Les niveaux|Floors|الطوابق
+Ajoutez un étage, une mezzanine ou un sous-sol. Chaque niveau a son propre plan.|Add an upper floor, a mezzanine or a basement. Each floor has its own plan.|أضف طابقا علويا أو ميزانين أو قبوا. لكل طابق مخططه الخاص.
+Annuler sans risque|Undo any time|تراجع في أي وقت
+Essayez librement : ce bouton revient à l’étape précédente.|Try things freely: this button takes you back one step.|جرب بحرية: هذا الزر يعيدك إلى الخطوة السابقة.
+Essayez librement : ce bouton, ou Ctrl Z, revient à l’étape précédente.|Try things freely: this button, or Ctrl Z, takes you back one step.|جرب بحرية: هذا الزر أو Ctrl Z يعيدك إلى الخطوة السابقة.
+Les photos 3D et la visite|3D photos and walkthrough|صور 3D والجولة
+Choisissez vos vues, changez l’ambiance et parcourez votre projet en vidéo.|Choose your views, change the look and walk through your project on video.|اختر صورك وغيّر الأجواء وتجول في مشروعك بالفيديو.
+Indiquez vos coordonnées : votre plan arrive par e-mail, puis un conseiller vous appelle.|Enter your contact details: your plan arrives by email, then an advisor calls you.|أدخل بيانات الاتصال: يصلك مخططك بالبريد الإلكتروني، ثم يتصل بك مستشار.
+Vos dispositions|Your layouts|التوزيعات المقترحة
+Touchez une disposition pour la voir. Chacune est un plan complet, déjà équipé.|Tap a layout to see it. Each one is a complete plan, already equipped.|اضغط على توزيع لعرضه. كل واحد مخطط كامل ومجهز.
+Plan ou 3D|Plan or 3D|مخطط أو 3D
+Passez du plan à la 3D, et tournez autour de votre projet avec un doigt.|Switch from plan to 3D, and turn around your project with one finger.|انتقل من المخطط إلى 3D، ودر حول مشروعك بإصبع واحد.
+Passez du plan à la 3D, et tournez autour de votre projet avec la souris.|Switch from plan to 3D, and turn around your project with the mouse.|انتقل من المخطط إلى 3D، ودر حول مشروعك بالفأرة.
+Touchez une ligne pour changer le modèle, la quantité, ou la retirer. « Ajouter » ouvre le catalogue.|Tap a line to change the model or quantity, or to remove it. “Add” opens the catalogue.|اضغط على سطر لتغيير الموديل أو الكمية أو لإزالته. زر «إضافة» يفتح الكتالوج.
+Le style de la salle|The dining room style|أسلوب الصالة
+Choisissez la gamme du mobilier, puis essayez une autre ambiance : couleurs, sols et murs.|Choose the furniture range, then try another look: colours, floors and walls.|اختر فئة الأثاث، ثم جرب أجواء أخرى: الألوان والأرضيات والجدران.
+Aller plus loin|Go further|المزيد من التحكم
+Dessinez vos murs, déplacez chaque équipement et ajoutez des niveaux.|Draw your walls, move each item and add floors.|ارسم جدرانك وحرك كل تجهيز وأضف طوابق.
+Boutique|Shop|المحل
+BOUTIQUE|SHOP|المحل
+cuisine * m², boutique * m²|kitchen * m², shop * m²|مطبخ * م²، محل * م²
+boutique # m²|shop # m²|محل # م²
+Installer l’application|Install the app|تثبيت التطبيق
+Touchez le bouton Partager de votre navigateur.|Tap the Share button in your browser.|اضغط على زر المشاركة في متصفحك.
+Choisissez « Sur l’écran d’accueil ».|Choose “Add to Home Screen”.|اختر «إضافة إلى الشاشة الرئيسية».
+Touchez « Ajouter ».|Tap “Add”.|اضغط على «إضافة».
+J’ai compris|Got it|فهمت
+Votre plan est en chantier|Your plan is under construction|مخططك قيد الإنشاء
+Vos vues 3D sont en chantier|Your 3D views are under construction|مشاهدك ثلاثية الأبعاد قيد الإنشاء
+Votre dossier est en chantier|Your file is under construction|ملفك قيد الإنشاء
+Nous traçons les murs…|Marking out the walls…|نرسم الجدران…
+Nous posons le carrelage…|Laying the tiles…|نضع البلاط…
+Nous raccordons l’eau et le gaz…|Connecting water and gas…|نوصل الماء والغاز…
+Nous installons les fourneaux…|Installing the cookers…|نركّب المواقد…
+Nous branchons les hottes…|Wiring up the hoods…|نوصل شفاطات الهواء…
+Derniers réglages avant l’ouverture…|Final touches before opening…|اللمسات الأخيرة قبل الافتتاح…
+Un grand projet demande quelques instants de plus. Gardez cette page ouverte, tout sera bientôt prêt.|A large project takes a little longer. Keep this page open, everything will be ready soon.|المشروع الكبير يحتاج إلى لحظات إضافية. أبقِ هذه الصفحة مفتوحة، سيكون كل شيء جاهزًا قريبًا.
+Nous gardons # m² pour la cuisine et ses équipements. Pour les # m² de salle, nous conseillons # places.|We keep # m² for the kitchen and its equipment. For the # m² dining room, we suggest # seats.|نحجز # م² للمطبخ ومعداته. ولصالة مساحتها # م²، نقترح # مقعدًا.
+Pour servir # places, prévoyez environ # m² de cuisine. Votre local en garde #.|To serve # seats, plan for about # m² of kitchen. Your space has room for #.|لخدمة # مقعدًا، يلزم حوالي # م² للمطبخ. محلك يخصص له #.
+# repas par service demandent environ # m² de cuisine. Votre local en garde #.|# meals per service need about # m² of kitchen. Your space has room for #.|# وجبة في كل خدمة تحتاج إلى حوالي # م² للمطبخ. محلك يخصص له #.
+Votre local est un peu juste|Your space is a little tight|مساحة محلك ضيقة قليلًا
+Nous avons vérifié la place avant de préparer votre plan.|We checked the space before preparing your plan.|تحققنا من المساحة قبل تحضير مخططك.
+Que préférez-vous ?|What would you prefer?|ماذا تفضّل؟
+Prévoir # places|Plan for # seats|اعتماد # مقعدًا
+Tout le reste tient.|Everything else fits.|كل الباقي يتسع.
+Prévoir un local d’environ # m²|Plan for a space of about # m²|اعتماد محل مساحته حوالي # م²
+Si vous pouvez l’agrandir ou en choisir un autre.|If you can extend it or choose another one.|إذا كان بإمكانك توسيعه أو اختيار محل آخر.
+Servir moins de repas|Serve fewer meals|تقديم وجبات أقل
+Sans salle ni places assises.|No dining room or seating.|بدون صالة أو مقاعد.
+Changer mes réponses|Change my answers|تغيير إجاباتي
+Surface, places ou précisions.|Floor area, seats or details.|المساحة أو المقاعد أو التفاصيل.
+Voir ce plan quand même|See this plan anyway|عرض هذا المخطط على أي حال
+Où se trouve la cuisine ?|Where is the kitchen?|أين يوجد المطبخ؟
+Conseillé|Recommended|موصى به
+Pas de cuisine|No kitchen|بدون مطبخ
+La cuisine sera ici : *. Au rez-de-chaussée, les livraisons et l’extraction sont plus simples.|The kitchen will be here: *. On the ground floor, deliveries and extraction are simpler.|سيكون المطبخ هنا: *. في الطابق الأرضي، يكون التوصيل وشفط الهواء أسهل.
+la réserve sert au stockage et au froid|storage is for goods and cold storage|المخزن للتخزين والتبريد
+Demandez votre devis|Request your quote|اطلب عرض السعر
+Votre demande|Your request|طلبك
+Votre code|Your code|رمزك
+Votre code partira à|Your code will be sent to|سيُرسل رمزك إلى
+Votre code de demande est envoyé à cette adresse. Relisez-la avant d’envoyer.|Your request code is sent to this address. Check it before sending.|يُرسل رمز طلبك إلى هذا العنوان. راجعه قبل الإرسال.
+Indiquez votre adresse e-mail.|Enter your email address.|أدخل بريدك الإلكتروني.
+Indiquez vos coordonnées, puis écrivez-nous sur WhatsApp avec votre code de demande.|Enter your contact details, then write to us on WhatsApp with your request code.|أدخل بيانات الاتصال، ثم راسلنا عبر واتساب مع رمز طلبك.
+Après votre demande, un conseiller vérifie le plan avec vous, puis vous le remet avec votre devis.|After your request, an advisor checks the plan with you, then gives it to you with your quote.|بعد طلبك، يراجع مستشار المخطط معك، ثم يسلمه لك مع عرض السعر.
+Votre code de demande|Your request code|رمز طلبك
+Dernière étape : écrivez-nous sur WhatsApp. Un conseiller vérifie votre plan avec vous, puis vous le remet avec votre devis.|Last step: write to us on WhatsApp. An advisor checks your plan with you, then gives it to you with your quote.|الخطوة الأخيرة: راسلنا عبر واتساب. يراجع مستشار مخططك معك، ثم يسلمه لك مع عرض السعر.
+Écrire sur WhatsApp|Write on WhatsApp|راسلنا عبر واتساب
+Votre code est déjà dans le message. S’il n’apparaît pas, recopiez-le.|Your code is already in the message. If it does not appear, copy it.|رمزك موجود في الرسالة. إن لم يظهر، فانسخه.
+Notre numéro WhatsApp :|Our WhatsApp number:|رقمنا على واتساب:
+Enregistrer|Save|حفظ
+Enregistrer le plan|Save the plan|حفظ المخطط
+Enregistrez le plan : il arrive dans « Demandes en ligne », et vous pouvez l’envoyer au client.|Save the plan: it arrives in “Demandes en ligne”, and you can send it to the client.|احفظوا المخطط: يصل إلى « Demandes en ligne »، ويمكنكم إرساله إلى الزبون.
+Garder ce plan dans Stocky|Keep this plan in Stocky|الاحتفاظ بهذا المخطط في Stocky
+Armoire froide positive|Upright fridge|ثلاجة عمودية
+Armoire froide négative|Upright freezer|مجمد عمودي
+Armoire vitrée|Glass-door fridge|ثلاجة بباب زجاجي
+Armoire à pâtisserie|Pastry cabinet|خزانة تبريد للحلويات
+Congélateur coffre|Chest freezer|مجمد صندوقي
+Chambre froide|Cold room|غرفة تبريد
+Table réfrigérée|Refrigerated counter|طاولة مبردة
+Tour à pâtisserie|Pastry counter|طاولة حلويات مبردة
+Saladette|Salad counter|طاولة سلطات مبردة
+Meuble à pizza|Pizza counter|طاولة بيتزا مبردة
+Cellule de refroidissement|Blast chiller|خلية تبريد سريع
+Fourneau|Cooking range|موقد طهي
+Friteuse|Fryer|مقلاة
+Plancha / plaque grillade|Griddle|صاج شواء
+Grill|Grill|شواية
+Salamandre|Salamander grill|سلمندر
+Cuiseur à pâtes|Pasta cooker|جهاز طهي المعكرونة
+Marmite / sauteuse|Boiling pan / bratt pan|قدر طهي / مقلاة قلابة
+Four professionnel|Professional oven|فرن مهني
+Four à pizza|Pizza oven|فرن بيتزا
+Four rotatif|Rotary oven|فرن دوار
+Hotte murale|Wall hood|شفاط جداري
+Hotte centrale|Island hood|شفاط وسطي
+Bain-marie|Bain-marie|حمام مائي
+Passe chaud|Hot pass|طاولة تسخين
+Table de travail inox|Stainless steel worktable|طاولة عمل إينوكس
+Étagère murale|Wall shelf|رف جداري
+Rayonnage de stockage|Storage shelving|رفوف تخزين
+Batteur mélangeur|Planetary mixer|خلاط عجين كوكبي
+Pétrin|Dough mixer|عجانة
+Laminoir|Dough sheeter|آلة رق العجين
+Hachoir à viande|Meat mincer|مفرمة لحم
+Scie à os|Bone saw|منشار عظام
+Trancheur|Slicer|آلة تقطيع
+Plonge|Sink|مغسلة أواني
+Lave-vaisselle|Dishwasher|غسالة أواني
+Lave-verres|Glasswasher|غسالة كؤوس
+Lave-mains|Hand basin|مغسلة يدين
+Machine à café|Coffee machine|آلة قهوة
+Moulin à café|Coffee grinder|مطحنة قهوة
+Meuble machine à café|Coffee machine cabinet|خزانة آلة القهوة
+Machine à glaçons|Ice maker|آلة ثلج
+Arrière-bar / comptoir bar|Back bar / bar counter|خلفية بار / كونتوار
+Presse-agrumes|Citrus juicer|عصارة حمضيات
+Presse panini|Panini press|مكبس بانيني
+Vitrine à pâtisserie|Pastry display|واجهة حلويات
+Vitrine à glace|Ice cream display|واجهة مثلجات
+Vitrine réfrigérée|Refrigerated display|واجهة مبردة
+Vitrine boucherie|Meat display|واجهة لحوم
+Élément buffet / self|Buffet unit|وحدة بوفيه
+Table de salle|Dining table|طاولة طعام
+Table|Table|طاولة
+Chaise|Chair|كرسي
+Armoire 1 porte négative gn2/1 volume #|1-door freezer GN 2/1, # litres|مجمد بباب واحد GN 2/1، # لتر
+Armoire 1 porte négative statique #|1-door static freezer, # litres|مجمد ثابت بباب واحد، # لتر
+Armoire 1 porte positive #|1-door fridge, # litres|ثلاجة بباب واحد، # لتر
+Armoire 1 porte positive gn 2/1 volume #|1-door fridge GN 2/1, # litres|ثلاجة بباب واحد GN 2/1، # لتر
+Armoire 1 porte vitrée inox positive compact #|Compact glass-door fridge, stainless steel, # litres|ثلاجة مدمجة بباب زجاجي إينوكس، # لتر
+Armoire 2 portes négative volume #|2-door freezer, # litres|مجمد ببابين، # لتر
+Armoire 2 portes positive gn 2/1 volume #|2-door fridge GN 2/1, # litres|ثلاجة ببابين GN 2/1، # لتر
+Armoire 2 portes vitrée coulissantes noir|Fridge with 2 sliding glass doors, black|ثلاجة ببابين زجاجيين منزلقين، أسود
+Armoire # portes vitrées #|#-glass-door fridge, # litres|ثلاجة بـ # أبواب زجاجية، # لتر
+Armoire à pâtisserie 1 porte négative # plaques #|1-door pastry freezer, # trays #|مجمد حلويات بباب واحد، # صينية #
+Armoire à pâtisserie 2 portes positive # plaques #|2-door pastry fridge, # trays #|ثلاجة حلويات ببابين، # صينية #
+Bain marie électrique double|Double electric bain-marie|حمام مائي كهربائي مزدوج
+Bain marie électrique simple|Single electric bain-marie|حمام مائي كهربائي مفرد
+Barbecue double à poser|Double countertop grill|شواية طاولة مزدوجة
+Barbecue simple à poser|Single countertop grill|شواية طاولة مفردة
+Batteur mélangeur #|Planetary mixer # L|خلاط كوكبي # لتر
+Casier de rangement # niveaux|#-shelf storage rack|رف تخزين بـ # مستويات
+Casier de rangement en inox|Stainless steel storage rack|رف تخزين إينوكس
+Cellule # niveaux gn 1/1 et #|Blast chiller, # levels, GN 1/1 and #|خلية تبريد، # مستويات، GN 1/1 و#
+Chaise #|Chair #|كرسي #
+Chaise aero noir|Aero chair, black|كرسي Aero أسود
+Chaise alina sans accoudoir noir|Alina chair without arms, black|كرسي Alina أسود بدون ذراعين
+Chambre froide négative #|Freezer room #|غرفة تجميد #
+Chambre froide négative # sans moteur|Freezer room #, without motor|غرفة تجميد # بدون محرك
+Chambre froide positive #|Cold room #|غرفة تبريد #
+Comptoir arrière bar 2 portes vitrée|Back bar fridge, 2 glass doors|ثلاجة خلفية للبار ببابين زجاجيين
+Comptoir arrière bar 2 portes vitrée #|Back bar fridge, 2 glass doors, # litres|ثلاجة خلفية للبار ببابين زجاجيين، # لتر
+Comptoir réfrigéré # portes|#-door refrigerated counter|طاولة مبردة بـ # أبواب
+Congélateur #|Chest freezer, # litres|مجمد صندوقي، # لتر
+Congélateur bahut #|Chest freezer, # litres|مجمد صندوقي، # لتر
+Cuiseur à pâtes électrique|Electric pasta cooker|جهاز كهربائي لطهي المعكرونة
+Cuiseur à pâtes électrique simple sur placard|Single electric pasta cooker on cabinet|جهاز كهربائي مفرد لطهي المعكرونة مع خزانة
+Cuisinière # feux gaz sur placard|#-burner gas range on cabinet|موقد غاز بـ # شعلات مع خزانة
+Cuisinière # feux gaz sur four|#-burner gas range with oven|موقد غاز بـ # شعلات مع فرن
+Four rotatif # plaques|Rotary oven, # trays|فرن دوار، # صينية
+Four rotatif # niveaux|Rotary oven, # levels|فرن دوار، # مستوى
+Four à pizza gaz 1 niveau|Gas pizza oven, 1 deck|فرن بيتزا بالغاز، طابق واحد
+Four à pizza électrique # niveaux|Electric pizza oven, # decks|فرن بيتزا كهربائي، # طوابق
+Four à pizza électrique double|Double electric pizza oven|فرن بيتزا كهربائي مزدوج
+Four électrique # niveaux|Electric oven, # levels|فرن كهربائي، # مستويات
+Friteuse 2 bacs à gaz #lt|Gas fryer, 2 tanks, # L|مقلاة غاز بحوضين، # لتر
+Friteuse à gaz 2 bac # avec zone froide g900|Gas fryer, 2 tanks, # L, with cold zone|مقلاة غاز بحوضين، # لتر، مع منطقة باردة
+Friteuse électrique simple sur placard|Single electric fryer on cabinet|مقلاة كهربائية مفردة مع خزانة
+Grillade gaz double 2/3 lisse 1/3 striee|Double gas griddle, 2/3 smooth, 1/3 ribbed|صاج غاز مزدوج، 2/3 أملس و1/3 مضلع
+Hachoir à viande n° #|Meat mincer no. #|مفرمة لحم رقم #
+Hotte centrale double flux #|Island hood with fresh air, # cm|شفاط وسطي مزدوج التدفق، # سم
+Hotte centrale inox #|Stainless steel island hood, # cm|شفاط وسطي إينوكس، # سم
+Hotte murale inox #|Stainless steel wall hood, # cm|شفاط جداري إينوكس، # سم
+Laminoir sur meuble #|Floor-standing dough sheeter #|آلة رق العجين على قاعدة #
+Laminoir à poser #|Countertop dough sheeter #|آلة رق العجين للطاولة #
+Lave-mains à commande genou|Knee-operated hand basin|مغسلة يدين تعمل بالركبة
+Lave-vaisselle frontal|Front-loading dishwasher|غسالة أواني أمامية
+Lave-vaisselle à capot|Hood dishwasher|غسالة أواني بغطاء
+Lave-vaisselle à convoyeur|Conveyor dishwasher|غسالة أواني بحزام ناقل
+Lave-verres grand modèle|Large glasswasher|غسالة كؤوس كبيرة
+Lave-verres panier #|Glasswasher, basket #|غسالة كؤوس، سلة #
+Machine à café # groupe|#-group coffee machine|آلة قهوة بمجموعة #
+Machine à café # groupes|#-group coffee machine|آلة قهوة بـ # مجموعات
+Machine à glaçons #kg/24h capacité de cuve #kg|Ice maker, # kg per day, # kg bin|آلة ثلج، # كغ يوميا، خزان # كغ
+Marmite à gaz direct #l g900|Direct gas boiling pan, # L|قدر طهي بالغاز المباشر، # لتر
+Meuble arrière bar inox evier à droite +portes +étagère|Stainless steel back bar with sink on the right, doors and shelf|خلفية بار إينوكس مع حوض على اليمين وأبواب ورف
+Meuble machine à café #|Coffee machine cabinet, # cm|خزانة آلة القهوة، # سم
+Meuble à pizza 2p+cassettes+vitrine /plaque #|Pizza counter, 2 doors, drawers and display, trays #|طاولة بيتزا ببابين وأدراج وواجهة، صواني #
+Meuble à pizza casque en inox à 2 portes|2-door pizza counter with stainless steel lid|طاولة بيتزا ببابين وغطاء إينوكس
+Meuble à pizza réfrigéré 3p avec vitrine|3-door refrigerated pizza counter with display|طاولة بيتزا مبردة بثلاثة أبواب مع واجهة
+Moulin à café automatique|Automatic coffee grinder|مطحنة قهوة أوتوماتيكية
+Moulin à café professionnel|Professional coffee grinder|مطحنة قهوة مهنية
+Moulin à café silencieux|Quiet coffee grinder|مطحنة قهوة صامتة
+Panini double électrique|Double electric panini press|مكبس بانيني كهربائي مزدوج
+Panini simple électrique|Single electric panini press|مكبس بانيني كهربائي مفرد
+Panini électrique moyen|Medium electric panini press|مكبس بانيني كهربائي متوسط
+Plaque grillade électrique 1/2 lisse 1/2 striee sur placard|Electric griddle, half smooth, half ribbed, on cabinet|صاج كهربائي نصفه أملس ونصفه مضلع مع خزانة
+Plaque grillade électrique lisse simple sur placard|Single smooth electric griddle on cabinet|صاج كهربائي أملس مفرد مع خزانة
+Plonge 1 bac|1-bowl sink|مغسلة بحوض واحد
+Plonge 1 bac droite|1-bowl sink, right side|مغسلة بحوض واحد على اليمين
+Plonge 1 bac géant extra large|Extra-large 1-bowl sink|مغسلة بحوض واحد كبير جدا
+Presse orange automatique type # inox|Automatic orange juicer, type #, stainless steel|عصارة برتقال أوتوماتيكية نوع # إينوكس
+Presse orange pro en inox|Professional orange juicer, stainless steel|عصارة برتقال مهنية إينوكس
+Presse orange électrique|Electric orange juicer|عصارة برتقال كهربائية
+Pétrin #|Dough mixer # L|عجانة # لتر
+Pétrin spirale #|Spiral dough mixer # L|عجانة حلزونية # لتر
+Saladette 2 portes simple inox|2-door salad counter, stainless steel|طاولة سلطات ببابين إينوكس
+Saladette réfrigérée # portes couvercle inox|#-door refrigerated salad counter with steel lid|طاولة سلطات مبردة بـ # أبواب وغطاء إينوكس
+Salamandre gaz|Gas salamander|سلمندر غاز
+Salamandre électrique top mobile|Electric salamander, moving top|سلمندر كهربائي بسقف متحرك
+Sauteuse basculante electri g900 avec cuve inox|Electric tilting bratt pan, stainless steel tank|مقلاة قلابة كهربائية بحوض إينوكس
+Scie à os #|Bone saw #|منشار عظام #
+Table carrée #|Square table #|طاولة مربعة #
+Table chaude #|Heated table, # cm|طاولة ساخنة، # سم
+Table de travail inox #|Stainless steel worktable, # cm|طاولة عمل إينوكس، # سم
+Table en PVC #|PVC table #|طاولة PVC #
+Table traiteur #|Catering table #|طاولة ممون #
+Tour à pâtisserie 2 portes positif|2-door refrigerated pastry counter|طاولة حلويات مبردة ببابين
+Tour à pâtisserie 2 portes pour plaques #|2-door pastry counter for # trays|طاولة حلويات ببابين لصواني #
+Tour à pâtisserie 3 portes avec marbre plaques #|3-door pastry counter with marble top, # trays|طاولة حلويات بثلاثة أبواب وسطح رخام، صواني #
+Trancheur #|Slicer, # mm|آلة تقطيع، # مم
+Vitrine boucherie bombe rouge|Meat display, curved glass, red|واجهة لحوم بزجاج مقوس، أحمر
+Vitrine boucherie rouge vitre droite ouverture frontale 2m50|Meat display, straight glass, red, front opening, 2.50 m|واجهة لحوم بزجاج مستقيم، أحمر، فتح أمامي، 2,50 م
+Vitrine réfrigérée verre bombe|Refrigerated display, curved glass|واجهة مبردة بزجاج مقوس
+Vitrine réfrigérée verre bombée ventilée|Ventilated refrigerated display, curved glass|واجهة مبردة مهواة بزجاج مقوس
+Vitrine réfrigérée vitre droite #|Refrigerated display, straight glass, # litres|واجهة مبردة بزجاج مستقيم، # لتر
+Vitrine à glace verre droite # bacs blanche|Ice cream display, straight glass, # tubs, white|واجهة مثلجات بزجاج مستقيم، # حوضا، أبيض
+Vitrine à pâtisserie bombée wenguee|Pastry display, curved glass, wenge|واجهة حلويات بزجاج مقوس، لون وينجي
+Vitrine à pâtisserie sans étagère model bijoux|Pastry display without shelves, jewel model|واجهة حلويات بدون رفوف، موديل bijoux
+Élément bain marie|Bain-marie buffet unit|وحدة بوفيه حمام مائي
+Élément réfrigéré avec présentoir réfrigéré # r290|Refrigerated buffet unit with chilled display, #|وحدة بوفيه مبردة مع عرض مبرد، #
+Élément réfrigérée avec vitrine encastrable|Refrigerated buffet unit with built-in display|وحدة بوفيه مبردة مع واجهة مدمجة
+Étagère murale inox #|Stainless steel wall shelf, # cm|رف جداري إينوكس، # سم
+Cuisinière 4 feux gaz sur four, gamme 900|4-burner gas range on oven, 900 series|موقد غاز 4 شعلات مع فرن، سلسلة 900
+Cuisinière 6 feux gaz sur four, gamme 900|6-burner gas range on oven, 900 series|موقد غاز 6 شعلات مع فرن، سلسلة 900
+Friteuse à gaz 1 bac 17 l, gamme 900|Gas fryer, 1 tank 17 l, 900 series|مقلاة غاز بحوض واحد 17 ل، سلسلة 900
+Grillade gaz simple lisse, gamme 900|Gas griddle, single, smooth, 900 series|صفيحة شواء غاز ملساء، سلسلة 900
+Grillade gaz double lisse et striée, gamme 900|Gas griddle, double, smooth and ribbed, 900 series|صفيحة شواء غاز مزدوجة ملساء ومضلعة، سلسلة 900
+Bain marie électrique simple, gamme 900|Electric bain-marie, single, 900 series|حمام مائي كهربائي، سلسلة 900
+Bain marie électrique double, gamme 900|Electric bain-marie, double, 900 series|حمام مائي كهربائي مزدوج، سلسلة 900
+Cuiseur à pâtes gaz simple, gamme 900|Gas pasta cooker, single, 900 series|جهاز طهي المعكرونة بالغاز، سلسلة 900
+Cuisinière électrique 4 plaques sur four|4-plate electric range on oven|موقد كهربائي 4 صفائح مع فرن
+Cuisinière électrique 6 plaques sur four|6-plate electric range on oven|موقد كهربائي 6 صفائح مع فرن
+Cuisinière électrique 4 plaques sur four, gamme 900|4-plate electric range on oven, 900 series|موقد كهربائي 4 صفائح مع فرن، سلسلة 900
+Cuisinière électrique 6 plaques sur four, gamme 900|6-plate electric range on oven, 900 series|موقد كهربائي 6 صفائح مع فرن، سلسلة 900
+Friteuse à gaz 1 bac 12 l|Gas fryer, 1 tank, 12 L|مقلاة غاز بحوض واحد، 12 لتر
+Friteuse électrique 2 bacs 10+10 l|Electric fryer, 2 tanks, 10+10 L|مقلاة كهربائية بحوضين، 10+10 لتر
+Friteuse électrique 1 bac 15 l, gamme 900|Electric fryer, 1 tank, 15 L, 900 series|مقلاة كهربائية بحوض واحد، 15 لتر، سلسلة 900
+Friteuse électrique 2 bacs 22+22 l, gamme 900|Electric fryer, 2 tanks, 22+22 L, 900 series|مقلاة كهربائية بحوضين، 22+22 لتر، سلسلة 900
+Plancha électrique 1 zone, gamme 900|Electric griddle, 1 zone, 900 series|صاج شواء كهربائي، منطقة واحدة، سلسلة 900
+Plancha électrique 1/3 rainurée, gamme 900|Electric griddle, 1/3 grooved, 900 series|صاج شواء كهربائي، ثلثه مضلع، سلسلة 900
+Plancha à gaz 1 zone|Gas griddle, 1 zone|صاج شواء بالغاز، منطقة واحدة
+Plancha à gaz 1/3 rainurée|Gas griddle, 1/3 grooved|صاج شواء بالغاز، ثلثه مضلع
+Cuiseur à pâtes à gaz 1 bac|Gas pasta cooker, 1 tank|جهاز طهي المعكرونة بالغاز، حوض واحد
+Marmite électrique, gamme 900|Electric boiling pan, 900 series|قدر طهي كهربائي، سلسلة 900

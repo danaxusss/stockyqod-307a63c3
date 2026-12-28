@@ -132,6 +132,8 @@ async function companyImage(request, url) {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
+  // The planner is a page inside a page: the app must not be opened in its place.
+  if (new URL(request.url).pathname.startsWith('/planner/')) return;
   if (request.mode === 'navigate') { event.respondWith(openPage(request)); return; }
 
   const url = new URL(request.url);

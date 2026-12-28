@@ -1,0 +1,12 @@
+
+/* tablets: every control big enough for a finger, and no zoom when a field is tapped */
+@media(pointer:coarse){input,select,textarea,select[data-lang]{font-size:16px!important}select[data-lang]{min-height:44px;height:44px}#ez button,.btn,.chips button,.ic{touch-action:manipulation}}
+@media(pointer:coarse) and (min-width:821px){.ic,#zoom .ic,#arr button{width:44px;height:44px}#top{height:62px;gap:8px}.seg button{height:42px;padding:0 14px}#top .btn,#ask,.cta{min-height:44px}#expb{min-width:44px}input,select{height:44px}.btn,#cma .btn,.chips button{height:44px}.act .btn{height:56px}.tabs button:not(.ic){height:48px}#left input[type=checkbox]{height:22px;width:22px}
+#bar{height:46px}#st button{min-height:46px;padding-inline:10px}#len{height:44px;width:110px}#rib{padding-block:5px}.grp button{height:58px;min-width:54px!important}#onp button{min-height:46px}#onp summary{padding-block:14px}
+#v3 .ic{width:44px;height:44px}}
+@media(pointer:coarse) and (min-width:821px) and (max-width:1000px){.tst{display:none}#top{padding:0 8px 0 12px;gap:6px}#simp{padding:0 10px}#top .seg button{padding:0 10px}#ask .lg{display:none}#ask .sm{display:inline}}
+/* installed app: keep clear of the status bar and rounded corners */
+@media(display-mode:standalone){#top,.ezt0{padding-top:env(safe-area-inset-top);height:auto;min-height:calc(56px + env(safe-area-inset-top))}#bar{padding-bottom:env(safe-area-inset-bottom);height:auto}#ez{grid-template-rows:auto minmax(0,1fr)}}
+[data-pw] svg{flex:none}.hb [data-pw]{display:inline-flex;align-items:center;gap:8px}
+#pwd{width:min(420px,calc(100vw - 32px));border:0;border-radius:18px;padding:26px 24px 24px;background:#fff;color:#17181a;color-scheme:light}#pwd::backdrop{background:#0009}#pwd h2{font-size:24px}#pwd ol{margin:18px 0 22px;padding:0;list-style:none;counter-reset:n;display:grid;gap:14px;font-size:16px;line-height:1.4}#pwd li{counter-increment:n;display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:12px;align-items:center}#pwd li::before{content:counter(n);width:28px;height:28px;border-radius:50%;background:#f0efed;display:grid;place-items:center;font-weight:700;font-size:14px}#pwd li svg{width:26px;height:26px;color:#0b66c3}#pwd .cta{width:100%;height:50px;font-size:16px}
+@media(pointer:coarse){#props .act:last-of-type{position:sticky;bottom:-12px;margin:0 -12px -12px;padding:8px 12px 12px;background:var(--ui);z-index:1}}

@@ -4,47 +4,16 @@ import { clientIp, corsHeaders, guard, json, rateLimit } from "../_shared/securi
 import { verifySessionLive } from "../_shared/session.ts";
 import {
   parseCustomItems, parseNeeds, parsePlan, websiteHost,
-  type ConfiguratorNeed, type CustomItem, type PlanDetails,
+  type ConfiguratorNeed,
 } from "../_shared/configurator.ts";
+import {
+  canAccessRequest, canUseAgentMode, canUseCompany, createRequest, isCompanyReviewer, isValidEmail, isValidPhone, kioskShows, loadConfigurator, missingConfigurator, saveConfiguratorExtras, text, totalStock, UUID_RE, withStockyState,
+  type KioskProfile, type StaffUser, type Submission,
+} from "../_shared/kioskRequests.ts";
+import { planSummary, readPlan, readPlannerSettings } from "../_shared/planner.ts";
 
-type StaffUser = {
-  id: string;
-  username: string;
-  custom_seller_name?: string | null;
-  is_admin: boolean;
-  is_superadmin: boolean;
-  new_role?: string | null;
-  company_id?: string | null;
-  can_create_quote?: boolean;
-};
-
-type KioskProfile = {
-  id: string;
-  company_id: string;
-  public_token: string;
-  enabled: boolean;
-  visible_brands: string[];
-  featured_barcodes: string[];
-  [key: string]: unknown;
-};
-
-const COMPANY_REVIEW_ROLES = new Set(["admin", "manager", "facturation", "senior_sales"]);
 const PROFILE_ROLES = new Set(["admin", "manager"]);
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const LANGUAGES = ["fr", "en", "ar"];
-
-function text(value: unknown, max: number): string {
-  return typeof value === "string" ? value.trim().slice(0, max) : "";
-}
-
-function isValidEmail(value: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value);
-}
-
-function isValidPhone(value: string): boolean {
-  const digits = value.replace(/\D/g, "").length;
-  return /^\+?[0-9\s().-]{7,24}$/.test(value) && digits >= 7 && digits <= 15;
-}
 
 function stringArray(value: unknown, maxItems = 500): string[] {
   if (!Array.isArray(value)) return [];
@@ -102,15 +71,14 @@ function missingWebsiteColumn(error: { code?: string; message?: string } | null)
   return !!error && (error.code === "PGRST204" || error.code === "42703") && /website/.test(error.message || "");
 }
 
+/** Database not yet updated with the planner migration. */
+function missingPlannerColumn(error: { code?: string; message?: string } | null): boolean {
+  return !!error && (error.code === "PGRST204" || error.code === "42703") && /planner/.test(error.message || "");
+}
+
 /** SQL function absent (migration not run yet): PostgREST or Postgres "function not found". */
 function missingFunction(error: { code?: string; message?: string } | null, name: string): boolean {
   return !!error && (error.code === "PGRST202" || error.code === "42883") && (error.message || "").includes(name);
-}
-
-/** Database not yet updated with the kitchen configurator migration. */
-function missingConfigurator(error: { code?: string; message?: string } | null): boolean {
-  return !!error && ["PGRST202", "PGRST204", "PGRST205", "42P01", "42703", "42883"].includes(error.code || "")
-    && /configurator|custom_items|plan_details/.test(error.message || "");
 }
 
 type ShowcaseSlide = { id: string; media_url: string; media_type: "image" | "video"; kicker: string; title: string; text: string };
@@ -138,24 +106,8 @@ function showcaseSlides(value: unknown): ShowcaseSlide[] {
   return slides;
 }
 
-function isCompanyReviewer(user: StaffUser): boolean {
-  return user.is_superadmin || user.is_admin || COMPANY_REVIEW_ROLES.has(user.new_role || "");
-}
-
 function canManageProfiles(user: StaffUser): boolean {
   return user.is_superadmin || user.is_admin || PROFILE_ROLES.has(user.new_role || "");
-}
-
-function canUseCompany(user: StaffUser, companyId: string): boolean {
-  return user.is_superadmin || (!!user.company_id && user.company_id === companyId);
-}
-
-function canAccessRequest(user: StaffUser, request: Record<string, unknown>): boolean {
-  if (user.is_superadmin) return true;
-  if (isCompanyReviewer(user)) {
-    return request.assigned_company_id === user.company_id;
-  }
-  return request.assigned_user_id === user.id;
 }
 
 function publicProfile(row: Record<string, unknown>) {
@@ -187,15 +139,6 @@ function publicProfile(row: Record<string, unknown>) {
   };
 }
 
-type Submission = {
-  name: string;
-  phone: string;
-  email: string;
-  note: string;
-  deferContact: boolean;
-  items: Array<{ barcode: string; quantity: number }>;
-};
-
 /** Customer details and products of a kiosk request, checked like the database does. */
 function parseSubmission(body: Record<string, unknown>, kiosk: Record<string, unknown>): Submission | { error: string } {
   const customer = (body.customer || {}) as Record<string, unknown>;
@@ -224,21 +167,6 @@ function parseSubmission(body: Record<string, unknown>, kiosk: Record<string, un
   return { name, phone, email, note, deferContact, items };
 }
 
-// deno-lint-ignore no-explicit-any
-async function createRequest(supabase: any, profileId: string, s: Submission): Promise<{ request_id: string; request_number: string }> {
-  const { data, error } = await supabase.rpc("create_kiosk_request", {
-    p_profile_id: profileId,
-    p_customer_name: s.deferContact ? "" : s.name,
-    p_customer_phone: s.deferContact ? "" : s.phone,
-    p_customer_email: s.deferContact ? null : s.email || null,
-    p_customer_note: s.note || null,
-    p_items: s.items,
-    p_contact_details_pending: s.deferContact,
-  });
-  if (error) throw error;
-  return Array.isArray(data) ? data[0] : data;
-}
-
 type OfflineRef = { ref: string; savedAt: string | null };
 
 /** The device's own id for a request it may send twice (answer lost, or sent after a time offline). */
@@ -247,16 +175,6 @@ function offlineRef(body: Record<string, unknown>): OfflineRef | null {
   if (!UUID_RE.test(ref)) return null;
   const saved = new Date(text(body.saved_at, 40));
   return { ref, savedAt: Number.isNaN(saved.getTime()) ? null : saved.toISOString() };
-}
-
-/** Whether a kiosk shows this product: the rules of kiosk_product_search. */
-function kioskShows(kiosk: Record<string, unknown>, product: Record<string, unknown>): boolean {
-  const brands = (kiosk.visible_brands || []) as string[];
-  if (brands.length && !brands.includes(product.brand as string)) return false;
-  if (!kiosk.show_out_of_stock && totalStock(product.stock_levels) <= 0) return false;
-  if (kiosk.only_with_images && !/\S/.test(String(product.image ?? ""))) return false;
-  if (kiosk.only_with_sectors && !((product.sector_ids || []) as string[]).length) return false;
-  return true;
 }
 
 /**
@@ -298,56 +216,25 @@ async function createRequestOnce(
 }
 
 /**
- * What a website's configurator sends with a request: the plan, and products
- * outside the catalogue. The request itself is already saved, and its note
- * names them too, so a failure here never loses it.
+ * The plan drawn on a website, kept so that the team can open it in Stocky's
+ * planner. The request is already saved: a failure here never loses it.
  */
-async function saveConfiguratorExtras(
+async function keepWebsitePlan(
   // deno-lint-ignore no-explicit-any
-  supabase: any, requestId: string, plan: PlanDetails | null, custom: CustomItem[],
+  supabase: any, requestId: string, kiosk: KioskProfile, client: Submission, value: unknown,
 ): Promise<void> {
-  if (plan) {
-    const { error } = await supabase.from("kiosk_requests").update({ plan_details: plan }).eq("id", requestId);
-    if (error) console.error("configurator plan not saved:", error.message);
-  }
-  if (custom.length) {
-    const { error } = await supabase.rpc("save_kiosk_request_custom_items", { p_request_id: requestId, p_items: custom });
-    if (error) console.error("custom products not saved:", error.message);
-  }
-}
-
-type StoredCatalogue = { needs: ConfiguratorNeed[]; version: number; updated_by: string | null; updated_source: string; updated_at: string | null };
-
-/** The configurator's list, or version 0 when none was saved yet. */
-// deno-lint-ignore no-explicit-any
-async function loadConfigurator(supabase: any): Promise<StoredCatalogue> {
-  const { data, error } = await supabase.from("configurator_catalogues")
-    .select("needs, version, updated_by, updated_source, updated_at").eq("id", "main").maybeSingle();
-  if (error) throw error;
-  return data || { needs: [], version: 0, updated_by: null, updated_source: "", updated_at: null };
-}
-
-/** Adds to each product its name in Stocky and whether it can be offered (by this kiosk, when given). */
-async function withStockyState(
-  // deno-lint-ignore no-explicit-any
-  supabase: any, needs: ConfiguratorNeed[], kiosk: Record<string, unknown> | null,
-) {
-  const refs = Array.from(new Set(needs.flatMap(need => need.opts.map(option => option.ref))));
-  const found = new Map<string, Record<string, unknown>>();
-  for (let start = 0; start < refs.length; start += 100) {
-    const { data, error } = await supabase.from("products")
-      .select("barcode, name, brand, image, stock_levels, sector_ids").in("barcode", refs.slice(start, start + 100));
+  try {
+    const read = readPlan(value, (await loadConfigurator(supabase)).needs);
+    if ("error" in read) throw new Error(read.error);
+    const { error } = await supabase.from("planner_plans").insert({
+      request_id: requestId, company_id: kiosk.company_id, source: String(kiosk.website || kiosk.name || "Site").slice(0, 100),
+      name: client.name, customer: { name: client.name, phone: client.phone, email: client.email, city: "", note: "" },
+      summary: planSummary(read.view, read.area), view: read.view, sent: { items: read.items, custom: read.custom },
+    });
     if (error) throw error;
-    for (const row of data || []) found.set(row.barcode, row);
+  } catch (error) {
+    console.error("website plan not kept:", (error as { message?: string })?.message);
   }
-  return needs.map(need => ({
-    ...need,
-    opts: need.opts.map(option => {
-      const row = found.get(option.ref);
-      const shown = !!row && (!kiosk || kioskShows(kiosk, row));
-      return { ...option, stk: shown ? "ok" : "missing", sn: String(row?.name || "").slice(0, 200) };
-    }),
-  }));
 }
 
 /** Checks and saves the list; a conflict means someone else saved it first. */
@@ -365,20 +252,6 @@ async function saveConfigurator(
   if (error) throw error;
   if (!data) return { status: 409, error: "The product list was changed meanwhile" };
   return { version: Number(data), needs: parsed.needs };
-}
-
-/** Total of a product's stock_levels ({ depot: quantity }). */
-function totalStock(levels: unknown): number {
-  if (!levels || typeof levels !== "object") return 0;
-  return Object.values(levels as Record<string, unknown>).reduce<number>((sum, value) => {
-    const n = Number(value);
-    return Number.isFinite(n) ? sum + n : sum;
-  }, 0);
-}
-
-/** Sales mode of the kiosk: staff who make quotes, or review a company's requests. */
-function canUseAgentMode(user: StaffUser): boolean {
-  return !!user.can_create_quote || isCompanyReviewer(user);
 }
 
 serve(async (req) => {
@@ -431,7 +304,7 @@ serve(async (req) => {
       if (action === "public_configurator") {
         try {
           const list = await loadConfigurator(supabase);
-          return json(req, { version: list.version, needs: await withStockyState(supabase, list.needs, kiosk) });
+          return json(req, { version: list.version, needs: await withStockyState(supabase, list.needs, kiosk), settings: kiosk.planner ?? null });
         } catch (error) {
           if (missingConfigurator(error as { code?: string })) return json(req, { error: "Configurator not installed" }, 501);
           throw error;
@@ -628,7 +501,10 @@ serve(async (req) => {
       const custom = parseCustomItems(body.custom_items, false);
       if ("error" in custom) return json(req, { error: custom.error }, 400);
       const created = await createRequestOnce(supabase, kiosk, parsed, offlineRef(body));
-      if (!created.repeated) await saveConfiguratorExtras(supabase, created.request_id, parsePlan(body.plan), custom);
+      if (!created.repeated) {
+        await saveConfiguratorExtras(supabase, created.request_id, parsePlan(body.plan), custom);
+        if (body.plan_data) await keepWebsitePlan(supabase, created.request_id, kiosk, parsed, body.plan_data);
+      }
       return json(req, { success: true, request_id: created.request_id, request_number: created.request_number });
     }
     // ── Staff endpoints ────────────────────────────────────────────────────
@@ -861,12 +737,16 @@ serve(async (req) => {
       if (text(input.website, 300) && !websiteRule.website) {
         return json(req, { error: "Adresse du site invalide : indiquez par exemple cuisimat-groupe.ma." }, 400);
       }
+      // Same for the website's planner; null = the website keeps its own settings.
+      const planner = input.planner === undefined ? undefined : readPlannerSettings(input.planner);
+      if (planner && "error" in planner) return json(req, { error: planner.error }, 400);
+      const plannerRule: Record<string, unknown> = planner === undefined ? {} : { planner };
       // Everything beyond the base settings is written in the first attempt;
       // each retry drops only the piece the database reports as missing, so a
       // database lacking several migrations still saves the rest.
-      const extras: Record<string, unknown> = { ...showcase, ...imageRule, ...sectorRule, ...websiteRule };
+      const extras: Record<string, unknown> = { ...showcase, ...imageRule, ...sectorRule, ...websiteRule, ...plannerRule };
       let { data, error } = await write({ ...values, ...extras });
-      for (let attempt = 0; error && attempt < 4; attempt++) {
+      for (let attempt = 0; error && attempt < 5; attempt++) {
         if (missingSectorRuleColumn(error) && "only_with_sectors" in extras) {
           // Migration 20261212120000 not run yet: the kiosk then shows every
           // product, i.e. behaves as "off". Refuse to turn the rule on (it
@@ -886,6 +766,11 @@ serve(async (req) => {
             return json(req, { error: "La base de données n’a pas encore les demandes en ligne : exécutez la migration 20261224120000_kiosk_website.sql dans Supabase, puis réessayez." }, 409);
           }
           delete extras.website;
+        } else if (missingPlannerColumn(error) && "planner" in extras) {
+          if (extras.planner) {
+            return json(req, { error: "La base de données n’a pas encore le planificateur : exécutez la migration 20261228150000_planner.sql dans Supabase, puis réessayez." }, 409);
+          }
+          delete extras.planner;
         } else if (missingShowcaseColumns(error) && "showcase_enabled" in extras) {
           // Migration 20261028120000 not run yet: other settings still save,
           // but showcase settings cannot be stored.
@@ -992,10 +877,21 @@ serve(async (req) => {
           query = query.eq("assigned_user_id", staff.id);
         }
       }
-      if (channel === "kiosk") query = query.is("kiosk_profile.website", null);
+      // Plans drawn by the team are listed with the websites' requests, whatever link they went through.
+      if (channel === "kiosk") query = query.is("kiosk_profile.website", null).is("planner_author", null);
       if (channel === "website") {
         const site = websiteHost(body.website);
-        query = site ? query.eq("kiosk_profile.website", site) : query.not("kiosk_profile.website", "is", null);
+        if (body.website === "team") query = query.not("planner_author", "is", null);
+        else if (site) query = query.eq("kiosk_profile.website", site).is("planner_author", null);
+        else {
+          const { data: sites, error: sitesError } = await supabase.from("kiosk_profiles").select("id").not("website", "is", null);
+          if (sitesError) {
+            if (missingWebsiteColumn(sitesError)) return json(req, { error: "Online requests not installed" }, 501);
+            throw sitesError;
+          }
+          const ids = (sites || []).map((row: { id: string }) => row.id);
+          query = ids.length ? query.or(`planner_author.not.is.null,kiosk_profile_id.in.(${ids.join(",")})`) : query.not("planner_author", "is", null);
+        }
       }
       if (status && status !== "all") query = query.eq("status", status);
       if (search) query = query.or(`request_number.ilike.%${search}%,customer_name.ilike.%${search}%,customer_phone.ilike.%${search}%`);

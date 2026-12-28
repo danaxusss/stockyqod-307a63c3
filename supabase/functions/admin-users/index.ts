@@ -54,7 +54,7 @@ function userFields(payload: Record<string, unknown>, creating: boolean): { valu
     values.username = username;
   }
   if (has("pin") && (typeof payload.pin !== "string" || !/^\d{6}$/.test(payload.pin))) return { error: "Le PIN doit comporter exactement 6 chiffres" };
-  for (const key of ["is_admin", "is_superadmin", "is_compta", "cross_branch_read", "can_create_quote", "can_edit_products", "tasks_only"]) {
+  for (const key of ["is_admin", "is_superadmin", "is_compta", "cross_branch_read", "can_create_quote", "can_edit_products", "can_use_planner", "tasks_only"]) {
     if (has(key)) values[key] = payload[key] === true;
   }
   if (has("new_role")) values.new_role = ROLES.includes(payload.new_role as string) ? payload.new_role : null;
@@ -148,6 +148,13 @@ serve(async (req) => {
       return jsonResponse({ available: !data || data.length === 0 });
     }
 
+    // Who may use the kitchen planner; null before the planner migration has run.
+    if (action === "planner_users") {
+      const { data, error } = await supabase.from("app_users").select("id").eq("can_use_planner", true);
+      if (error && !/can_use_planner/.test(error.message)) return jsonResponse({ error: error.message }, 500);
+      return jsonResponse({ ids: error ? null : (data || []).map((row: { id: string }) => row.id) });
+    }
+
     if (action === "create_user") {
       const fields = userFields(payload, true);
       if ("error" in fields) return jsonResponse({ error: fields.error }, 400);
@@ -162,6 +169,7 @@ serve(async (req) => {
       // Only sent when granted, so creating users works before the
       // can_edit_products migration has run.
       if (values.can_edit_products !== true) delete values.can_edit_products;
+      if (values.can_use_planner !== true) delete values.can_use_planner;
       const { data, error } = await supabase.from("app_users").insert(values).select(SAFE_COLUMNS).single();
       if (error) {
         if (error.code === "23505") return jsonResponse({ error: "Ce nom d'utilisateur existe déjà" }, 409);

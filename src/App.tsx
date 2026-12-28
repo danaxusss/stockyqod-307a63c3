@@ -9,7 +9,7 @@ import { OfflineSync } from './components/OfflineSync';
 import { FloatingQuoteCart } from './components/FloatingQuoteCart';
 import { useAuth } from './hooks/useAuth';
 import { useAccess } from './hooks/useAccess';
-import { KIOSK_AGENT_PATH, LEADS_PATH, ONLINE_REQUESTS_PATH, STOCK_VALUATION_PATH } from './lib/navigation';
+import { KIOSK_AGENT_PATH, LEADS_PATH, ONLINE_REQUESTS_PATH, PLANNER_PATH, STOCK_VALUATION_PATH } from './lib/navigation';
 import { useUserAuth } from './hooks/useUserAuth';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Toaster as SonnerToaster } from './components/ui/sonner';
@@ -103,6 +103,9 @@ const KioskAgentPage = React.lazy(() => import('./pages/kiosk/KioskAgentPage'));
 const KioskInstallPage = React.lazy(() => import('./pages/kiosk/KioskInstallPage'));
 const KioskAppLauncher = React.lazy(() => import('./pages/kiosk/KioskInstallPage').then(module => ({ default: module.KioskAppLauncher })));
 const KioskAppStart = React.lazy(() => import('./pages/kiosk/KioskInstallPage').then(module => ({ default: module.KioskAppStart })));
+const PlannerPage = React.lazy(() => import('./pages/planner/PlannerPage'));
+const PlansPage = React.lazy(() => import('./pages/planner/PlansPage'));
+const PublicPlanPage = React.lazy(() => import('./pages/planner/PublicPlanPage'));
 const LeadsPage = React.lazy(() => import('./pages/leads/LeadsPage'));
 const TasksLayout = React.lazy(() => import('./tasks/TasksLayout'));
 const TasksDashboard = React.lazy(() => import('./tasks/pages/Dashboard'));
@@ -164,6 +167,15 @@ function AppContent() {
     );
   }
 
+  // A client's kitchen plan: public, full screen, signed in or not.
+  if (pathname.startsWith('/plan/')) {
+    return (
+      <Suspense fallback={<PageLoader />}>
+        <Routes><Route path="/plan/:key" element={<PublicPlanPage />} /></Routes>
+      </Suspense>
+    );
+  }
+
   const kioskDeviceTarget = kioskDeviceRedirect(window.location.pathname);
   if (kioskDeviceTarget) return <KioskDeviceRedirect to={kioskDeviceTarget} />;
 
@@ -206,6 +218,22 @@ function AppContent() {
     );
   }
 
+  // The kitchen planner needs the whole screen too.
+  if (pathname.startsWith(`${PLANNER_PATH}/`) && access.planner) {
+    return (
+      <ErrorBoundary>
+        <OfflineSync />
+        <Suspense fallback={<PageLoader />}>
+          <Routes>
+            <Route path={`${PLANNER_PATH}/demande/:requestId`} element={<PlannerPage key="request" />} />
+            {/* "nouveau" too: a new plan stays open when its first save gives it an id. */}
+            <Route path={`${PLANNER_PATH}/:id`} element={<PlannerPage key="plan" />} />
+          </Routes>
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
+
   return (
     <>
       <OfflineSync />
@@ -226,6 +254,7 @@ function AppContent() {
                 <Route path="/quotes-history" element={<QuotesHistoryPage />} />
               </>
             )}
+            {access.planner && <Route path={PLANNER_PATH} element={<PlansPage />} />}
             {access.kioskRequests && (
               <>
                 {/* Keys: the same page for both, but never the same state. */}

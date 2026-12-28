@@ -7,10 +7,12 @@ import { seesPurchaseCosts } from '../utils/productCosts';
 export function useAccess(): { access: Access; modules: NavModule[] } {
   const auth = useAuth();
   const canCreateQuote = auth.canCreateQuote();
+  const canUsePlanner = auth.currentUser?.can_use_planner === true;
   // Optional call: some tests mock useAuth without it.
   const seesCosts = seesPurchaseCosts({ priceDisplayType: auth.getPriceDisplayType?.(), isAdmin: auth.isAdmin, isSuperAdmin: auth.isSuperAdmin });
   const access = useMemo(() => computeAccess({
     canCreateQuote,
+    canUsePlanner,
     isAdmin: auth.isAdmin,
     isSuperAdmin: auth.isSuperAdmin,
     isFacturation: auth.isFacturation,
@@ -24,7 +26,7 @@ export function useAccess(): { access: Access; modules: NavModule[] } {
     isTasksOnly: auth.isTasksOnly,
     tasksRole: auth.tasksRole ?? null,
     seesCosts,
-  }), [canCreateQuote, seesCosts, auth.isAdmin, auth.isSuperAdmin, auth.isFacturation, auth.isCompta, auth.isManager,
+  }), [canCreateQuote, canUsePlanner, seesCosts, auth.isAdmin, auth.isSuperAdmin, auth.isFacturation, auth.isCompta, auth.isManager,
     auth.isSeniorSales, auth.isJuniorSales, auth.isPaie, auth.isStock, auth.isTasks, auth.isTasksOnly, auth.tasksRole]);
   const modules = useMemo(() => buildModules(access), [access]);
   return { access, modules };

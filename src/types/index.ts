@@ -269,6 +269,8 @@ export interface AppUser {
   can_create_quote: boolean;
   /** Lets a user who is not admin/manager edit products (details, kiosk type, sectors, images). */
   can_edit_products?: boolean;
+  /** Opens the kitchen planner to this user (super admins always have it). */
+  can_use_planner?: boolean;
   allowed_stock_locations: string[];
   allowed_brands: string[];
   price_display_type: 'normal' | 'reseller' | 'buy' | 'calculated';
@@ -291,6 +293,7 @@ export interface CreateAppUserRequest {
   company_id?: string;
   can_create_quote?: boolean;
   can_edit_products?: boolean;
+  can_use_planner?: boolean;
   allowed_stock_locations?: string[];
   allowed_brands?: string[];
   price_display_type?: 'normal' | 'reseller' | 'buy' | 'calculated';
@@ -311,6 +314,7 @@ export interface UpdateAppUserRequest {
   company_id?: string;
   can_create_quote?: boolean;
   can_edit_products?: boolean;
+  can_use_planner?: boolean;
   allowed_stock_locations?: string[];
   allowed_brands?: string[];
   price_display_type?: 'normal' | 'reseller' | 'buy' | 'calculated';
