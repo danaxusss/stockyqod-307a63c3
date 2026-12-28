@@ -7,15 +7,19 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { clientIp, corsHeaders, guard, json, rateLimit } from "../_shared/security.ts";
 import { verifySessionLive } from "../_shared/session.ts";
 import {
-  canAccessRequest, canUseCompany, createRequest, isCompanyReviewer, isValidEmail, isValidPhone,
-  loadConfigurator, missingConfigurator, saveConfiguratorExtras, text, UUID_RE, withStockyState,
+  canAccessRequest, canUseAgentMode, canUseCompany, convertRequest, createRequest, findClient, isCompanyReviewer, isValidEmail, isValidPhone,
+  loadConfigurator, missingConfigurator, saveConfiguratorExtras, text, totalStock, UUID_RE, withStockyState,
   type StaffUser,
 } from "../_shared/kioskRequests.ts";
-import { mergeLines, planAnswers, planSummary, readPlan, type ReadPlan } from "../_shared/planner.ts";
+import { lineKey, mergeLines, planAnswers, type PlanPrices, planSummary, productKey, readPlan, type ReadPlan, readPrices } from "../_shared/planner.ts";
 import type { CustomItem, PlanDetails } from "../_shared/configurator.ts";
 
 type Row = Record<string, unknown>;
-type Customer = { name: string; phone: string; email: string; city: string; note: string };
+/** From `budget` on, for the team only: never in the request, the quote or the client's page. */
+type Customer = {
+  name: string; phone: string; email: string; city: string; note: string; client_id: string;
+  budget: number | null; opening: string; follow_up: string; private_note: string;
+};
 
 const COMPANY_FIELDS = "id, name, logo_url, phone, phone2, email, website";
 const PLAN_FIELDS = "id, public_key, company_id, request_id, created_by, source, name, customer, summary, version, created_at, updated_at";
@@ -37,7 +41,14 @@ function brandOf(company: Row | null) {
 
 function readCustomer(value: unknown): Customer {
   const c = (value && typeof value === "object" ? value : {}) as Row;
-  return { name: text(c.name, 120), phone: text(c.phone, 40), email: text(c.email, 160), city: text(c.city, 60), note: text(c.note, 300) };
+  const day = (date: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(text(date, 10)) ? text(date, 10) : "");
+  const budget = Math.round(Number(c.budget));
+  return {
+    name: text(c.name, 120), phone: text(c.phone, 40), email: text(c.email, 160), city: text(c.city, 60), note: text(c.note, 300),
+    client_id: UUID_RE.test(text(c.client_id, 80)) ? text(c.client_id, 80) : "",
+    budget: budget > 0 && budget <= 1_000_000_000 ? budget : null,
+    opening: day(c.opening), follow_up: day(c.follow_up), private_note: text(c.private_note, 1000),
+  };
 }
 
 /** Own plans; a reviewer also sees those of the company. */
@@ -64,6 +75,42 @@ async function requestOf(supabase: any, id: unknown): Promise<Row | null> {
   const { data, error } = await supabase.from("kiosk_requests").select("*").eq("id", id).maybeSingle();
   if (error) throw error;
   return data;
+}
+
+/** The request as the planner shows it. Prices only for staff who make quotes. */
+// deno-lint-ignore no-explicit-any
+async function requestView(supabase: any, staff: StaffUser, request: Row | null, sent: unknown) {
+  if (!request) return null;
+  const view = { id: request.id, request_number: request.request_number, quoted: !!request.quote_id };
+  if (!canUseAgentMode(staff)) return view;
+  const [items, custom] = await Promise.all([
+    supabase.from("kiosk_request_items").select("product_barcode, product_name, quantity, unit_price").eq("request_id", request.id).order("sort_order"),
+    supabase.from("kiosk_request_custom_items").select("name, width_cm, depth_cm, height_cm, floor_name, zone, quantity, unit_price").eq("request_id", request.id).order("sort_order"),
+  ]);
+  if (items.error) throw items.error;
+  if (custom.error) throw custom.error;
+  return {
+    ...view, quote_id: request.quote_id || null, sent: sent || {}, custom: custom.data || [],
+    items: (items.data || []).map((row: Row) => ({
+      barcode: row.product_barcode, name: row.product_name, quantity: Number(row.quantity), unit_price: Number(row.unit_price) || 0,
+    })),
+  };
+}
+
+/** Reference, price and stock of each product the planner offers. */
+// deno-lint-ignore no-explicit-any
+async function productFacts(supabase: any, options: Array<{ id: string; ref: string; sn: string }>, reseller: boolean) {
+  const refs = [...new Set(options.map(option => option.ref))];
+  const found = new Map<string, Row>();
+  for (let start = 0; start < refs.length; start += 100) {
+    const { data, error } = await supabase.from("products").select("barcode, price, reseller_price, stock_levels").in("barcode", refs.slice(start, start + 100));
+    if (error) throw error;
+    for (const row of data || []) found.set(String(row.barcode), row);
+  }
+  return Object.fromEntries(options.map(({ id, ref, sn }) => {
+    const row = found.get(ref);
+    return [id, { ref, name: sn, price: Number(reseller ? row?.reseller_price : row?.price) || 0, stock: totalStock(row?.stock_levels) }];
+  }));
 }
 
 serve(async (req) => {
@@ -135,7 +182,10 @@ serve(async (req) => {
         const { data } = await supabase.from("kiosk_profiles").select("website").eq("enabled", true).not("website", "is", null).order("created_at").limit(1);
         site = data?.[0]?.website;
       }
+      const offered = needs.flatMap(need => need.opts.filter(o => o.on && o.stk === "ok"));
       return json(req, {
+        // Kept by Stocky's page, never given to the planner that a client may look at.
+        products: canUseAgentMode(staff) ? await productFacts(supabase, offered, profile?.price_mode === "reseller") : null,
         ai: site ? `https://${site}/wp-json/cgk/v1/lire` : "",
         needs: needs.map(({ opts, ...need }) => ({
           ...need, opts: opts.filter(o => o.on && o.stk === "ok").map(o => ({ id: o.id, n: o.n, w: o.w, d: o.d, h: o.h })),
@@ -173,7 +223,21 @@ serve(async (req) => {
     }
 
     if (action === "get" && plan) {
-      return json(req, { plan, request: request && { id: request.id, request_number: request.request_number, quoted: !!request.quote_id } });
+      return json(req, { plan, request: await requestView(supabase, staff, request, plan.sent) });
+    }
+
+    // The plan is saved just before: its request holds the products and prices.
+    if (action === "quote" && plan) {
+      if (!canUseAgentMode(staff)) return json(req, { error: "Votre compte ne peut pas créer de devis." }, 403);
+      if (!request) return json(req, { error: "Enregistrez d’abord le plan." }, 409);
+      if (request.quote_id) return json(req, { quote_id: request.quote_id });
+      if (request.contact_details_pending) return json(req, { error: "Complétez le nom et le téléphone du client.", code: "contact" }, 409);
+      const { count, error } = await supabase.from("kiosk_request_custom_items")
+        .select("id", { count: "exact", head: true }).eq("request_id", request.id).is("unit_price", null);
+      if (error) throw error;
+      if (count) return json(req, { error: `Fixez le prix des produits hors catalogue (${count}).`, code: "prices" }, 409);
+      const quote = await convertRequest(supabase, String(request.id), staff.id, actorName, await findClient(supabase, readCustomer(plan.customer).client_id));
+      return json(req, quote);
     }
 
     if (action === "delete" && plan) {
@@ -209,14 +273,17 @@ serve(async (req) => {
       // saved: a problem here is told, and never loses it.
       let result: { request: Row | null; notice: string };
       try {
-        result = await syncRequest(supabase, { plan: saved, before: plan, request, read, staff, actorName, site: text(body.site, 200) });
+        result = await syncRequest(supabase, {
+          plan: saved, before: plan, request, read, staff, actorName, site: text(body.site, 200),
+          prices: canUseAgentMode(staff) ? readPrices(body.prices) : { items: {}, custom: {} },
+        });
       } catch (failure) {
         console.error("request of a plan not saved:", failure);
         result = { request, notice: `La demande n’a pas pu être mise à jour : ${(failure as { message?: string })?.message || "erreur inconnue"}` };
       }
       return json(req, {
         plan: { ...saved, request_id: result.request?.id || null }, notice: result.notice,
-        request: result.request && { id: result.request.id, request_number: result.request.request_number, quoted: !!result.request.quote_id },
+        request: await requestView(supabase, staff, result.request, result.notice ? plan?.sent : { items: read.items, custom: read.custom }),
       });
     }
 
@@ -238,7 +305,7 @@ async function canUsePlanner(supabase: any, staff: StaffUser): Promise<boolean> 
   return data?.can_use_planner === true;
 }
 
-type Sync = { plan: Row; before: Row | null; request: Row | null; read: ReadPlan; staff: StaffUser; actorName: string; site: string };
+type Sync = { plan: Row; before: Row | null; request: Row | null; read: ReadPlan; staff: StaffUser; actorName: string; site: string; prices: PlanPrices };
 
 /** Creates the request of a plan just saved, or brings it up to date. */
 // deno-lint-ignore no-explicit-any
@@ -251,9 +318,11 @@ async function syncRequest(supabase: any, sync: Sync): Promise<{ request: Row | 
     url: /^https:\/\/[a-z0-9.-]+$/i.test(sync.site) ? `${sync.site}/plan/${plan.public_key}` : null,
     source: text(plan.source, 100) || "Stocky", floors: read.floors, placements: read.placements,
   };
-  const saved = request
-    ? await updateRequest(supabase, request, details, sync)
-    : await newRequest(supabase, details, sync);
+  // A new request takes Stocky's prices; those typed in the planner come right after.
+  let saved = request || await newRequest(supabase, details, sync);
+  if (request || Object.keys(sync.prices.items).length || Object.keys(sync.prices.custom).length) {
+    saved = await updateRequest(supabase, saved, details, request ? sync : { ...sync, before: { ...plan, sent: { items: read.items, custom: read.custom } } });
+  }
   const { error } = await supabase.from("planner_plans")
     .update({ request_id: saved.id, sent: { items: read.items, custom: read.custom } }).eq("id", plan.id);
   if (error) throw error;
@@ -306,15 +375,9 @@ async function plannerProfile(supabase: any, companyId: string): Promise<Row> {
   return data;
 }
 
-const productKey = (line: unknown) => String((line as Row).barcode);
-const lineKey = (line: unknown) => {
-  const l = line as Row;
-  return JSON.stringify([l.name, Number(l.width_cm), Number(l.depth_cm), Number(l.height_cm), l.floor_name || "", l.zone || ""]);
-};
-
 /** Applies the plan's changes to a request; what the team set in it stays. */
 // deno-lint-ignore no-explicit-any
-async function updateRequest(supabase: any, request: Row, details: PlanDetails, { plan, before, read, staff, actorName }: Sync): Promise<Row> {
+async function updateRequest(supabase: any, request: Row, details: PlanDetails, { plan, before, read, staff, actorName, prices: typed }: Sync): Promise<Row> {
   const [storedItems, storedCustom, products, profile] = await Promise.all([
     supabase.from("kiosk_request_items").select("product_barcode, quantity, unit_price, price_mode").eq("request_id", request.id).order("sort_order"),
     supabase.from("kiosk_request_custom_items").select("name, width_cm, depth_cm, height_cm, floor_name, zone, quantity, unit_price").eq("request_id", request.id).order("sort_order"),
@@ -334,15 +397,18 @@ async function updateRequest(supabase: any, request: Row, details: PlanDetails, 
     const product = prices.get(item.barcode);
     return { ...item, price_mode: mode, unit_price: Number(mode === "reseller" ? product?.reseller_price : product?.price) || 0 };
   });
-  const items = mergeLines(sent.items || [], drawn, oldItems, productKey);
+  const items = mergeLines(sent.items || [], drawn, oldItems, productKey)
+    .map(line => ({ ...line, unit_price: typed.items[productKey(line)] ?? line.unit_price }));
   const oldCustom = (storedCustom.data || []) as CustomItem[];
-  const custom = mergeLines(sent.custom || [], read.custom, oldCustom, lineKey);
+  const custom = mergeLines(sent.custom || [], read.custom, oldCustom, lineKey)
+    .map(line => ({ ...line, unit_price: typed.custom[lineKey(line)] ?? line.unit_price }));
 
   // Only what was typed in the plan since its last save.
   const [then, now] = [contactOf(before?.customer), contactOf(plan.customer)];
   const contact = Object.fromEntries(Object.entries(now).filter(([key, value]) => value !== then[key as keyof typeof then]));
   const moved = !!before && before.company_id !== plan.company_id;
-  if (items.length && (moved || Object.keys(contact).length || JSON.stringify(items) !== JSON.stringify(oldItems))) {
+  const itemsChanged = items.length > 0 && (moved || Object.keys(contact).length || JSON.stringify(items) !== JSON.stringify(oldItems));
+  if (itemsChanged) {
     const next = { ...request, ...contact };
     const { error } = await supabase.rpc("update_kiosk_request", {
       p_request_id: request.id,
@@ -354,7 +420,8 @@ async function updateRequest(supabase: any, request: Row, details: PlanDetails, 
     });
     if (error) throw error;
   }
-  if (JSON.stringify(custom) !== JSON.stringify(oldCustom)) {
+  // Saving the products sets the total to theirs alone: these lines add their part again.
+  if ((itemsChanged && custom.length) || JSON.stringify(custom) !== JSON.stringify(oldCustom)) {
     const { error } = await supabase.rpc("save_kiosk_request_custom_items", { p_request_id: request.id, p_items: custom });
     if (error) throw error;
   }

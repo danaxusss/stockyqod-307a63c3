@@ -1,0 +1,13 @@
+/* the sales agent's page of questions, beside the plan that follows the answers */
+body.team #ez[data-s=act] .ezbar{visibility:hidden}
+.ezc.ag{align-content:start;gap:0;padding:26px 30px 0 40px;overflow-y:auto;max-width:none}.ag h1{font-size:30px}.ag .ezl{margin:6px 0 0}
+.ag section{padding:20px 0;border-bottom:1px solid #e0deda;width:100%;min-width:0}.ag section[hidden]{display:none}
+.ag h2{font-size:17px;font-weight:700;margin:0 0 10px;letter-spacing:0}.ag h2~h2{margin-top:20px}.ag h2 i,.ag h3 i{font-style:normal;font-weight:400;color:var(--mu);font-size:14px;margin-inline-start:6px}.ag h3{font-size:15px;font-weight:600;margin:16px 0 8px}.ag p.mu{margin:-4px 0 12px;font-size:14.5px}
+.ag .ezs2{gap:8px;margin:0;display:flex;flex-wrap:wrap}.ag .ezs2 button{flex:none;height:44px;padding:0 15px;font-size:15px}
+.agst{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.agst button{text-align:start;border:1px solid var(--ed);border-radius:10px;padding:10px 12px;min-height:62px;background:linear-gradient(90deg,var(--t),transparent 90%),#fff;color:var(--tx);cursor:pointer}.agst button:hover{border-color:var(--ink)}.agst b{display:block;font-size:15px;line-height:1.25}.agst i{font-style:normal;font-size:13px;color:#4a4d50}
+.agrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}.agrow+.agrow{margin-top:12px}.agrow .mu{margin:0;font-size:14.5px}.agn{display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px}.agn input{width:104px;height:48px;font-size:22px;font-weight:700;text-align:center}.agn.s input{width:78px;height:44px;font-size:17px}.agrow .btn{height:44px;min-width:44px}
+.aglv{padding:12px 0;border-top:1px solid #eceae6;margin-top:14px}.aglv+.aglv{margin-top:0}.aglv>b{flex:0 0 132px}
+.ag #ezx{height:64px}.ag .ezq{margin-top:10px}.ag>.ezk{padding:16px 0}
+.agf{position:sticky;bottom:0;width:100%;background:#fff;border-top:1px solid #e0deda;padding:12px 0 16px;z-index:1;margin-top:auto}.agf .ezn{position:static;padding:0;margin:0}.agf .cta{width:100%}.agf .ezal{margin:0 0 10px}.agf .err:empty{display:none}
+body.team #ez[data-s=act] .ezm{background:#fff;grid-template-columns:minmax(480px,6fr) minmax(0,5fr);overflow:hidden}
+@media(max-width:1000px){body.team #ez[data-s=act] .ezm{display:flex;overflow:auto}body.team #ez[data-s=act] .ezp{display:none}.ezc.ag{padding:18px 16px 0;overflow:visible}.ag h1{font-size:26px}.agst{grid-template-columns:repeat(2,minmax(0,1fr))}.aglv>b{flex-basis:100%}.agf{padding-bottom:calc(12px + env(safe-area-inset-bottom))}}

@@ -439,6 +439,7 @@ let rw=0;addEventListener('resize',()=>{size();if(innerWidth!==rw){rw=innerWidth
 /*AI*/
 /*PWA*/
 /*EASY*/
+/*AGENT*/
 document.body.classList.remove('boot');
 if(VIEW){document.body.classList.add('ro');Object.assign(S,{rg:'',con:VIEW.con,sty:Number.isInteger(VIEW.sty)?VIEW.sty:undefined,seats:VIEW.seats,meals:VIEW.meals||0,inf:VIEW.inf||{}});V.paper=true;let id=0;
  S.fl=VIEW.floors.map((f,n)=>({name:f.name,shape:'free',lock:[],ph:[],cs:-1,miss:[],tc:1,short:null,tight:'',zn:f.zn,mz:f.mz,lv:f.lv??n,dw:f.room.dw,ob:[...(f.ob||[]),...f.items.filter(i=>i.fx).map(i=>({t:i.fx,x:i.x,y:i.y,a:i.a,w:i.w,d:i.d,dv:1,...(i.g?{g:i.g}:{})}))].map(o=>({...o,id:++id})),vue:f.vue||undefined,vin:f.vin||undefined,poly:f.room.poly,door:f.room.door,W:Math.max(...f.room.poly.map(q=>q[0])),D:Math.max(...f.room.poly.map(q=>q[1])),items:f.items.filter(i=>!i.fx).map(i=>i.x0?{k:'x',id:++id,n:i.n,w:i.w,d:i.d,h:i.h,x:i.x,y:i.y,a:i.a}:{k:i.id,id:++id,x:i.x,y:i.y,a:i.a,c:i.c||0,...(i.b?{b:i.b}:{}),s:i})}));load(gnd());if(S.vue){az=S.vue.a;pol=S.vue.p}

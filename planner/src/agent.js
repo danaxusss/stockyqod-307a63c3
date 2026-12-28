@@ -1,0 +1,48 @@
+// ==== inside Stocky: the questions of the easy mode on one screen, asked by the sales agent ====
+// Loaded for the team only. The same answers (EZ) and layouts as on the websites.
+const AG0=[
+ {t:'Snack',con:'snack',area:40,seats:12,meals:40},{t:'Coffee shop',con:'cafe',area:80,seats:34,meals:0},{t:'Restaurant',con:'resto',area:120,seats:50,meals:75},{t:'Restaurant avec mezzanine',con:'resto',area:90,lx:{m:45},seats:50,meals:75},
+ {t:'Pizzeria',con:'pizza',area:80,seats:32,meals:40},{t:'Boulangerie',con:'boul',area:90,seats:10,meals:0},{t:'Pâtisserie',con:'pat',area:70,seats:12,meals:0},{t:'Boucherie',con:'bouch',area:50,seats:0,meals:0},{t:'Hôtel',con:'hotel',area:200,seats:70,meals:75}];
+let agT=0,agM=[];
+const agOn=()=>V.ez&&EZ.step==='act';
+// what follows from the answers: use of each level, advised seats, questions that matter, warnings
+function agSet(){EZ.con??='resto';if(ezMul()){if(!EZ.zn||!Object.keys(EZ.us).length)EZ.us=EZ.us||{};ezUs0()}else EZ.zn??='ks';
+ agM=[];if(EZ.zn&&EZ.zn!=='k'){ezCap();if(EZ.seats===null||EZ.sugg===1){EZ.seats=ezSug();EZ.sugg=1}const n=EZ.seats,k=ezKm();if(n>EZ.cap)agM.push(EZ.cap?`Ce local contient environ ${EZ.cap} places. Nous en placerons le maximum.`:'Aucune table ne tient dans cette salle.');else if(k&&n>k)agM.push(`Pour servir ${n} places, prévoyez environ ${Math.ceil(n*.28)} m² de cuisine. Le local en garde ${Math.round(EZ.kit)}.`)}
+ ezRoom();const m=EZ.meals,k=ezKit();if(m&&k&&k<m*.25)agM.push(ezMealT(m,k));EZ.iq=ezInf()}
+const agPick=(at,L,on)=>`<div class="ezs2">${L.map(([v,t])=>`<button type="button" data-ag="${at}:${v}" aria-pressed="${on(v)}">${t}</button>`).join('')}</div>`;
+const agPart={
+ start:()=>EZ.base?'':`<h2>Partir d’un plan type</h2><p class="mu">Le plan se dessine tout de suite, puis vous l’adaptez avec le client.</p><div class="agst">${AG0.map((s,n)=>`<button type="button" data-ag="start:${n}" style="${ezPx(s.con)}"><b>${s.t}</b><i>${s.area+(s.lx?.m||0)} m²${s.seats?`, ${s.seats} places`:''}</i></button>`).join('')}</div>`,
+ con:()=>`<h2>Quelle est l’activité ?</h2>${agPick('con',CK.map(k=>[k,C[k]]),k=>k===EZ.con)}`,
+ surf:()=>EZ.base?`<h2>Le local</h2><p class="mu">${esc(EZ.read)}</p>`:`<h2>Quelle surface fait le local ?${ezMul()?' <i>le rez-de-chaussée</i>':''}</h2><div class="agrow"><label class="agn"><input id="agA" type="text" inputmode="decimal" autocomplete="off" value="${ezT(EZ.area)}" aria-label="Surface en mètres carrés"> m²</label>${agPick('sh',[['rect','Rectangle'],['L','En L']],k=>k===EZ.shape)}</div><div class="agrow"><span class="mu">Ou ses dimensions</span><label class="agn s"><input id="agW" type="text" inputmode="decimal" autocomplete="off" value="${EZ.exact?M3(ezDims()[0]):''}" placeholder="${M3(ezDims()[0])}" aria-label="Longueur (m)"></label>×<label class="agn s"><input id="agD" type="text" inputmode="decimal" autocomplete="off" value="${EZ.exact?M3(ezDims()[1]):''}" placeholder="${M3(ezDims()[1])}" aria-label="Largeur (m)"> m</label></div>
+ <h3>A-t-il d’autres niveaux ?</h3>${agPick('lx',['m','e1',...('e1'in EZ.lx?['e2']:[]),'b'].map(k=>[k,k==='e1'&&!('e1'in EZ.lx)?'Étage':LVN[k]]),k=>k in EZ.lx)}`,
+ use(){if(!ezMul()){const z=ezZ[EZ.con];return`<h2>Que faut-il aménager ?</h2>${agPick('zn',[['ks',z?.[0]||'Cuisine et salle'],['k',z?z[0].split(' ')[0]+' seul':'Cuisine seule'],['s','Seulement la salle']],k=>k===EZ.zn)}`}
+  const L=ezLv();return`<h2>Où se trouve la cuisine ?</h2>${agPick('kl',[...L.map(l=>[l.k,esc(l.n)]),['','Pas de cuisine']],k=>k===ezKl())}${L.map(l=>`<div class="agrow aglv"><b>${esc(l.n)}</b>${l.fix?`<span>${ezT(Math.round(l.a))} m²</span>`:`<label class="agn s"><input id="agL-${l.k}" data-agl="${l.k}" type="text" inputmode="decimal" autocomplete="off" placeholder="?" value="${l.a?ezT(l.a):''}" aria-label="Surface : ${l.n}"> m²</label>`}${agPick('us',(EZ.us[l.k].includes('k')?[['k','Cuisine seule'],['ks',ezZ[EZ.con]?.[0]||'Cuisine et salle']]:[['s',EZ.con==='bouch'?'Boutique':'Salle'],['r','Réserve']]).map(([u,t])=>[l.k+':'+u,t]),v=>v===l.k+':'+EZ.us[l.k])}</div>`).join('')}`},
+ seats:()=>EZ.zn==='k'||!EZ.zn?'':`<h2>Combien de places assises ?</h2><div class="agrow"><button type="button" class="btn" data-ag="st:-2" aria-label="Deux places de moins">${ic('out')}</button><label class="agn s"><input id="agS" type="text" inputmode="numeric" autocomplete="off" value="${EZ.seats??0}" aria-label="Nombre de places"></label><button type="button" class="btn" data-ag="st:2" aria-label="Deux places de plus">${ic('in')}</button>${EZ.sugg===1||!ezSug()?'':`<button type="button" class="btn" data-ag="sug:1">Conseillé : ${ezSug()}</button>`}</div>`,
+ meals:()=>EZ.zn!=='s'&&PROC.includes(EZ.con)?`<h2>Combien de repas par service ? <i>facultatif</i></h2>${agPick('ml',EZM,n=>ezMl(EZ.meals)===n)}`:'',
+ inf:()=>EZ.iq?.length?EZ.iq.map(k=>`<h2>${INF[k][0]}${k==='ht'?` <i>${EZ.ih}</i>`:''}</h2>${agPick('in',Object.entries(INF[k][1]).map(([v,t])=>[k+':'+v,v==='x'?'À vérifier':t]),v=>v===k+':'+(EZ.inf[k]||'x'))}`).join(''):'',
+ more:()=>`<h2>Que veut-il en plus, ou sans quoi ? <i>facultatif</i></h2><label for="ezx" class="hp">Précisions</label><textarea id="ezx" rows="2" maxlength="600" placeholder="Ex. ${ezX[EZ.con][0]}, ${ezX[EZ.con][2]}">${esc(EZ.txt)}</textarea><div class="ezq">${ezXs().map(t=>`<button type="button" data-ag="tx:${esc(t)}">${ic('in')}<span>${t[0].toUpperCase()+t.slice(1)}</span></button>`).join('')}</div>`,
+ warn:()=>agM.map(t=>`<p class="ezal">${t}</p>`).join('')};
+// each part is drawn again after an answer, except the one being typed in
+function agUp(){if(!agOn())return;agSet();const a=document.activeElement,at=a?.dataset?.ag;for(const k in agPart){const e=$('ag-'+k);if(!e||a?.matches?.('input,textarea')&&e.contains(a))continue;const h=agPart[k]();e.innerHTML=h;e.hidden=!h}if(at)$('ez').querySelector(`[data-ag="${CSS.escape(at)}"]`)?.focus({preventScroll:true});ezSide()}
+const agSoon=()=>{clearTimeout(agT);agT=setTimeout(agUp,350)};
+const agRead=()=>{clearTimeout(agT);const n=id=>$(id)?ezI($(id).value):NaN,s=x=>{ezSay(x);return false};
+ if(!EZ.base){const w=metres($('agW').value),d=metres($('agD').value);if($('agW').value.trim()&&$('agD').value.trim()){if(!(w>=200&&w<=4000&&d>=200&&d<=4000)){$('agW').focus();return s('Indiquez des côtés entre 2 et 40 m.')}EZ.exact=true;EZ.w=w;EZ.d=d;EZ.area=Math.round(w*d*(EZ.shape==='L'?.84:1)/1e3)/10}else{const a=n('agA');if(!(a>=8&&a<=1200)){$('agA').focus();return s('Indiquez une surface entre 8 et 1200 m².')}EZ.exact=false;EZ.area=a}}
+ for(const l of ezMul()?ezLv():[])if(!l.fix&&!(l.a>=4&&l.a<=1200)){$('agL-'+l.k)?.focus();return s(`Indiquez la surface : ${l.n}, entre 4 et 1200 m².`)}
+ agSet();if(!EZ.zn)return s('Placez au moins une cuisine ou une salle.');for(const k of EZ.iq)EZ.inf[k]??='x';EZ.txt=$('ezx').value;ezSay('');return true};
+function agAct(at){const n=at.indexOf(':'),k=at.slice(0,n),v=at.slice(n+1);({
+ start(){const s=AG0[+v];styNew();Object.assign(EZ,{con:s.con,area:s.area,exact:false,shape:'rect',lx:{...s.lx},us:{},inf:{},zn:'ks',seats:s.seats,sugg:s.seats?2:0,meals:s.meals,txt:'',areaSet:1});if(ezMul())ezUs0();for(const q of ezInf())EZ.inf[q]='x';EZ.iq=[];ezRender();ezMake()},
+ con(){EZ.con=v;if(!EZ.base)EZ.us={};if(!EZ.areaSet&&!EZ.base)EZ.area=ezA0[v];if(EZ.sugg)EZ.seats=null},sh(){EZ.shape=v},
+ lx(){if(v in EZ.lx){delete EZ.lx[v];if(v==='e1')delete EZ.lx.e2}else EZ.lx[v]=v==='m'?Math.round(EZ.area*.45):EZ.area;EZ.zn=null},
+ zn(){EZ.zn=v},kl(){ezKon(v);EZ.nk=v||EZ.nk},us(){const[a,u]=v.split(':');EZ.us[a]=u;EZ.nk=a},
+ st(){EZ.seats=cl((EZ.seats||0)+ +v,0,999);EZ.sugg=0},sug(){EZ.sugg=1},ml(){EZ.meals=ezMl(EZ.meals)===+v?0:+v},in(){const[a,u]=v.split(':');EZ.inf[a]=u},
+ tx(){const x=$('ezx');EZ.txt=x.value=(x.value.trim()?x.value.trim().replace(/[.,;]$/,'')+', ':'')+TR.tr(v)}})[k]();if(k!=='start'){ezSay('');agUp()}}
+if(TEAM&&!VIEW){
+ ezScr.act=()=>{agSet();return`<div class="ezc ag">${ezH('Questions à poser au client','Tout est sur cette page. Ce que vous ne savez pas encore peut attendre.')}${Object.keys(agPart).filter(k=>k!=='warn').map(k=>{const h=agPart[k]();return`<section id="ag-${k}" ${h?'':'hidden'}>${h}</section>`}).join('')}<div class="ezk hv">${saved()&&!EZ.base?`<button type="button" data-z="resume">${ic('redo')}Reprendre mon plan</button>`:''}${ezAi()?`<button type="button" data-z="scan">${ic('up')}Lire le plan du client</button>`:''}<button type="button" data-z="draw">${ic('pen')}Dessiner moi-même</button></div>
+ <div class="agf"><div id="ag-warn">${agPart.warn()}</div><p class="err" id="ezv" role="alert"></p>${ezBtn('Créer le plan','id="ezgo"')}</div></div><div class="ezp" id="ezp"></div>`};
+ const z=$('ez'),stop=(e,f)=>{if(agOn()){e.stopImmediatePropagation();f()}};
+ z.addEventListener('submit',e=>stop(e,()=>{e.preventDefault();if(agRead())ezMake()}),true);
+ z.addEventListener('click',e=>{const b=e.target.closest('[data-ag]');if(b)stop(e,()=>agAct(b.dataset.ag))},true);
+ z.addEventListener('input',e=>stop(e,()=>{const t=e.target,v=ezI(t.value);if(t.id==='agA'){EZ.areaSet=1;if(!(v>=8&&v<=1200))return;EZ.exact=false;$('agW').value=$('agD').value='';EZ.area=v}
+  else if(t.id==='agW'||t.id==='agD'){const w=metres($('agW').value),d=metres($('agD').value);if(!(w>=200&&w<=4000&&d>=200&&d<=4000))return;Object.assign(EZ,{exact:true,areaSet:1,w,d,area:Math.round(w*d*(EZ.shape==='L'?.84:1)/1e3)/10});$('agA').value=ezT(EZ.area)}
+  else if(t.dataset.agl){EZ.lx[t.dataset.agl]=v>0?v:0;EZ.nk=t.dataset.agl;if(!(v>=4&&v<=1200))return}else if(t.id==='agS'){EZ.seats=cl(parseInt(lat(t.value))||0,0,999);EZ.sugg=0}else if(t.id==='ezx'){EZ.txt=t.value;return}
+  ezSay('');agSoon()}),true)}

@@ -25,11 +25,12 @@ export function buildPage() {
     '/*AI*/': read('ai.js'),
     '/*PWA*/': read('wait.js') + read('pwa.js'),
     '/*EASY*/': read('easy.js'),
+    '/*AGENT*/': read('agent.js'),
     '/*TEAM*/': read('team.js'),
   });
   const app = ['i18n', 'engine', 'chef', 'boutique', 'objets', 'niveaux'].map(name => read(`${name}.js`)).join('') + ui;
   const words = ['ui', 'prod'].flatMap(name => fs.readFileSync(path.join(ROOT, 'i18n', `${name}.txt`), 'utf8').split('\n')).filter(line => line.trim()).join('\n');
-  const css = ['style', 'ai', 'easy', 'exp', 'theme', 'touch', 'wait', 'team'].map(name => read(`${name}.css`)).join('');
+  const css = ['style', 'ai', 'easy', 'exp', 'theme', 'touch', 'wait', 'team', 'agent'].map(name => read(`${name}.css`)).join('');
   return { page: fill(read('body.html'), { '/*CSS*/': css, '/*TR*/': inScript(JSON.stringify(words)), '/*APP*/': app }), words };
 }
 

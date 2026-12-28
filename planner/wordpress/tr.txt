@@ -998,6 +998,37 @@ Enregistrer|Save|حفظ
 Enregistrer le plan|Save the plan|حفظ المخطط
 Enregistrez le plan : il arrive dans « Demandes en ligne », et vous pouvez l’envoyer au client.|Save the plan: it arrives in “Demandes en ligne”, and you can send it to the client.|احفظوا المخطط: يصل إلى « Demandes en ligne »، ويمكنكم إرساله إلى الزبون.
 Garder ce plan dans Stocky|Keep this plan in Stocky|الاحتفاظ بهذا المخطط في Stocky
+Questions à poser au client|Questions to ask the client|أسئلة تطرح على العميل
+Tout est sur cette page. Ce que vous ne savez pas encore peut attendre.|Everything is on this page. What you don’t know yet can wait.|كل شيء في هذه الصفحة. ما لا تعرفه بعد يمكن أن ينتظر.
+Partir d’un plan type|Start from a ready-made plan|البدء من مخطط جاهز
+Le plan se dessine tout de suite, puis vous l’adaptez avec le client.|The plan is drawn right away, then you adapt it with the client.|يرسم المخطط فورا، ثم تعدله مع العميل.
+Restaurant avec mezzanine|Restaurant with mezzanine|مطعم بطابق نصفي
+Quelle est l’activité ?|What is the business?|ما هو النشاط؟
+Quelle surface fait le local ?|How large is the space?|كم تبلغ مساحة المحل؟
+le rez-de-chaussée|the ground floor|الطابق الأرضي
+Ou ses dimensions|Or its dimensions|أو أبعاده
+A-t-il d’autres niveaux ?|Does it have other levels?|هل فيه طوابق أخرى؟
+Le local|The space|المحل
+Conseillé : #|Advised: #|الموصى به: #
+Combien de repas par service ?|How many meals per service?|كم وجبة في كل خدمة؟
+Que veut-il en plus, ou sans quoi ?|What does the client want added, or left out?|ماذا يريد العميل إضافته أو الاستغناء عنه؟
+Précisions|Details|تفاصيل
+Lire le plan du client|Read the client’s plan|قراءة مخطط العميل
+Pour servir # places, prévoyez environ # m² de cuisine. Le local en garde #.|To serve # seats, plan for about # m² of kitchen. The space has room for #.|لخدمة # مقعدًا، يلزم حوالي # م² للمطبخ. المحل يخصص له #.
+# repas par service demandent environ # m² de cuisine. Le local en garde #.|# meals per service need about # m² of kitchen. The space has room for #.|# وجبة في كل خدمة تحتاج إلى حوالي # م² للمطبخ. المحل يخصص له #.
+Le modèle et le prix se fixent dans le devis.|The model and price are set in the quote.|يحدد الموديل والسعر في عرض السعر.
+Nous réservons 70 × 70 cm. Corrigez les dimensions avec « Affiner mon plan ».|We set aside 70 × 70 cm. Correct the size with “Refine my plan”.|نخصص 70 × 70 سم. صحح الأبعاد من خلال « تحسين مخططي ».
+Précision non reconnue : ajoutez l’équipement à la main.|Detail not recognised: add the equipment by hand.|لم يتم التعرف على التفصيل: أضف المعدة يدويا.
+Équipements du client|The client’s equipment|معدات العميل
+# dispositions possibles|# possible layouts|# تصاميم ممكنة
+Le local est un peu juste|The space is a little tight|مساحة المحل ضيقة قليلًا
+À voir avec le client avant de lui montrer le plan.|To discuss with the client before showing the plan.|للمناقشة مع العميل قبل عرض المخطط.
+Encore au gaz, à voir avec le client : *.|Still on gas, to discuss with the client: *.|ما زالت تعمل بالغاز، للمناقشة مع العميل: *.
+Sans conduit d’extraction, la cuisson sous hotte est à valider.|Without an extraction duct, cooking under a hood must be confirmed.|بدون قناة شفط، يجب تأكيد الطهي تحت المدخنة.
+Moins de 2,20 m sous plafond : vérifiez que ce niveau peut recevoir une cuisine ou des clients.|Under 2.20 m of ceiling height: check that this level can hold a kitchen or customers.|ارتفاع السقف أقل من 2.20 م: تحقق من أن هذا الطابق يصلح لمطبخ أو لاستقبال الزبائن.
+Cuisine en sous-sol : la ventilation est à valider.|Basement kitchen: ventilation must be confirmed.|مطبخ في القبو: يجب تأكيد التهوية.
+La lecture peut contenir des erreurs : vérifiez le plan avec le client.|The reading may contain errors: check the plan with the client.|قد تحتوي القراءة على أخطاء: راجع المخطط مع العميل.
+Cette cuisine est petite pour * repas par service. À voir avec le client.|This kitchen is small for * meals per service. To discuss with the client.|هذا المطبخ صغير لـ * وجبة في كل خدمة. للمناقشة مع العميل.
 Armoire froide positive|Upright fridge|ثلاجة عمودية
 Armoire froide négative|Upright freezer|مجمد عمودي
 Armoire vitrée|Glass-door fridge|ثلاجة بباب زجاجي

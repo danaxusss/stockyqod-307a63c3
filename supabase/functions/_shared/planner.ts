@@ -233,9 +233,9 @@ export function readPlan(value: unknown, needs: ConfiguratorNeed[]): ReadPlan | 
   const inf: Record<string, string> = {};
   for (const [key, [, answers]] of Object.entries(ANSWERS)) {
     const answer = obj(input.inf)[key];
-    if (typeof answer === "string" && Object.hasOwn(answers, answer)) inf[key] = answer;
+    if (typeof answer === "string" && Object.prototype.hasOwnProperty.call(answers, answer)) inf[key] = answer;
   }
-  const con = typeof input.con === "string" && Object.hasOwn(PLAN_BUSINESS, input.con) ? input.con : "resto";
+  const con = typeof input.con === "string" && Object.prototype.hasOwnProperty.call(PLAN_BUSINESS, input.con) ? input.con : "resto";
   // A request needs one real product: a dining room alone names the usual tables and chairs.
   const named = quantities.size ? quantities : furniture;
   const custom = [...lines.values()].filter(line => quantities.size || !Object.values(RANGES).some(r => /^(Table|Chaise)/.test(line.name) && line.name.endsWith(`, ${r}`)));
@@ -273,6 +273,23 @@ export function planAnswers(view: PlanView): string {
 }
 
 type Line = { quantity: number };
+
+/** What makes two lines of a request the same product, or the same product outside the catalogue. */
+export const productKey = (line: unknown) => String((line as Json).barcode);
+export const lineKey = (line: unknown) => {
+  const l = line as Json;
+  return JSON.stringify([l.name, Number(l.width_cm), Number(l.depth_cm), Number(l.height_cm), l.floor_name || "", l.zone || ""]);
+};
+
+/** Prices typed in the planner: by reference, or by line (`lineKey`) outside the catalogue. */
+export type PlanPrices = { items: Record<string, number>; custom: Record<string, number> };
+
+export function readPrices(value: unknown): PlanPrices {
+  const read = (part: unknown) => Object.fromEntries(Object.entries(obj(part)).slice(0, 200)
+    .filter(([, price]) => numeric(price) && (price as number) >= 0 && (price as number) <= 1_000_000_000)
+    .map(([key, price]) => [key, Math.round((price as number) * 100) / 100]));
+  return { items: read(obj(value).items), custom: read(obj(value).custom) };
+}
 
 /**
  * A request brought up to date with its plan. `sent` is what the plan gave last

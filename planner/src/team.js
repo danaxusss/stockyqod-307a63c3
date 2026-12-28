@@ -19,4 +19,9 @@ if(TEAM&&!VIEW){document.body.classList.add('team');
  $('ask').innerHTML='Enregistrer';
  $('ask').onclick=()=>{if(V.tool!=='sel')tool('sel');sel=null;props();TEAM.ask()};
  // what Stocky reads when it saves
- window.planner={state:ser,plan:payload,problems:()=>({misplaced:wrong(),empty:!cata()})}}
+ // a question still open shows a sample of equipment, which is not the plan
+ const ready=()=>!V.ez||EZ.step==='res'&&!EZ.busy;
+ window.planner={state:ser,plan:payload,ready,problems:()=>({misplaced:wrong(),empty:!ready()||!cata()}),
+  // the same need with another product, wherever the plan has it; false when it does not fit
+  swap(from,to){if(!ready())return false;const k=Object.keys(N).find(q=>N[q][2].some(p=>p.id===from)),a=k?N[k][2].findIndex(p=>p.id===from):-1,b=k?N[k][2].findIndex(p=>p.id===to):-1;if(a<0||b<0)return false;
+   const c=S.cur,t=ezTry(()=>{const ok=each(()=>{const ids=S.items.filter(i=>i.k===k&&i.o===a).map(i=>i.id);return!ids.length||ezSwap(ids,b)&&!S.items.some(i=>bad(i))}).every(Boolean);load(c);return ok});if(!t)return false;sel=null;EZ.row='';ezDo(t);return true}}}

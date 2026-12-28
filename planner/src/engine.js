@@ -1,5 +1,5 @@
 const $=i=>document.getElementById(i),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const D0=window.CGK,VIEW=D0.plan||null,TEAM=D0.team||null;
+const D0=window.CGK,VIEW=D0.plan||null,TEAM=D0.team||null,ag=(client,agent)=>TEAM?agent:client;
 // the site can keep the plan until an adviser has talked to the client: DOC picks the text for each case
 const NODOC=D0.doc===0,DOC=(a,b)=>NODOC?b:a;
 const C={resto:'Restaurant',cafe:'Coffee shop',hotel:'Hôtel',pat:'Pâtisserie',bouch:'Boucherie',pizza:'Pizzeria',snack:'Snack',boul:'Boulangerie'},CK=Object.keys(C);
